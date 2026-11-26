@@ -13,21 +13,20 @@ We build a new repository, `swift-microservices/swift-server-skills`, that ships
 
 No related or third-party skill is named anywhere. No evals are written or run: they are left to a separate, later plan. Temporal and caching skills may come later, each in a plan of its own, if this set works well.
 
-The end state, if every recommended option is chosen:
+The end state, as decided:
 
 ```
-swift-server-skills/                         the repository, and the marketplace
-├── .claude-plugin/marketplace.json          lists one plugin: swift-server-skills
-├── swift-server-skills/                     the plugin
-│   ├── .claude-plugin/plugin.json
-│   ├── README.md                            the plugin's skills, one row each
-│   └── skills/
-│       ├── architecture/       system shapes, a module's targets, Core, adapters, composition
-│       ├── code-style/         how the Swift reads
-│       ├── delivery/           CI/CD, releases, images, deployment
-│       └── authentication/     users, tokens, sessions, passwords
+swift-server-skills/                         the repository, the marketplace and the plugin
+├── .claude-plugin/marketplace.json          the plugin's entry: "source": "./", "strict": false, its skills
+├── .codex-plugin/plugin.json                the Codex plugin
+├── .agents/plugins/marketplace.json         the Codex marketplace
+├── skills/
+│   ├── architecture/                        system shapes, a module's targets, Core, adapters, composition
+│   ├── code-style/                          how the Swift reads
+│   ├── delivery/                            CI/CD, releases, images, deployment
+│   └── authentication/                      users, tokens, sessions, passwords
 ├── CLAUDE.md                                the rules for changing the skills
-├── README.md   LICENSE   .github/
+├── README.md   PLAN.md   LICENSE   .github/
 ```
 
 ## Contents
@@ -102,7 +101,7 @@ Read on 2026-11-27 from the pages in [Sources](#sources). Each line says what th
 
 | Guidance | What we do |
 |---|---|
-| A plugin is a folder with `.claude-plugin/plugin.json`; only `name` is required. Every other folder (`skills/`, `agents/`, `hooks/`) sits at the plugin's root, and `skills/` is found automatically | `plugin.json` without a `skills` list |
+| A plugin is a folder with `.claude-plugin/plugin.json`; only `name` is required. Every other folder (`skills/`, `agents/`, `hooks/`) sits at the plugin's root, and `skills/` is found automatically | None in the end: the marketplace entry is the manifest, with `strict: false` and a `skills` list, as in anthropics/skills (D1) |
 | A plugin's skills run as `/<plugin>:<skill>` and install as `<plugin>@<marketplace>` | The names in card D2 |
 | A marketplace is `.claude-plugin/marketplace.json` with `name`, `owner` and `plugins`; a plugin's `source` may be a relative folder such as `./swift-server-skills`. One marketplace repository may hold many plugins | Card D1 |
 | `claude plugin validate --strict` fails on warnings too, for CI | Card D8 |
@@ -787,7 +786,7 @@ guard let user = OperationContext.current.user else {
 **Steps**
 
 1. Put cards R1 to R3 to Zaid.
-2. Write the root `README.md` (installation, the skills, how they work together) and the plugin's `README.md` (one row per skill, as Engineering's has). Show both.
+2. Finish `README.md`: installation, one row per skill, how they work together. Show it.
 3. With Zaid's go-ahead each time: merge, tag the release, make the repository public (D0).
 
 #### R1 · The first version
@@ -820,7 +819,7 @@ guard let user = OperationContext.current.user else {
 
 Ideas the agent meets along the way that this plan doesn't cover go here, one line each, for Zaid to accept or drop.
 
-- **A plugin icon.** `claude plugin validate` warns that the plugin has none (a square PNG, 512 to 2,048 pixels, at `swift-server-skills/.claude-plugin/icon.png`); the organization's logo could be exported for it.
+- **A plugin icon.** `claude plugin validate` warns that the plugin has none (a square PNG, 512 to 2,048 pixels, named by the plugin entry's `icon`); the organization's logo could be exported for it.
 - **Codex's portable `plugin.json`.** Moving all three skill repositories to it at once (D1b).
 
 ---
@@ -832,11 +831,11 @@ The agent fills this in as Zaid answers. Never edit a row he has answered unless
 | Card | Decision | Choice | Date | Zaid's notes |
 |---|---|---|---|---|
 | D0 | Which repository; private until release? | B: create `swift-server-skills` new, `skills` left as it is; private until the first release | 2026-11-27 | |
-| D1 | Layout; keep Codex and the skills CLI? | A: Engineering's layout, the plugin in `swift-server-skills/` (renamed with D2); keep Codex and the skills CLI | 2026-11-27 | |
+| D1 | Layout; keep Codex and the skills CLI? | Flat, as anthropics/skills: `skills/` at the root, the plugin defined only by its marketplace entry (`"source": "./"`, `"strict": false`, a `skills` list), no `plugin.json`; Codex's two files at the root. Keep Codex and the skills CLI | 2026-11-27 | First chose A, Engineering's nested layout; reopened by Zaid after the skeleton landed: "our repo hierarchy doesn't look like anthropics/skills" |
 | D1b | Codex's manifest file | A: `.codex-plugin/plugin.json`, as today; the portable `plugin.json` left for a later change across all three skill repositories | 2026-11-27 | |
-| D2 | Plugin and skill names | B: bare topic names `architecture`, `code-style`, `delivery`, `authentication`. Accepted: `architecture` collides with Engineering's in flat installs | 2026-11-27 | Later the same day: "swift-server is a bad name, go with swift-server-skills". The plugin is `swift-server-skills`, in the folder `swift-server-skills/`; skills run as `/swift-server-skills:architecture` |
+| D2 | Plugin and skill names | B: bare topic names `architecture`, `code-style`, `delivery`, `authentication`. Accepted: `architecture` collides with Engineering's in flat installs | 2026-11-27 | Later the same day: "swift-server is a bad name, go with swift-server-skills". The plugin is `swift-server-skills`; skills run as `/swift-server-skills:architecture` |
 | D3 | Skills in the first release; where the monolith goes | A: four skills (`architecture`, `code-style`, `delivery`, `authentication`); the monolith inside `architecture` as a second shape | 2026-11-27 | |
-| D4 | Frontmatter and manifests | A: `name` and `description` only; author, license, version, keywords once in `plugin.json` | 2026-11-27 | |
+| D4 | Frontmatter and manifests | A: `name` and `description` only; author, license, version, keywords once, in the marketplace's plugin entry (repeated in Codex's `plugin.json`) | 2026-11-27 | |
 | D5 | Sections of a SKILL.md | B: today's sections (Purpose, Examples, …, Troubleshooting, Prerequisites, Available Scripts, Limitations, References, Instructions); topic sections such as The shape are each skill's own | 2026-11-27 | |
 | D6 | Voice | A: rules are declarative, checklist lines and steps imperative | 2026-11-27 | |
 | D7 | How siblings hand off | A: by name, in bold prose, where the sibling's topic begins; no links into a sibling's files | 2026-11-27 | |

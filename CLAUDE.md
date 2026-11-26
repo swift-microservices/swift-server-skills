@@ -1,6 +1,6 @@
 # swift-server-skills
 
-This repository is the `swift-server-skills` plugin and its marketplace. Agents read each skill's `swift-server-skills/skills/<name>/SKILL.md` and its `references/`; people read `README.md` and `swift-server-skills/README.md`. The plugin ships for Claude Code (`.claude-plugin/` at the root and in `swift-server-skills/`), for Codex (`swift-server-skills/.codex-plugin/` and `.agents/plugins/`) and through the skills CLI. `PLAN.md` is the plan the repository is built by; its Decision log records why each choice below was made.
+This repository is the `swift-server-skills` plugin and its marketplace. Agents read each skill's `skills/<name>/SKILL.md` and its `references/`; people read `README.md`. The plugin is the whole repository, and its only Claude Code manifest is its entry in `.claude-plugin/marketplace.json` (`"source": "./"`, `"strict": false`, with a `skills` list), so there is no `plugin.json`. It ships for Claude Code, for Codex (`.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json`) and through the skills CLI. `PLAN.md` is the plan the repository is built by; its Decision log records why each choice below was made.
 
 Every change to a skill ends with [the checks](#after-every-change), repeated until they pass.
 
@@ -21,7 +21,7 @@ What all four state:
 
 ## Skill best practices
 
-These come from Anthropic's [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices), [skills in Claude Code](https://code.claude.com/docs/en/skills), [plugins](https://code.claude.com/docs/en/plugins) and their [reference](https://code.claude.com/docs/en/plugins-reference), the [Agent Skills overview](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview), the [Agent Skills specification](https://agentskills.io/specification) and its [authoring guides](https://agentskills.io/skill-creation/best-practices), Anthropic's [Engineering plugin](https://github.com/anthropics/knowledge-work-plugins) for the plugin's layout, and the skill-creator skill for writing a skill, as these skills apply them, with [Codex's skills](https://learn.chatgpt.com/docs/build-skills) for what Codex reads and NVIDIA's [SkillEvaluator](https://docs.nvidia.com/skills/skillevaluator/) for the Tier 1 and Tier 2 checks a skill passes before it's published. The guidance changes, so recheck the sources before changing a skill's structure or frontmatter.
+These come from Anthropic's [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices), [skills in Claude Code](https://code.claude.com/docs/en/skills), [plugins](https://code.claude.com/docs/en/plugins) and their [reference](https://code.claude.com/docs/en/plugins-reference), the [Agent Skills overview](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview), the [Agent Skills specification](https://agentskills.io/specification) and its [authoring guides](https://agentskills.io/skill-creation/best-practices), Anthropic's [skills repository](https://github.com/anthropics/skills) for the plugin's layout, and the skill-creator skill for writing a skill, as these skills apply them, with [Codex's skills](https://learn.chatgpt.com/docs/build-skills) for what Codex reads and NVIDIA's [SkillEvaluator](https://docs.nvidia.com/skills/skillevaluator/) for the Tier 1 and Tier 2 checks a skill passes before it's published. The guidance changes, so recheck the sources before changing a skill's structure or frontmatter.
 
 **How Claude loads a skill**, in three stages, each with its own limit:
 
@@ -31,13 +31,13 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
 
 **Frontmatter**
 
-- Only `name` and `description`, in YAML that parses. The author, license, version and keywords live once, in `swift-server-skills/.claude-plugin/plugin.json`. The specification's other keys aren't needed, and Claude Code's own keys, such as `when_to_use`, `paths` or `argument-hint`, are refused when a skill is uploaded to claude.ai or the Claude API, and by the specification's validator, `skills-ref validate`.
+- Only `name` and `description`, in YAML that parses. The author, license, version and keywords live once, in the marketplace's plugin entry, which Codex's `plugin.json` repeats. The specification's other keys aren't needed, and Claude Code's own keys, such as `when_to_use`, `paths` or `argument-hint`, are refused when a skill is uploaded to claude.ai or the Claude API, and by the specification's validator, `skills-ref validate`.
 - `name` is the folder's name and the skill's topic as a bare noun (`architecture`, `code-style`): at most 64 characters of lowercase letters, digits and single hyphens, neither first nor last, without `anthropic` or `claude`. Claude Code shows it as `/swift-server-skills:<name>`. A flat install, through the skills CLI or Codex, puts it beside other skills of the same name, such as Engineering's `architecture`; that collision is accepted.
 - `description` is at most 800 characters, under the specification's 1,024, since the listing is paid on every turn. It's in the third person, with no angle brackets or XML tags. It says what the skill does in one short sentence, then when to use it in the words users type, starting with "Use when" inside the first 60 characters, since some harnesses list only that much, then the stack it builds on, then what it isn't for, and ends by claiming the tasks where the user doesn't name the topic. It claims only its own skill's tasks: no two descriptions name the same task.
 
 **Structure**
 
-- The plugin's folder, `swift-server-skills/`, holds its manifests, `README.md` and `skills/`. Each skill's folder holds only what agents read and run: `SKILL.md`, `references/`, `scripts/` for deterministic checks, and `agents/openai.yaml`, Codex's display name for the skill. Everything for people, such as the READMEs, this file, `PLAN.md`, `.github/` and the license, stays outside the skills.
+- Each skill has a folder in `skills/`, named for it and listed in the marketplace entry's `skills`. Its folder holds only what agents read and run: `SKILL.md`, `references/`, `scripts/` for deterministic checks, and `agents/openai.yaml`, Codex's display name for the skill. Everything for people, such as the README, this file, `PLAN.md`, `.github/` and the license, stays outside the skills.
 - `SKILL.md` holds what every task needs, the most important first, since compaction keeps the start. Its sections are: Purpose, Examples, the skill's own topic sections (in `architecture`: the shape, a service's package with its hard rules, who owns what), Troubleshooting (the gotchas), Prerequisites, Available Scripts (a table of `| Script | Purpose | Arguments |`), Limitations, References and Instructions (a table naming each task's checklist). Purpose, Examples, Troubleshooting, Prerequisites, Available Scripts, Limitations and Instructions are the headings SkillEvaluator's quality check looks for. The checklists themselves live in the skill's `references/checklists.md`, `Verify` first, so they stay whole however much of `SKILL.md` compaction keeps.
 - Detail lives in `references/`, one topic per file. Every reference is in its `SKILL.md`'s References table, saying when to read it, so none is reachable only through another: references stay one level deep.
 - A script in `scripts/` is run, never read: `SKILL.md` gives its command and arguments, and only its output enters the context. It runs on macOS's bash 3.2 and on Linux, takes no interactive input, prints each failure under the rule it breaks, and a change to one is tried on a package that passes and one that fails.
@@ -90,30 +90,30 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
 ## Making a change
 
 1. Decide whether it belongs, and in which skill: architecture, ownership or a shape goes to `architecture`, how code reads to `code-style`, shipping to `delivery`, users and their tokens to `authentication`; one system's detail stays out.
-2. Find every place the rule or name appears: `grep -rn "<term>" README.md CLAUDE.md .claude-plugin .agents swift-server-skills .github/scripts`.
-3. Edit the rule's home first, then its line in its skill's `SKILL.md`, then that skill's `conventions.md`, then the READMEs when what a skill covers changes. A skill's description lives only in its `SKILL.md`. Keep the plugin's description identical in `swift-server-skills/.claude-plugin/plugin.json`, the marketplace's entry in `.claude-plugin/marketplace.json` and `swift-server-skills/.codex-plugin/plugin.json`.
+2. Find every place the rule or name appears: `grep -rn "<term>" README.md CLAUDE.md .claude-plugin .codex-plugin .agents skills .github/scripts`.
+3. Edit the rule's home first, then its line in its skill's `SKILL.md`, then that skill's `conventions.md`, then `README.md` when what a skill covers changes. A skill's description lives only in its `SKILL.md`. Keep the plugin's description, version, author, license and keywords identical in the marketplace's entry in `.claude-plugin/marketplace.json` and in `.codex-plugin/plugin.json`.
 4. Run [the checks](#after-every-change).
 
-A new reference file gets a lowercase topic name, `delivery-<platform>.md` for a platform, a Contents list once it passes 100 lines, a row in its skill's References table, and a line in the layout in `swift-server-skills/README.md`. A new skill is written with the skill-creator skill, gets a folder named for its topic, `agents/openai.yaml`, a row in both READMEs and its own SkillSpector baseline.
+A new reference file gets a lowercase topic name, `delivery-<platform>.md` for a platform, a Contents list once it passes 100 lines, a row in its skill's References table, and a line in the layout in `README.md`. A new skill is written with the skill-creator skill, gets a folder in `skills/` named for its topic, a line in the marketplace entry's `skills`, `agents/openai.yaml`, a row in `README.md` and its own SkillSpector baseline.
 
 ## After every change
 
 1. `python3 .github/scripts/check_skill.py` passes. For each skill it checks:
    - the frontmatter's keys, `name` and `description`, against the limits above
    - `SKILL.md`'s lines and estimated tokens, at 4 characters a token over the whole file, as SkillEvaluator estimates them
-   - that every reference is in its `SKILL.md`'s References table and `swift-server-skills/README.md`'s layout, with a Contents list past 100 lines
+   - that every reference is in its `SKILL.md`'s References table and `README.md`'s layout, with a Contents list past 100 lines
    - every link and anchor, and that no link leaves its skill's folder
    - the references and scripts its checklists name
-   - that every `npx`, `bunx` or `uvx` command in the skills and READMEs pins a version
+   - that every `npx`, `bunx` or `uvx` command in the skills and `README.md` pins a version
    - that no Swift example builds a value inside an argument or declares a variable before a `do` for its catches to fill
    - that it has `agents/openai.yaml`
 
-   Across the plugin it checks that no two descriptions claim the same task, that the plugin's description and version agree in the Claude Code and Codex manifests, and that both marketplaces list the plugin from `./swift-server-skills`. It runs skill-creator's `quick_validate.py` on each skill when `QUICK_VALIDATE` names it, which CI downloads at a pinned commit, and `claude plugin validate --strict` on the marketplace and the plugin, whose warning about the missing icon is expected.
+   Across the plugin it checks that no two descriptions claim the same task, that the marketplace entry lists exactly the skills in `skills/`, that the entry and Codex's `plugin.json` agree, that there is no `plugin.json` beside the marketplace, and that both marketplaces list the plugin from the repository's root. It runs skill-creator's `quick_validate.py` on each skill when `QUICK_VALIDATE` names it, which CI downloads at a pinned commit, and `claude plugin validate --strict` on the marketplace.
 2. SkillEvaluator's Tier 1 passes for each skill, with SkillSpector's reviewed exceptions in `.github/skillspector/<skill>.yaml`, kept outside the skills so a skill can't waive its own findings. A new security finding is fixed, or reviewed and added to the baseline as a rule matching one phrase in one file. Run it on a clean checkout, such as one from `git worktree add --detach`, since an ignored file such as `.DS_Store` leaves SkillSpector's scan incomplete:
 
    ```
    uv tool install 'skillevaluator[tier2]'
-   skillevaluator tier1 swift-server-skills/skills/<skill> --no-llm --skillspector-baseline .github/skillspector/<skill>.yaml -o /tmp/skillevaluator
+   skillevaluator tier1 skills/<skill> --no-llm --skillspector-baseline .github/skillspector/<skill>.yaml -o /tmp/skillevaluator
    ```
 
    The advisories this file's rules decide stay: a description past the quality check's 200 characters, links between references, which all sit in their `SKILL.md`'s References table, the `run_script` call of a harness these skills don't ship for, the emoji in the semver labels, whose names the label check matches exactly, and OpenClaw's read cap under 100,000 tokens of context.
@@ -123,8 +123,8 @@ A new reference file gets a lowercase topic name, `delivery-<platform>.md` for a
    ```
    export SKILL_EVAL_EMBEDDING_PROVIDER=nv_build SKILL_EVAL_EMBEDDING_MODEL=nvidia/nemotron-3.5-embed-1b NVIDIA_API_KEY=<key>
    tier2="$(uv tool dir)/skillevaluator/bin/python -I .github/scripts/skillevaluator_tier2.py tier2"
-   $tier2 similarity-check swift-server-skills/skills --type skill --full-body --save-catalog /tmp/swift-server-skills.json
-   $tier2 swift-server-skills/skills/<skill> --catalog /tmp/swift-server-skills.json --full-body -o /tmp/skillevaluator
+   $tier2 similarity-check skills --type skill --full-body --save-catalog /tmp/swift-server-skills.json
+   $tier2 skills/<skill> --catalog /tmp/swift-server-skills.json --full-body -o /tmp/skillevaluator
    ```
 
 4. Review the diff for what no script checks:
@@ -135,7 +135,7 @@ A new reference file gets a lowercase topic name, `delivery-<platform>.md` for a
    - [ ] Nothing explains what Claude already knows
    - [ ] Examples are Bookshelf's and follow the code style
    - [ ] Terms are the ones this file lists, with no dates, history or old names
-   - [ ] The READMEs still describe what each skill covers
+   - [ ] README.md still describes what each skill covers
    ```
 
 ## Pull requests and releases
@@ -147,9 +147,9 @@ A new reference file gets a lowercase topic name, `delivery-<platform>.md` for a
   | `⚠️ semver/major` | A rule or shape changes so that code following a skill no longer conforms, such as a renamed target or a reversed rule |
   | `🆕 semver/minor` | New guidance that contradicts none: a skill, a shape, a rule, a gotcha, a reference |
   | `🔨 semver/patch` | A correction, clearer wording or a better example, with no rule changed |
-  | `semver/none` | Nothing a skill says changes: the READMEs, this file, `PLAN.md`, CI, `.github/scripts` |
+  | `semver/none` | Nothing a skill says changes: the README, this file, `PLAN.md`, CI, `.github/scripts` |
 
 - The Validate workflow runs `.github/scripts/check_skill.py` on every pull request and push to `main`, with skill-creator's `quick_validate.py` and Claude Code installed.
 - Dependabot checks the workflows' pinned actions weekly and opens a pull request labeled `semver/none` for each update. The Claude Code version the workflows install, and the commit of `quick_validate.py` they download, are shell commands Dependabot doesn't read, so they're raised by hand.
-- A release is the Release workflow, run by hand on `main`. It takes the next version from the labels merged since the last release, writes it to the two version fields (`swift-server-skills/.claude-plugin/plugin.json` and `swift-server-skills/.codex-plugin/plugin.json`), commits, tags and publishes the notes. The first release and every major release are cut by hand: the pull request writes the version to both fields, and the tag and release are created on `main` once it merges. Nothing else changes a version.
+- A release is the Release workflow, run by hand on `main`. It takes the next version from the labels merged since the last release, writes it to the two version fields (the marketplace's plugin entry in `.claude-plugin/marketplace.json`, and `.codex-plugin/plugin.json`), commits, tags and publishes the notes. The first release and every major release are cut by hand: the pull request writes the version to both fields, and the tag and release are created on `main` once it merges. Nothing else changes a version.
 - Commit, push or open a pull request only when asked. A subject line names the guidance in the imperative, such as "Run tenant use cases on the service role", not the files touched.

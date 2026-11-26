@@ -93,10 +93,11 @@ case $bump in
   patch) new_version="$major.$minor.$((patch + 1))" ;;
   none) echo 'No merged PRs require a release.'; exit 0 ;;
 esac
-# The version lives in two fields: the Claude Code plugin's and the Codex plugin's. The marketplaces carry none.
-plugin=swift-server-skills/.claude-plugin/plugin.json
-codex_plugin=swift-server-skills/.codex-plugin/plugin.json
-manifest_versions=$( { jq -er '.version' "$plugin"; jq -er '.version' "$codex_plugin"; } | sort -u)
+# The version lives in two fields: the marketplace's plugin entry, which is the Claude Code plugin's
+# manifest, and the Codex plugin's. The Codex marketplace's entry carries none.
+marketplace=.claude-plugin/marketplace.json
+codex_plugin=.codex-plugin/plugin.json
+manifest_versions=$( { jq -er '.plugins[].version' "$marketplace"; jq -er '.version' "$codex_plugin"; } | sort -u)
 [[ $(wc -l <<< "$manifest_versions") -eq 1 ]] || fail "The two manifest versions must agree."
 claude_version=$manifest_versions
 [[ $claude_version == "$current_version" || $claude_version == "$new_version" ]] \
@@ -128,12 +129,12 @@ gh api --method POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
   | jq -er '.body' > "$temp_dir/notes.md"
 require_current_main
 if [[ -z $remote_tag ]]; then
-  jq --arg version "$new_version" '.version = $version' "$plugin" > "$temp_dir/plugin.json"
-  cat "$temp_dir/plugin.json" > "$plugin"
+  jq --arg version "$new_version" '.plugins[].version = $version' "$marketplace" > "$temp_dir/marketplace.json"
+  cat "$temp_dir/marketplace.json" > "$marketplace"
   jq --arg version "$new_version" '.version = $version' "$codex_plugin" > "$temp_dir/codex-plugin.json"
   cat "$temp_dir/codex-plugin.json" > "$codex_plugin"
   python3 .github/scripts/check_skill.py
-  git add -- "$plugin" "$codex_plugin"
+  git add -- "$marketplace" "$codex_plugin"
   if ! git diff --cached --quiet; then
     git_bot commit -m "Version $new_version"
   fi
