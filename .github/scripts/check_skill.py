@@ -1,0 +1,485 @@
+#!/usr/bin/env python3
+"""Checks the swift-server-skills plugin's skills against the authoring rules in CLAUDE.md.
+
+Run from anywhere after every change to a skill, and fix until it passes:
+
+    python3 .github/scripts/check_skill.py
+
+For each skill in swift-server-skills/skills/ it checks what a script can: the frontmatter, SKILL.md's
+size, the references and their Contents lists, links and anchors, the references and scripts its
+checklists name, pinned package-runner commands, Codex's agents/openai.yaml and the code style of
+every Swift example. Across the skills it checks that no link reaches into a sibling's folder and
+that no two descriptions claim the same task. It also checks the manifests, runs skill-creator's
+quick_validate.py on each skill when QUICK_VALIDATE names it, and runs claude plugin validate
+--strict. It exits non-zero when any check fails. The review that needs judgment is the checklist
+in CLAUDE.md.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PLUGIN = ROOT / "swift-server-skills"
+SKILLS = PLUGIN / "skills"
+
+# Limits from the Agent Skills specification and Claude Code's skill loading.
+MAX_NAME = 64
+MAX_DESCRIPTION = 800  # below the specification's 1,024: the listing is paid on every turn
+TRIGGER_WINDOW = 60  # some harnesses list only a description's first 60 characters
+MAX_SKILL_LINES = 500
+MAX_SKILL_TOKENS = 5000  # recommended for SKILL.md; also what compaction keeps of each skill
+CHARS_PER_TOKEN = 4  # SkillEvaluator's estimate, over the whole file with its frontmatter
+CONTENTS_AFTER_LINES = 100
+
+failures: list[str] = []
+
+
+def fail(message: str) -> None:
+    failures.append(message)
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def relative(path: Path) -> str:
+    return str(path.relative_to(ROOT))
+
+
+def skill_folders() -> list[Path]:
+    return sorted(path.parent for path in SKILLS.glob("*/SKILL.md"))
+
+
+def outside_code(text: str):
+    """Yields (line number, line) for lines outside fenced code blocks."""
+    in_code = False
+    for number, line in enumerate(text.splitlines(), 1):
+        if line.startswith("```"):
+            in_code = not in_code
+            continue
+        if not in_code:
+            yield number, line
+
+
+def swift_lines(text: str):
+    """Yields (line number, line) for lines inside ```swift blocks, outside multi-line strings."""
+    in_swift = in_string = False
+    for number, line in enumerate(text.splitlines(), 1):
+        if line.startswith("```"):
+            in_swift = line.strip() == "```swift" if not in_swift else False
+            continue
+        if not in_swift:
+            continue
+        if line.count('"""') % 2 == 1:
+            in_string = not in_string
+            continue
+        if not in_string:
+            yield number, line
+
+
+def slug(heading: str) -> str:
+    text = re.sub(r"[`*_]", "", heading.strip().lower())
+    text = re.sub(r"[^\w\- ]", "", text)
+    return text.replace(" ", "-")
+
+
+def headings(text: str, level: str = "#") -> list[str]:
+    return [line.lstrip("#").strip() for _, line in outside_code(text) if re.match(rf"{level}{{1,6}} ", line)]
+
+
+def section(text: str, heading: str) -> str:
+    start = text.find(f"\n## {heading}\n")
+    if start == -1:
+        return ""
+    end = text.find("\n## ", start + 1)
+    return text[start:end] if end != -1 else text[start:]
+
+
+# MARK: - Frontmatter
+
+
+def parse_yaml(skill_md: Path) -> None:
+    try:
+        import yaml
+    except ImportError:
+        yaml = None
+
+    frontmatter = re.match(r"---\n(.*?)\n---\n", read(skill_md), re.S)
+    if yaml is not None and frontmatter:
+        try:
+            yaml.safe_load(frontmatter.group(1))
+        except yaml.YAMLError as error:
+            fail(f"{relative(skill_md)}: frontmatter is not valid YAML: {str(error)[:200]}")
+    elif shutil.which("ruby"):
+        script = 'require "yaml"; YAML.safe_load(File.read(ARGV[0], encoding: "UTF-8")[/\\A---\\n(.*?)\\n---\\n/m, 1])'
+        result = subprocess.run(["ruby", "-e", script, str(skill_md)], capture_output=True, text=True)
+        if result.returncode != 0:
+            fail(f"{relative(skill_md)}: frontmatter is not valid YAML: {result.stderr.strip()[:200]}")
+    elif os.environ.get("CI"):
+        fail("frontmatter: CI needs PyYAML or ruby to parse the YAML")
+    else:
+        print(f"{relative(skill_md)}: YAML not parsed, no PyYAML or ruby")
+
+
+def check_frontmatter(skill: Path, skill_text: str) -> str:
+    where = relative(skill / "SKILL.md")
+    match = re.match(r"---\n(.*?)\n---\n", skill_text, re.S)
+    if not match:
+        fail(f"{where}: the frontmatter must open the file between --- lines")
+        return ""
+
+    fields = {}
+    for line in match.group(1).splitlines():
+        key, separator, value = line.partition(":")
+        if line.startswith(" ") or not separator or not re.fullmatch(r"[a-z][a-z0-9_-]*", key):
+            fail(f"{where}: keep each frontmatter field on one line: {line[:60]}")
+        else:
+            fields[key] = value.strip()
+
+    if set(fields) != {"name", "description"}:
+        fail(f"{where}: the frontmatter holds only name and description, found {sorted(fields)}")
+
+    name = fields.get("name", "")
+    if len(name) > MAX_NAME or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
+        fail(f"{where}: name {name!r} must be at most {MAX_NAME} lowercase letters, digits and single hyphens")
+    if name != skill.name:
+        fail(f"{where}: name {name!r} must match the folder {skill.name!r}")
+    if "anthropic" in name or "claude" in name:
+        fail(f"{where}: name may not contain anthropic or claude")
+
+    description = fields.get("description", "")
+    if not 0 < len(description) <= MAX_DESCRIPTION:
+        fail(f"{where}: description is {len(description)} characters, at most {MAX_DESCRIPTION}")
+    if re.search(r"[<>]", description):
+        fail(f"{where}: description may not contain angle brackets or XML tags")
+    if re.match(r"(I|You|We|This skill)\b", description):
+        fail(f"{where}: description is written in the third person, starting with what the skill does")
+    trigger = description.find("Use when")
+    if not 0 <= trigger <= TRIGGER_WINDOW - len("Use when"):
+        fail(f"{where}: description says when to use the skill (Use when …) within its first {TRIGGER_WINDOW} characters")
+
+    parse_yaml(skill / "SKILL.md")
+    return description
+
+
+# MARK: - SKILL.md size
+
+
+def check_skill_size(skill: Path, skill_text: str) -> None:
+    where = relative(skill / "SKILL.md")
+    lines = skill_text.count("\n")
+    tokens = len(skill_text) / CHARS_PER_TOKEN
+    if lines > MAX_SKILL_LINES:
+        fail(f"{where}: {lines} lines, under {MAX_SKILL_LINES}")
+    if tokens > MAX_SKILL_TOKENS:
+        fail(f"{where}: about {tokens:.0f} tokens, under {MAX_SKILL_TOKENS}")
+
+    if "\n## References" not in skill_text and (skill / "references").exists():
+        fail(f"{where}: no References section")
+    print(f"{where}: {lines} lines, about {tokens:.0f} tokens")
+
+
+# MARK: - References
+
+
+def check_references(skill: Path, skill_text: str, readme_text: str) -> None:
+    references_section = section(skill_text, "References")
+    for path in sorted((skill / "references").glob("*.md")):
+        link = f"references/{path.name}"
+        if f"]({link})" not in references_section:
+            fail(f"{relative(path)}: not listed in its SKILL.md's References table")
+        if f"{skill.name}/{link}" not in readme_text and path.name not in readme_text:
+            fail(f"{relative(path)}: not named in swift-server-skills/README.md's layout")
+
+        text = read(path)
+        if text.count("\n") <= CONTENTS_AFTER_LINES:
+            continue
+        listed = re.search(r"## Contents\n((?:- .*\n)+)", text)
+        sections = [line[3:].strip() for _, line in outside_code(text) if line.startswith("## ") and line != "## Contents"]
+        items = [line[2:].strip() for line in listed.group(1).splitlines()] if listed else []
+        if items != sections:
+            fail(f"{relative(path)}: its Contents list must match its ## headings, in order")
+
+
+# MARK: - Links and anchors
+
+
+LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+
+
+def check_links(files: list[Path]) -> None:
+    for path in files:
+        for number, line in outside_code(read(path)):
+            for target in LINK.findall(line):
+                if target.startswith(("http://", "https://", "mailto:")):
+                    continue
+                file_part, _, anchor = target.partition("#")
+                destination = (path.parent / file_part).resolve() if file_part else path
+                if not destination.exists():
+                    fail(f"{relative(path)}:{number}: no file for {target}")
+                elif anchor and destination.suffix == ".md":
+                    anchors = {slug(heading) for heading in headings(read(destination))}
+                    if anchor not in anchors:
+                        fail(f"{relative(path)}:{number}: no heading for #{anchor}")
+
+
+def check_links_stay_inside(skill: Path) -> None:
+    """Checks that a skill links only into its own folder: a sibling is named, never linked (CLAUDE.md)."""
+    for path in sorted(skill.rglob("*.md")):
+        for number, line in outside_code(read(path)):
+            for target in LINK.findall(line):
+                file_part = target.partition("#")[0]
+                if not file_part or target.startswith(("http://", "https://", "mailto:")):
+                    continue
+                destination = (path.parent / file_part).resolve()
+                if skill.resolve() not in [destination, *destination.parents]:
+                    fail(f"{relative(path)}:{number}: links outside its skill ({target}); name the sibling skill instead")
+
+
+def check_checklist_references(skill: Path, skill_text: str) -> None:
+    """Checks the references and scripts the checklists name, which sit in code fences."""
+    checklists = skill / "references" / "checklists.md"
+    texts = [(relative(skill / "SKILL.md"), skill_text)]
+    if checklists.exists():
+        texts.append((relative(checklists), read(checklists)))
+
+    for where, text in texts:
+        in_fence = False
+        for number, line in enumerate(text.splitlines(), 1):
+            if line.startswith("```"):
+                in_fence = not in_fence
+                continue
+            if not in_fence or not line.startswith("- ["):
+                continue
+
+            for name, anchor in re.findall(r"\b([a-z-]+\.md)(?:#([\w-]+))?", line):
+                path = skill / "references" / name
+                if not path.exists():
+                    fail(f"{where}:{number}: no reference named {name}")
+                elif anchor and anchor not in {slug(heading) for heading in headings(read(path))}:
+                    fail(f"{where}:{number}: no heading for {name}#{anchor}")
+            for script in re.findall(r"\bscripts/[\w.-]+", line):
+                if not (skill / script).exists():
+                    fail(f"{where}:{number}: no script at {script}")
+
+
+def check_pinned_commands(files: list[Path]) -> None:
+    """Checks that every package-runner command pins a released version, so it can't run a newer, compromised release."""
+    command = re.compile(r"\b(npx|bunx|uvx)\s+(?:-\S+\s+)*([^\s`]+)")
+    for path in files:
+        for number, line in enumerate(read(path).splitlines(), 1):
+            for runner, package in command.findall(line):
+                if "@" not in package[1:] and "==" not in package:
+                    fail(f"{relative(path)}:{number}: {runner} {package} pins no version; name a released one ({package}@<version>)")
+
+
+# MARK: - Descriptions across skills
+
+
+def task_phrases(description: str) -> set[str]:
+    """The phrases of a description's Use when sentence, each a task the skill claims."""
+    start = description.find("Use when")
+    if start == -1:
+        return set()
+    sentence = re.split(r"\.(?:\s|$)", description[start + len("Use when") :], maxsplit=1)[0]
+    phrases = re.split(r",\s*|\s+or\s+|\s+and\s+", sentence)
+    return {re.sub(r"^(or|and)\s+", "", phrase.strip().lower()) for phrase in phrases if phrase.strip()}
+
+
+def check_descriptions_apart(descriptions: dict[str, str]) -> None:
+    claimed: dict[str, str] = {}
+    for name, description in sorted(descriptions.items()):
+        for phrase in sorted(task_phrases(description)):
+            if phrase in claimed and claimed[phrase] != name:
+                fail(f"descriptions: {claimed[phrase]} and {name} both claim {phrase!r}; give the task to one skill")
+            claimed.setdefault(phrase, name)
+
+
+# MARK: - Manifests
+
+
+def check_manifests(skills: list[Path]) -> None:
+    marketplace = json.loads(read(ROOT / ".claude-plugin" / "marketplace.json"))
+    plugin = json.loads(read(PLUGIN / ".claude-plugin" / "plugin.json"))
+    codex_plugin = json.loads(read(PLUGIN / ".codex-plugin" / "plugin.json"))
+    codex_marketplace = json.loads(read(ROOT / ".agents" / "plugins" / "marketplace.json"))
+    name = plugin.get("name")
+    description = plugin.get("description")
+
+    entry = next((item for item in marketplace.get("plugins", []) if item.get("name") == name), None)
+    if entry is None:
+        fail(f".claude-plugin/marketplace.json: no plugin entry named {name}")
+    else:
+        if entry.get("source") != f"./{PLUGIN.name}":
+            fail(f".claude-plugin/marketplace.json: the plugin entry's source must be ./{PLUGIN.name}")
+        if entry.get("description") != description:
+            fail(".claude-plugin/marketplace.json: the plugin entry's description must match plugin.json's")
+        if "version" in entry or "version" in marketplace:
+            fail(".claude-plugin/marketplace.json: holds no version; plugin.json's is the plugin's version")
+
+    for key in ["name", "version", "description", "license", "author", "repository", "keywords"]:
+        if codex_plugin.get(key) != plugin.get(key):
+            fail(f"swift-server-skills/.codex-plugin/plugin.json: its {key} must match swift-server-skills/.claude-plugin/plugin.json's")
+    if codex_plugin.get("skills") != "./skills/":
+        fail("swift-server-skills/.codex-plugin/plugin.json: its skills must be ./skills/")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", str(plugin.get("version"))):
+        fail("swift-server-skills/.claude-plugin/plugin.json: its version must be a semantic version")
+
+    codex_entry = next((item for item in codex_marketplace.get("plugins", []) if item.get("name") == name), None)
+    if codex_entry is None:
+        fail(f".agents/plugins/marketplace.json: no plugin entry named {name}")
+    elif codex_entry.get("source") != {"source": "local", "path": f"./{PLUGIN.name}"}:
+        fail(f".agents/plugins/marketplace.json: the plugin entry's source must be the local path ./{PLUGIN.name}")
+
+    for skill in skills:
+        if not (skill / "agents" / "openai.yaml").exists():
+            fail(f"{relative(skill)}: no agents/openai.yaml, Codex's display name for the skill")
+
+
+# MARK: - Swift examples
+
+
+def balanced_arguments(text: str, start: int) -> str:
+    """Returns the text between the parenthesis at start and its match."""
+    depth = 0
+    for index in range(start, len(text)):
+        depth += {"(": 1, ")": -1}.get(text[index], 0)
+        if depth == 0:
+            return text[start + 1 : index]
+    return text[start + 1 :]
+
+
+def top_level_values(arguments: str) -> list[str]:
+    values, depth, current = [], 0, ""
+    for character in arguments:
+        depth += {"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(character, 0)
+        if character == "," and depth == 0:
+            values.append(current)
+            current = ""
+        else:
+            current += character
+    values.append(current)
+    return [re.sub(r"^\s*\w+:\s*", "", value).strip() for value in values if value.strip()]
+
+
+def is_constant(value: str) -> bool:
+    return bool(re.match(r'(\.|\d|\[|"|true\b|false\b|nil\b|$)', value))
+
+
+def logical_lines(lines: list[tuple[int, str]]):
+    """Joins a call's wrapped arguments, so each argument is checked where it sits."""
+    joined: list[tuple[int, str]] = []
+    last_number = 0
+    for number, line in lines:
+        code = re.sub(r'"(?:[^"\\]|\\.)*"', '""', line).strip()
+        previous = joined[-1][1] if joined else ""
+        continues = number == last_number + 1 and "//" not in previous and (previous.endswith(("(", ",")) or code.startswith(")"))
+        if continues:
+            separator = "" if previous.endswith("(") or code.startswith(")") else " "
+            joined[-1] = (joined[-1][0], previous + separator + code)
+        else:
+            joined.append((number, code))
+        last_number = number
+    return joined
+
+
+def check_swift_examples(skill: Path) -> None:
+    initializer = re.compile(r"(\(|\w: |, )([A-Z][\w.]*(?:<[^<>()]*>)?)\(")
+    method_result = re.compile(r"(\(|\w: |, )[a-z]\w*(?:\.[a-z]\w*)*\.(\w+)\(")
+    effect = re.compile(r"(\(|\w: |, )(try|await) ")
+    declaration = re.compile(r"^\s*(var \w+\b.*|let \w+: [^=]+)$")
+
+    for path in sorted(skill.rglob("*.md")):
+        lines = list(swift_lines(read(path)))
+        for number, code in logical_lines(lines):
+            where = f"{relative(path)}:{number}"
+            if effect.search(code):
+                fail(f"{where}: a try or await inside an argument; build the value in a let first")
+            for match in initializer.finditer(code):
+                arguments = balanced_arguments(code, match.end() - 1)
+                if not all(is_constant(value) for value in top_level_values(arguments)):
+                    fail(f"{where}: {match.group(2)}(…) takes a variable inside an argument; build it in a let first")
+            for match in method_result.finditer(code):
+                # Hummingbird's route builder stays inline: controller.addRoutes(to: group.group("loans")).
+                if match.group(2) != "group":
+                    fail(f"{where}: a method's result inside an argument; build it in a let first")
+
+        for position, (number, line) in enumerate(lines):
+            if declaration.match(line):
+                following = [text.strip() for _, text in lines[position + 1 : position + 4]]
+                if any(text.startswith("do {") for text in following):
+                    fail(f"{relative(path)}:{number}: declared before a do for its catches to fill; end each path in its own catch")
+
+
+# MARK: - Validators
+
+
+def check_quick_validate(skills: list[Path]) -> None:
+    """Runs skill-creator's quick_validate.py, which CI downloads at a pinned commit, on each skill."""
+    script = os.environ.get("QUICK_VALIDATE")
+    if not script:
+        if os.environ.get("CI"):
+            fail("quick_validate: CI must set QUICK_VALIDATE to skill-creator's quick_validate.py")
+        else:
+            print("quick_validate: skipped, QUICK_VALIDATE names no script")
+        return
+
+    for skill in skills:
+        result = subprocess.run([sys.executable, script, str(skill)], capture_output=True, text=True)
+        if result.returncode != 0:
+            fail(f"{relative(skill)}: quick_validate.py: {(result.stdout + result.stderr).strip()[:300]}")
+
+
+def check_plugin() -> None:
+    if not shutil.which("claude"):
+        if os.environ.get("CI"):
+            fail("plugin: CI must install Claude Code to run claude plugin validate")
+        else:
+            print("plugin: skipped, no claude command; run claude plugin validate --strict . and ./swift-server-skills yourself")
+        return
+
+    for target in [ROOT, PLUGIN]:
+        result = subprocess.run(["claude", "plugin", "validate", "--strict", str(target)], capture_output=True, text=True)
+        output = result.stdout + result.stderr
+        if result.returncode != 0 or "Validation passed" not in output:
+            fail(f"claude plugin validate --strict {relative(target) or '.'} failed:\n{output.strip()[-800:]}")
+
+
+def main() -> int:
+    skills = skill_folders()
+    readme_text = read(PLUGIN / "README.md")
+    documents = [ROOT / "README.md", ROOT / "CLAUDE.md", PLUGIN / "README.md"]
+    if not skills:
+        print("skills: none yet")
+
+    descriptions: dict[str, str] = {}
+    for skill in skills:
+        skill_text = read(skill / "SKILL.md")
+        descriptions[skill.name] = check_frontmatter(skill, skill_text)
+        check_skill_size(skill, skill_text)
+        check_references(skill, skill_text, readme_text)
+        check_links_stay_inside(skill)
+        check_checklist_references(skill, skill_text)
+        check_swift_examples(skill)
+        documents.extend(sorted(skill.rglob("*.md")))
+
+    check_descriptions_apart(descriptions)
+    check_links(documents)
+    check_pinned_commands(documents)
+    check_manifests(skills)
+    check_quick_validate(skills)
+    check_plugin()
+
+    for message in failures:
+        print(f"FAIL {message}")
+    print("All checks passed." if not failures else f"{len(failures)} checks failed.")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

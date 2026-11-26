@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/claude-code/refs/heads/main/marketplace/marketplace.schema.json",
+  "name": "swift-server-skills",
+  "owner": {
+    "name": "Zaid Rahhawi"
+  },
+  "description": "Agent skills for Swift server backends.",
+  "plugins": [
+    {
+      "name": "swift-server-skills",
+      "source": "./swift-server-skills",
+      "description": "Architecture, code style, delivery and authentication for Swift server backends: gRPC microservices behind a Hummingbird gateway, or a modular monolith, with Postgres row-level security, Valkey and Temporal.",
+      "category": "development"
+    }
+  ]
+}

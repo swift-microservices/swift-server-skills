@@ -1,0 +1,16 @@
+name: PR label
+
+on:
+  pull_request:
+    types: [labeled, unlabeled, opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    name: PR label
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: swift-microservices/ci/.github/workflows/pull_request_label.yml@329a8f7efdaea7e88b5151651df64bad05d6df1c  # 1.6.0
