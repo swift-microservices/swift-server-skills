@@ -5,14 +5,14 @@ Run from anywhere after every change to a skill, and fix until it passes:
 
     python3 .github/scripts/check_skill.py
 
-For each skill in swift-server-skills/skills/ it checks what a script can: the frontmatter, SKILL.md's
-size, the references and their Contents lists, links and anchors, the references and scripts its
-checklists name, pinned package-runner commands, Codex's agents/openai.yaml and the code style of
-every Swift example. Across the skills it checks that no link reaches into a sibling's folder and
-that no two descriptions claim the same task. It also checks the manifests, runs skill-creator's
-quick_validate.py on each skill when QUICK_VALIDATE names it, and runs claude plugin validate
---strict. It exits non-zero when any check fails. The review that needs judgment is the checklist
-in CLAUDE.md.
+For each skill in skills/ it checks what a script can: the frontmatter, SKILL.md's size, the
+references and their Contents lists, links and anchors, the references and scripts its checklists
+name, pinned package-runner commands, Codex's agents/openai.yaml and the code style of every Swift
+example. Across the skills it checks that no link reaches into a sibling's folder and that no two
+descriptions claim the same task. It also checks the manifests, including that the marketplace
+lists exactly the skills in skills/, runs skill-creator's quick_validate.py on each skill when
+QUICK_VALIDATE names it, and runs claude plugin validate --strict. It exits non-zero when any check
+fails. The review that needs judgment is the checklist in CLAUDE.md.
 """
 
 import json
@@ -24,8 +24,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "swift-server-skills"
-SKILLS = PLUGIN / "skills"
+SKILLS = ROOT / "skills"
+PLUGIN_NAME = "swift-server-skills"
 
 # Limits from the Agent Skills specification and Claude Code's skill loading.
 MAX_NAME = 64
@@ -194,7 +194,7 @@ def check_references(skill: Path, skill_text: str, readme_text: str) -> None:
         if f"]({link})" not in references_section:
             fail(f"{relative(path)}: not listed in its SKILL.md's References table")
         if f"{skill.name}/{link}" not in readme_text and path.name not in readme_text:
-            fail(f"{relative(path)}: not named in swift-server-skills/README.md's layout")
+            fail(f"{relative(path)}: not named in README.md's layout")
 
         text = read(path)
         if text.count("\n") <= CONTENTS_AFTER_LINES:
@@ -304,37 +304,39 @@ def check_descriptions_apart(descriptions: dict[str, str]) -> None:
 
 
 def check_manifests(skills: list[Path]) -> None:
+    """Checks the marketplace entry, the plugin's only Claude Code manifest, against Codex's files and the skills on disk."""
     marketplace = json.loads(read(ROOT / ".claude-plugin" / "marketplace.json"))
-    plugin = json.loads(read(PLUGIN / ".claude-plugin" / "plugin.json"))
-    codex_plugin = json.loads(read(PLUGIN / ".codex-plugin" / "plugin.json"))
+    codex_plugin = json.loads(read(ROOT / ".codex-plugin" / "plugin.json"))
     codex_marketplace = json.loads(read(ROOT / ".agents" / "plugins" / "marketplace.json"))
-    name = plugin.get("name")
-    description = plugin.get("description")
 
-    entry = next((item for item in marketplace.get("plugins", []) if item.get("name") == name), None)
+    if (ROOT / ".claude-plugin" / "plugin.json").exists():
+        fail(".claude-plugin/plugin.json: the marketplace entry is the plugin's manifest (strict false), so there is no plugin.json")
+
+    entry = next((item for item in marketplace.get("plugins", []) if item.get("name") == PLUGIN_NAME), None)
     if entry is None:
-        fail(f".claude-plugin/marketplace.json: no plugin entry named {name}")
-    else:
-        if entry.get("source") != f"./{PLUGIN.name}":
-            fail(f".claude-plugin/marketplace.json: the plugin entry's source must be ./{PLUGIN.name}")
-        if entry.get("description") != description:
-            fail(".claude-plugin/marketplace.json: the plugin entry's description must match plugin.json's")
-        if "version" in entry or "version" in marketplace:
-            fail(".claude-plugin/marketplace.json: holds no version; plugin.json's is the plugin's version")
+        fail(f".claude-plugin/marketplace.json: no plugin entry named {PLUGIN_NAME}")
+        return
+
+    if entry.get("source") != "./" or entry.get("strict") is not False:
+        fail('.claude-plugin/marketplace.json: the plugin entry takes "source": "./" and "strict": false')
+    if not re.fullmatch(r"\d+\.\d+\.\d+", str(entry.get("version"))):
+        fail(".claude-plugin/marketplace.json: the plugin entry's version must be a semantic version")
+    listed = sorted(entry.get("skills", []))
+    on_disk = [f"./{relative(skill)}" for skill in skills]
+    if listed != on_disk:
+        fail(f".claude-plugin/marketplace.json: the plugin entry's skills must list every skill in skills/, {on_disk}, not {listed}")
 
     for key in ["name", "version", "description", "license", "author", "repository", "keywords"]:
-        if codex_plugin.get(key) != plugin.get(key):
-            fail(f"swift-server-skills/.codex-plugin/plugin.json: its {key} must match swift-server-skills/.claude-plugin/plugin.json's")
+        if codex_plugin.get(key) != entry.get(key):
+            fail(f".codex-plugin/plugin.json: its {key} must match the marketplace entry's")
     if codex_plugin.get("skills") != "./skills/":
-        fail("swift-server-skills/.codex-plugin/plugin.json: its skills must be ./skills/")
-    if not re.fullmatch(r"\d+\.\d+\.\d+", str(plugin.get("version"))):
-        fail("swift-server-skills/.claude-plugin/plugin.json: its version must be a semantic version")
+        fail(".codex-plugin/plugin.json: its skills must be ./skills/")
 
-    codex_entry = next((item for item in codex_marketplace.get("plugins", []) if item.get("name") == name), None)
+    codex_entry = next((item for item in codex_marketplace.get("plugins", []) if item.get("name") == PLUGIN_NAME), None)
     if codex_entry is None:
-        fail(f".agents/plugins/marketplace.json: no plugin entry named {name}")
-    elif codex_entry.get("source") != {"source": "local", "path": f"./{PLUGIN.name}"}:
-        fail(f".agents/plugins/marketplace.json: the plugin entry's source must be the local path ./{PLUGIN.name}")
+        fail(f".agents/plugins/marketplace.json: no plugin entry named {PLUGIN_NAME}")
+    elif codex_entry.get("source") != {"source": "local", "path": "./"}:
+        fail(".agents/plugins/marketplace.json: the plugin entry's source must be the repository root")
 
     for skill in skills:
         if not (skill / "agents" / "openai.yaml").exists():
@@ -440,20 +442,19 @@ def check_plugin() -> None:
         if os.environ.get("CI"):
             fail("plugin: CI must install Claude Code to run claude plugin validate")
         else:
-            print("plugin: skipped, no claude command; run claude plugin validate --strict . and ./swift-server-skills yourself")
+            print("plugin: skipped, no claude command; run claude plugin validate --strict . yourself")
         return
 
-    for target in [ROOT, PLUGIN]:
-        result = subprocess.run(["claude", "plugin", "validate", "--strict", str(target)], capture_output=True, text=True)
-        output = result.stdout + result.stderr
-        if result.returncode != 0 or "Validation passed" not in output:
-            fail(f"claude plugin validate --strict {relative(target) or '.'} failed:\n{output.strip()[-800:]}")
+    result = subprocess.run(["claude", "plugin", "validate", "--strict", str(ROOT)], capture_output=True, text=True)
+    output = result.stdout + result.stderr
+    if result.returncode != 0 or "Validation passed" not in output:
+        fail(f"claude plugin validate --strict . failed:\n{output.strip()[-800:]}")
 
 
 def main() -> int:
     skills = skill_folders()
-    readme_text = read(PLUGIN / "README.md")
-    documents = [ROOT / "README.md", ROOT / "CLAUDE.md", PLUGIN / "README.md"]
+    readme_text = read(ROOT / "README.md")
+    documents = [ROOT / "README.md", ROOT / "CLAUDE.md"]
     if not skills:
         print("skills: none yet")
 

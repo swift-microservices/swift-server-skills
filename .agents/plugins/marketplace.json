@@ -8,7 +8,7 @@
       "name": "swift-server-skills",
       "source": {
         "source": "local",
-        "path": "./swift-server-skills"
+        "path": "./"
       },
       "policy": {
         "installation": "AVAILABLE",
