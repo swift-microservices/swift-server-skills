@@ -1,0 +1,3 @@
+interface:
+  display_name: "Code Style"
+  short_description: "Write and review Swift server code in one style"

@@ -43,9 +43,23 @@ Then open `/plugins` in Codex and install `swift-server-skills`.
 .agents/plugins/marketplace.json    the Codex marketplace
 skills/
 ├── architecture/
+│   ├── SKILL.md
+│   ├── agents/openai.yaml
+│   ├── references/                 checklists.md, system.md, packages.md, stack.md,
+│   │                               use-cases.md, persistence.md, grpc.md, gateway.md,
+│   │                               workflows.md, events.md, composition.md,
+│   │                               security.md, testing.md, conventions.md
+│   └── scripts/                    swift_ci.sh, check_boundaries.sh, common.sh
 ├── code-style/
+│   ├── SKILL.md
+│   ├── agents/openai.yaml
+│   ├── references/                 checklists.md, style.md
+│   └── scripts/                    check_style.sh, common.sh
 ├── delivery/
-└── authentication/
+│   ├── SKILL.md
+│   ├── agents/openai.yaml
+│   └── references/                 checklists.md, delivery.md, delivery-dokploy.md
+└── authentication/                 Phase 3
 CLAUDE.md                           the rules for changing the skills
 PLAN.md                             the plan this repository is built by
 ```

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Delivery"
+  short_description: "Ship Swift server packages: CI/CD, releases and deploys"

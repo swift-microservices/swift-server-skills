@@ -139,7 +139,9 @@ def check_frontmatter(skill: Path, skill_text: str) -> str:
         if line.startswith(" ") or not separator or not re.fullmatch(r"[a-z][a-z0-9_-]*", key):
             fail(f"{where}: keep each frontmatter field on one line: {line[:60]}")
         else:
-            fields[key] = value.strip()
+            value = value.strip()
+            # A value holding ": " is quoted, as YAML requires; the checks read the text inside.
+            fields[key] = value[1:-1].replace('\\"', '"') if len(value) > 1 and value[0] == value[-1] == '"' else value
 
     if set(fields) != {"name", "description"}:
         fail(f"{where}: the frontmatter holds only name and description, found {sorted(fields)}")
