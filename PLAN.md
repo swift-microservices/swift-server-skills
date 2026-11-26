@@ -1,6 +1,6 @@
 # Plan: swift-server-skills
 
-**Status:** Phase 0's decisions are logged (2026-11-27); the repository skeleton waits for Zaid's approval. Every later card waits for him.
+**Status:** Phase 0 is done, and Phase 1's split is approved (2026-11-27). Phase 2's cards wait for Zaid.
 **Replaces:** `PLAN-skills-repository.md` (2026-11-26), which is no longer on disk. Nothing in it was approved.
 
 ## In short
@@ -841,9 +841,9 @@ The agent fills this in as Zaid answers. Never edit a row he has answered unless
 | D7 | How siblings hand off | A: by name, in bold prose, where the sibling's topic begins; no links into a sibling's files | 2026-11-27 | |
 | D8 | Checks and releases | A: today's checks adapted per skill, plus the two cross-skill checks; `claude plugin validate --strict`; `quick_validate.py`; SkillEvaluator; semver labels, Release workflow, Dependabot | 2026-11-27 | |
 | D9 | Order of the next phases | A: split, then the monolith, then authentication for both shapes | 2026-11-27 | |
-| S1 | What moves where | | | |
-| S2 | Where `swift_ci.sh` lives | | | |
-| S3 | Descriptions | | | |
+| S1 | What moves where | A: the map as drafted (user tokens, signing keys and authorization stay in architecture until Phase 3); Prepare for production stays in architecture, its release line joins delivery's Set up CI/CD | 2026-11-27 | |
+| S2 | Where `swift_ci.sh` lives | A: in architecture; delivery names it | 2026-11-27 | |
+| S3 | Descriptions | A for all three: architecture is today's minus CI/CD, deployment, Dokploy and code style (747 characters); code-style the full draft (516); delivery the draft, without "preparing a backend for production" (315) | 2026-11-27 | |
 | M1 | What a module is | | | |
 | M2 | A module's public API; target names | | | |
 | M3 | Packaging: supported layouts; the proposed one | | | |

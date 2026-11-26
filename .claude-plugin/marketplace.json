@@ -32,7 +32,11 @@
         "authentication"
       ],
       "category": "development",
-      "skills": []
+      "skills": [
+        "./skills/architecture",
+        "./skills/code-style",
+        "./skills/delivery"
+      ]
     }
   ]
 }
