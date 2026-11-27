@@ -907,6 +907,9 @@ The agent fills this in as Zaid answers. Never edit a row he has answered unless
 | C2 | The HTTP skill's name | `hummingbird` | 2026-11-27 | "http-api is poorly named … the skill should assume hummingbird" |
 | C3 | The gRPC skill's name | `grpc` | 2026-11-27 | |
 | C4 | Descriptions | The drafts for grpc, events, testing; the changed hummingbird, persistence, architecture | 2026-11-27 | |
+| C5 | Temporal's files | `workflows.md` (with starting and reaching runs), `activities.md`, `transport.md` (connecting only) | 2026-11-27 | |
+| C6 | Temporal's example style | Focused snippets, one idea each, in the code style | 2026-11-27 | |
+| C7 | Rules from the Temporal skill's guides | Determinism in Swift, retries and heartbeats, long-lived runs, cancellation and cleanup | 2026-11-27 | |
 | M1 | What a module is | | | |
 | M2 | A module's public API; target names | | | |
 | M3 | Packaging: supported layouts; the proposed one | | | |
