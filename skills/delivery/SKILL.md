@@ -121,7 +121,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist below into the response, with Verify's lines in place of its final `Verify` item, and tick each item as it's done. A line naming a sibling skill, such as **architecture**, loads it there. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist below into the response, with Verify's lines in place of its final `Verify` item, and tick each item as it's done. A line naming a sibling skill, such as **architecture**, loads that skill when the line is reached, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
 
 ### Verify
 
@@ -130,7 +130,7 @@ Last, in every task of any skill that changes code; a review runs its build and 
 ```
 - [ ] scripts/swift_ci.sh build and test, with --library for a library and POSTGRES_* and VALKEY_* set for a service (SKILL.md#tests); report any suite that can't run
 - [ ] The architecture skill's check_boundaries.sh from a service's or the gateway's root, and the code-style skill's Verify
-- [ ] Each skill the task's checklist names was loaded with the Skill tool, or reported as skipped
+- [ ] Each skill the task's checklist names was loaded, or reported as skipped
 - [ ] Fix and repeat until all pass; a concurrency diagnostic is never silenced
 - [ ] A check that couldn't run here, such as a missing toolchain, Postgres or swift-format, stays unticked, and the response says why
 ```

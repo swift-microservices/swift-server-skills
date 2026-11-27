@@ -106,7 +106,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist below into the response, with the **delivery** skill's Verify lines in place of its final `Verify` item, and tick each item as it's done. A line naming a sibling skill, such as **use-cases** or **delivery**, loads it there; Add a durable process is the **temporal** skill's checklist, Add an event the **events** skill's, Add the gateway the **hummingbird** skill's, and Prepare for production the **delivery** skill's. A new backend runs Plan a backend, then each Build order line's checklist ([the plan](references/system.md#the-plan)); with no task, propose the next unticked line. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. A line naming a sibling skill, such as **use-cases** or **delivery**, loads that skill when the line is reached, since its rules aren't in this skill; Add a durable process is the **temporal** skill's checklist, Add an event the **events** skill's, Add the gateway the **hummingbird** skill's, and Prepare for production the **delivery** skill's. A new backend runs Plan a backend, then each Build order line's checklist ([the plan](references/system.md#the-plan)); with no task, propose the next unticked line. The `.md` files a checklist names are in `references/`.
 
 ### Plan a backend
 
@@ -131,7 +131,7 @@ The shared packages, before the first service.
 - [ ] <project>-core: the plan's products, tested (packages.md#the-projects-core-package)
 - [ ] <project>-protos: a target per contract (packages.md#the-contracts-package)
 - [ ] The delivery skill's Set up CI/CD for each, and tag its first release
-- [ ] Verify
+- [ ] The delivery skill's Verify
 ```
 
 ### Add a service
@@ -150,7 +150,7 @@ A new service.
 - [ ] Gateway, once built: routes for the public RPCs (the hummingbird skill)
 - [ ] A test target per module the testing skill lists, over mocks, a file per tested type
 - [ ] The delivery skill's Set up CI/CD, as a service
-- [ ] Verify
+- [ ] The delivery skill's Verify
 ```
 
 ### Add an operation
@@ -168,7 +168,7 @@ An RPC, endpoint or use case.
 - [ ] Executable: the use case on its role's database, passed to the service (the lifecycle skill's composition root); a new setting (the configuration skill); an internal RPC's callers (the security skill's mutual TLS)
 - [ ] Gateway, if public, with the hummingbird skill: openapi.yaml first, then the route in its tier; it deploys after the service (the grpc skill's contracts in the protos package)
 - [ ] Tests: the use case's outcomes and the handler's statuses, over mocks (the testing skill)
-- [ ] Verify
+- [ ] The delivery skill's Verify
 ```
 
 ### Review a backend
@@ -185,4 +185,5 @@ Reviewing a backend's architecture.
 - [ ] Security (the security and authentication skills), performance and correctness; hand-rolled schemes (system.md#building-the-established-way)
 - [ ] Findings ranked blocking (tenant isolation, authorization, credentials, the build), major (shapes), minor (naming, layout, logging), each with a file and line or an empty grep, the rule and the fix; change code only when asked
 - [ ] The delivery skill's swift_ci.sh build and test; report each result, or why it couldn't run
+- [ ] Each skill a line above names was loaded, or reported as skipped
 ```

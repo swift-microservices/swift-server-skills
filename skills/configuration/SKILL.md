@@ -121,7 +121,7 @@ None of its own: the **architecture** skill's `scripts/check_boundaries.sh` repo
 
 ## Instructions
 
-Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. A line naming a sibling skill loads it there.
+Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. A line naming a sibling skill loads that skill when the line is reached, since its rules aren't in this skill.
 
 ### Add a setting
 
