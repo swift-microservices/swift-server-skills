@@ -4,7 +4,7 @@ How a service meets [the deployment contract](../SKILL.md#the-deployment-contrac
 
 ## Applications
 
-An environment runs a service's image as one Dokploy application per command (the **architecture** skill's commands): `loans migrate`, `loans serve` and `loans worker run`, and one application for the gateway.
+An environment runs a service's image as one Dokploy application per command (the **executable** skill's commands): `loans migrate`, `loans serve` and `loans worker run`, and one application for the gateway.
 
 - `deploy_dokploy.yml` deploys them in `application_ids`' order. `run_to_completion_application_ids` lists `loans migrate`, so it deploys serve only once migrate's container of the new image exits 0.
 - The migrate application has no health check, and its Swarm settings in Dokploy give it a restart policy whose condition is `none` and an update config whose failure action is `continue`, as `swift-microservices/ci` requires of an application that runs to completion.
@@ -34,4 +34,4 @@ Loans' `main.yml`, as `swift-microservices/ci`'s [README](https://github.com/swi
 ```
 
 - `deploy.yml`, the CI workflow that README gives for deploying production by hand, has a `production` job with the same `permissions`, which calls `deploy_dokploy.yml` with `environment: production`, `promote_from: staging`, `commit: ${{ inputs.commit }}`, production's `application_ids` and `run_to_completion_application_ids`, and the Dokploy secrets.
-- Secrets: `DOKPLOY_URL` and `DOKPLOY_TOKEN`, a Dokploy API key that can read, update and deploy the service's applications and read their containers, which the deploy reads to wait for the new image.
+- Secrets: `DOKPLOY_URL` and `DOKPLOY_TOKEN`, a Dokploy API key that can read, update and deploy the service's applications and read their containers, which the deploy reads to wait for the new image. Both are GitHub secrets, never in a file, a workflow or a log, since the token can replace what production runs.

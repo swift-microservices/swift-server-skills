@@ -48,7 +48,7 @@ Each module has a test target, except `<Project>Testing`, `<project>-protos`' ta
 - A workflow's suite takes the trait `.temporalTimeSkippingTestServer`, and a starting use case's `.temporalTestServer`; how a test connects a client or runs a worker on it is `TemporalTestKit`'s documentation.
 - `XPostgresTests` share one harness, in `Support/TestDatabase.swift`, that applies `XMigrations.all(…)`, the list the executable applies, and gives each test a `PostgresDatabase` per role, so a test of row-level security runs the statements the service runs, as the role that runs them.
 - `X<Provider>Tests` test the provider target's mapping the same way, and the executable's readers and defaults, when tested, are in `XTests`.
-- `XPostgresTests` and `XValkeyTests` fail, rather than skip, when `POSTGRES_HOST` or `VALKEY_HOST` is unset. No check is turned off to make CI pass.
+- `XPostgresTests` and `XValkeyTests` fail, rather than skip, when `POSTGRES_HOST` or `VALKEY_HOST` is unset. Each names a server the test run starts, never a shared or production one, since the harness migrates it and writes as every role. No check is turned off to make CI pass.
 
 `<project>-core`'s products are what every service trusts, so their tests prove:
 
@@ -61,6 +61,8 @@ Each module has a test target, except `<Project>Testing`, `<project>-protos`' ta
 
 `<Project>Testing` has no test target: the tests that use it prove the mocks, and every service's startup proves `<Project>Transport`'s readers.
 
+A test target holds `Mocks/`, `Support/` for a harness or fixtures several suites share, then a file per tested type, never one per group of them:
+
 ```
 Tests/
 ├── LoansCoreTests/         Mocks/, BorrowBookUseCaseTests.swift, …
@@ -69,7 +71,7 @@ Tests/
 
 ## Mocks
 
-- A mock conforms to the protocol it stands in for (the **architecture** skill's naming).
+- A mock is named `Mock` + the protocol's name, without `Protocol` (`MockCatalogClient`, `MockBorrowBookUseCase`, `MockDatabase`), and conforms to the protocol it stands in for.
 - It's hand-written: it returns, or throws, what its initializer was given. One that records its calls is a `final class` keeping them in a `Mutex`, so it stays `Sendable` without `@unchecked`. There's no mocking framework.
 - A mock every service would write alike comes from a shared package's testing product instead. `<Project>Testing` holds `MockDatabase<Scope>`, which runs a transaction's closure on the scope a test gives it, and `MockAuthenticator`, which maps tokens to identities. A library whose protocols services depend on may ship such a product too.
 
@@ -80,11 +82,11 @@ Tests/
 ## Prerequisites
 
 - For `XPostgresTests` and `XValkeyTests`, Postgres 18 and Valkey 9 or later, through `POSTGRES_*` and `VALKEY_*` (the **delivery** skill's tests).
-- The **architecture** skill, whose shapes, composition roots, stack and Verify this skill builds on, and the **code-style** skill, which every Swift file follows.
+- The **architecture** skill, whose module map the test targets follow and whose protocols the mocks conform to; the **delivery** skill, whose `scripts/swift_ci.sh` runs the tests; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 
-None of its own: the **architecture** skill's `scripts/swift_ci.sh test` runs the tests with the flags CI applies.
+None of its own: the **delivery** skill's `scripts/swift_ci.sh test` runs the tests with the flags CI applies.
 
 ## Limitations
 
@@ -92,4 +94,17 @@ None of its own: the **architecture** skill's `scripts/swift_ci.sh test` runs th
 
 ## Instructions
 
-This skill has no checklist of its own. The **architecture** skill's Add a service and Add an operation, and the **temporal**, **events** and **hummingbird** skills' checklists, name it at their test lines: read [test targets](#test-targets) and [mocks](#mocks) there, and finish with the **architecture** skill's Verify.
+Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service and Add an operation, and the **temporal**, **events** and **hummingbird** skills' checklists, name this skill at their test lines; tests added or fixed on their own run the checklist below.
+
+### Add tests
+
+Tests for a module, a use case, a handler, a workflow or a repository.
+
+```
+- [ ] The module's test target, depending only on what test targets allows, with Mocks/ and Support/ (test targets)
+- [ ] A file per tested type, proving what its row in test targets lists, over what that row names
+- [ ] Postgres or Valkey tests: the shared harness, against the server the test run starts (test targets)
+- [ ] Workflow tests on TemporalTestKit's test server, and a changed workflow's replay of its recorded histories (test targets)
+- [ ] A hand-written mock per protocol it needs, or the shared one from <Project>Testing (mocks)
+- [ ] The delivery skill's Verify
+```

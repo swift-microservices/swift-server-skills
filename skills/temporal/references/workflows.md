@@ -79,7 +79,7 @@ package struct LoanWorkflow {
 - A workflow takes a nested `Input` and returns a nested `Output`, or nothing, each with an explicit initializer, so a field added later is optional and old runs still decode.
 - Every payload is `Codable, Sendable`, and so is every type it holds: a workflow's input and output, a signal's, query's or update's, and an activity's. The SDK requires only `Sendable` and checks `Codable` when it converts the value, so a missing conformance compiles, then fails on every attempt. A domain enum a payload needs is mirrored as a nested enum, or, when two workflows share it, as a type directly in `Workflows/`.
 - `run` is `mutating` when it or a handler changes the workflow's state.
-- A workflow's id derives from the business id it's about, named as the **architecture** skill's naming gives it, and is declared once, on the workflow, so a retried request reaches the same run instead of starting a second:
+- A workflow's id derives from the business id it's about, named as [naming](../SKILL.md#naming) gives it, and is declared once, on the workflow, so a retried request reaches the same run instead of starting a second:
 
 ```swift
 extension LoanWorkflow {
@@ -150,7 +150,7 @@ State that handlers change is the workflow's private stored properties. The macr
 
 ## Starting a run from a use case
 
-A use case that starts a workflow holds the concrete `TemporalClient` and the task queue as a `String`, both from the composition root (the **architecture** skill), and calls `startWorkflow(type:options:input:)` itself; the **architecture** skill's `BorrowBook` shows it.
+A use case that starts a workflow holds the concrete `TemporalClient` and the task queue as a `String`, both from the composition root (the **executable** skill), and calls `startWorkflow(type:options:input:)` itself; the **architecture** skill's `BorrowBook` body shows it.
 
 - `idConflictPolicy: .useExisting` joins a run in flight. `idReusePolicy` decides a start once the id's run has closed:
   - `.allowDuplicateFailedOnly` starts a failed run's work again on a new trigger, such as a retried request. `WorkflowAlreadyStartedError` then means the run completed, and the use case answers as if the start had succeeded.
@@ -185,7 +185,7 @@ return loan
 The signal carries nothing: its handler ends the run's wait, and the run reads the new date through `markOverdue` ([waiting](#waiting)).
 
 - The use case makes the change itself, as its conditional write in its own transaction, then signals the run after the commit. The row is the record and the signal only wakes the run, whose next activity reads the row. The caller's write stays under row-level security, and the request's values stay out of the workflow's history, which keeps every payload for as long as the namespace retains it.
-- The run's correctness never rests on the signal. A run that wakes at the old due date, its signal lost or racing the extension, finds the loan not due, since the transition names the due date (the **persistence** skill's state transitions), and waits again for the date the activity reports.
+- The run's correctness never rests on the signal. A run that wakes at the old due date, its signal lost or racing the extension, finds the loan not due, since the transition names the due date (the **persistence** skill's repositories and statements), and waits again for the date the activity reports.
 - A fact that outlives the run, such as a return, needs no signal: it stays in the database, where the activity that acts on it reads it (`markOverdue`).
 - The signal follows every call that finds the row in the state it reports, a repeat included, so a retried request delivers a signal lost after the first commit. Its handler sets a property, so a second delivery changes nothing.
 - A run may never have started, its start lost after the commit, so a signal is sent with signal-with-start under the start's id and policies, and the use case holds what a start needs: Temporal signals the run that's there, or starts it and delivers the signal, in one call.
@@ -260,4 +260,4 @@ A deploy replaces the code under every run in flight, and `LoanWorkflow`'s runs 
 Work on a calendar is a workflow a Temporal Schedule starts: never a timer loop in serve, a cron container, or a workflow that sleeps forever.
 
 - A service declares its schedules once, in `XCore/Workflows/XSchedules.swift`: each one's id, calendar, workflow and input, with `overlap: .skip`, so a run that outlasts its interval isn't joined by a second.
-- `worker run` applies them before its `ServiceGroup` starts, creating or updating each by its id, so every replica converges on the declared schedules (the **architecture** skill's worker's root).
+- `worker run` applies them before its `ServiceGroup` starts, creating or updating each by its id, so every replica converges on the declared schedules (the **executable** skill's worker's root).

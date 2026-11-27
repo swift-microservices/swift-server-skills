@@ -55,7 +55,7 @@ Each service publishes one proto package, `<project>.<x>.v1`, with one `XService
 
 - Inside `XService`, RPCs are grouped by audience. Anyone's RPCs carry their own proof when they need one (a password, a refresh token). The caller's own RPCs name no user: the service takes the account from the token. Administrators' RPCs name the users they act on.
 - A service with no process calling in has no internal service. An RPC that would answer anyone's question about someone else (an account by email) is internal only.
-- Proto services and RPCs are named as [naming](conventions.md#naming) gives them.
+- Proto services and RPCs are named as the **grpc** skill's naming gives them.
 - Each contract owns its messages; no message is shared between contracts.
 - A create that a client may retry carries an `idempotency_key`; the owner deduplicates on it. A request that opens a record is a create whatever its verb: `BorrowBook` opens a loan.
 
@@ -70,14 +70,14 @@ Message rules and the package layout: the **grpc** skill's contracts in the prot
 | Work that must happen eventually, waits for time or a signal, retries, or touches several services | A Temporal workflow in Core, started by a use case (the **temporal** skill's workflows) |
 | A fact about a service's data that other services react to, each on its own | An event on Kafka, recorded in the transaction that makes the change (the **events** skill's events) |
 
-- Work that must be seen through is a workflow, never a message on a queue or a topic: Temporal holds the retries, the timers and the history. The **events** skill's choosing a mechanism sets workflows and events apart.
+- The **events** skill's choosing a mechanism decides between a call, a workflow and an event.
 - Calls between services form no cycle. Break one by moving ownership, extracting a third capability, or making one direction a workflow or an event.
 - What each hop proves, and where a user's token may travel: the **security** skill's trust model.
 
 ## Data placement
 
 - A service that stores data has its own Postgres instance, holding its database (`bookshelf_loans`). A service that stores nothing has none, and one whose state is all short-lived has Valkey alone.
-- A plan may instead put every service's database on one instance per environment, recorded under Decisions. Databases, roles and policies stay as they are, since each role's name carries its service's name ([naming](conventions.md#naming)); each database admits only its own roles (the **persistence** skill's Postgres logins), and every service's pools together stay within that instance's connections.
+- A plan may instead put every service's database on one instance per environment, recorded under Decisions. Databases, roles and policies stay as they are, since each role's name carries its service's name (the **persistence** skill's naming); each database admits only its own roles (the **persistence** skill's Postgres logins), and every service's pools together stay within that instance's connections.
 - Its processes connect as the owner for migrations, then a role per audience, `<x>_service`, `<x>_internal` and `<x>_worker`, each with its own policy and none with `BYPASSRLS` (the **persistence** skill's database roles). A service with no tenant table has one role; a plan that joins `<x>_internal` and `<x>_worker` records it under Decisions ([the plan](#the-plan)).
 - How the roles log in, the TLS mode and the rest of the instance's setup are the user's answers (the **persistence** skill's Postgres logins).
 - A table whose rows belong to a user, or to an organization its callers act for, is a tenant table under row-level security (the **persistence** skill).
@@ -95,7 +95,7 @@ Besides the swift-microservices libraries ([stack](stack.md)), every service and
 | `<Project>Persistence` | `PostgresSettings.user(_:)`, `UserSettingsInterceptor`, `PostgresClient.Configuration(config:role:)`, shaped by the plan's answer on how roles log in |
 | `<Project>Transport` | The configuration readers every executable shares: mTLS transport security, the certificate reloader's configuration, HTTP/2 transport tuning, `ServiceConfig`, the token authenticator; `InternalCallerInterceptor` |
 | `<Project>Events` | The Kafka readers, `OutboxRelay`, `EventHandler`, `EventRejection` and `EventConsumer`, for a service with events (the **events** skill) |
-| `<Project>Testing` | The mocks every service would write alike: `MockDatabase<Scope>`, `MockAuthenticator` (the **testing** skill's testing) |
+| `<Project>Testing` | The mocks every service would write alike: `MockDatabase<Scope>`, `MockAuthenticator` (the **testing** skill's mocks) |
 
 It holds none of these: a service's models, repositories, scopes or migrations; contracts; deployment defaults such as mount paths, ports and role names, which stay in each executable's `InMemoryProvider` defaults; generic abstractions, which belong to the swift-microservices libraries; a process identity or service token, since certificates prove processes.
 
@@ -124,6 +124,8 @@ Then:
 ## The plan
 
 Planning a backend, or a change that adds or splits a service, produces this document before any code is written. It's the `README.md` of its own repository, `<project>-plan`, since every package is a repository of its own and none holds the whole system. Work in a package reads it from the checkout beside that package's, or asks the user where it is.
+
+Each requirement lands in a shape the skills name: a step between processes is a call, a workflow or an event (the **events** skill's choosing a mechanism); a failure is an error case, a workflow's retry or the outbox; volume is a page, an index, a pool or a topic's partitions.
 
 The plan stays current: each Build order line is ticked once its checklist is done, and a departure from a default joins Decisions in the change that makes it.
 
@@ -164,7 +166,7 @@ The plan stays current: each Build order line is ticked once its checklist is do
 ## Operations
 - The platform each environment deploys to, its servers' CPU architectures, the image registry and the CI host: the user's answers, with no default (the **delivery** skill)
 - Each service's Postgres instance: how its roles log in, its TLS mode and the rest of its setup: the user's answers (the **persistence** skill's Postgres logins)
-- How each process connects to Temporal, each service's namespace and its retention: the user's answers (the **temporal** skill's worker)
+- How each process connects to Temporal, each service's namespace and its retention: the user's answers (the **temporal** skill's connecting, and its namespaces and task queues)
 - Backups and point-in-time recovery of Postgres and Temporal's store, and whether Temporal's authorizer confines each identity to its namespace: the user's answers
 - Each environment's certificate authority, a developer's machine included, and how a developer runs Postgres, Valkey and Temporal: the user's answers
 - Each topic's partitions and retention, for a service with events (the **events** skill's events)

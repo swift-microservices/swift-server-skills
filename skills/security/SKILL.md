@@ -27,11 +27,10 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 | A worker to Kafka | TLS, required, against the environment's authority, as its service's Kafka user, by SCRAM-SHA-512 (`kafka.authentication.*`; the **events** skill's transport) | The server by certificate; the process by its password, admitted to write its service's topics and read the ones the plan lists for it |
 | Inside the database | Row-level security | The tenant, by the setting bound to the transaction |
 
-- The edge proxy and certificate issuance belong to the deployment; this skill fixes what each process presents and checks.
 
 ## Mutual TLS
 
-Every gRPC connection is mutual TLS against a private certificate authority per environment. Valkey and Kafka connections are TLS against that authority, with a password proving the process. Temporal and Postgres connect as the plan's answers set (the **temporal** and **persistence** skills' transport). Each process has a certificate and key, mounted read-only at configured paths, whose DNS names cover the hosts its clients dial and include its identity (`loans`, `loans-worker`).
+Every gRPC connection is mutual TLS against a private certificate authority per environment. Valkey and Kafka connections are TLS against that authority, with a password proving the process. Temporal and Postgres connect as the plan's answers set (the **temporal** and **persistence** skills' transport). Each process has a certificate and key, mounted read-only at configured paths, whose DNS names cover the hosts its clients dial and include its identity: `<x>` for the serve process and `<x>-worker` for the worker (`loans`, `loans-worker`).
 
 `<Project>Transport` holds the readers every executable uses:
 
@@ -67,10 +66,10 @@ extension TimedCertificateReloader.Configuration {
 ```
 
 - The server requires a client certificate signed by the trust roots and doesn't match it against a hostname; the client verifies the server's chain and hostname in full. The client's reader, on `HTTP2ClientTransport.Posix.TransportSecurity`, differs in one line: `$0.serverCertificateVerification = .fullVerification`.
-- `TimedCertificateReloader` from swift-nio-extras is the `CertificateReloader` that `.mTLS(certificateReloader:)` takes. The root sets the configuration's `logger` and its `onCertificateLoadFailed`, which logs a warning (the **architecture** skill's configuration). `makeReloaderValidatingSources(configuration:)` loads the pair before any transport is built, so missing, malformed or mismatched files fail startup.
-- The reloader runs in the `ServiceGroup` as it is (the **architecture** skill's lifecycle), re-reading the files every interval. New handshakes use the new pair, and servers bound connection age so every connection handshakes again (the **grpc** skill's transports); a failed reload keeps the last good pair and logs a warning.
+- `TimedCertificateReloader` from swift-nio-extras is the `CertificateReloader` that `.mTLS(certificateReloader:)` takes. The root sets the configuration's `logger` and its `onCertificateLoadFailed`, which logs a warning (the **configuration** skill). `makeReloaderValidatingSources(configuration:)` loads the pair before any transport is built, so missing, malformed or mismatched files fail startup.
+- The reloader runs in the `ServiceGroup` as it is (the **executable** skill's ServiceGroup), re-reading the files every interval. New handshakes use the new pair, and servers bound connection age so every connection handshakes again (the **grpc** skill's transports); a failed reload keeps the last good pair and logs a warning.
 - One reloader per certificate pair: the process's pair under `tls` for gRPC, and any pair the plan's answers give Temporal or Postgres under that connection's scope (`temporal.tls`).
-- Issuing and renewing certificates is the deployment's job; the process only reads files. A new trust root joins every trust bundle beside the old one, with a restart of each process, before any pair it signs is mounted, and the old root leaves once no mounted pair chains to it.
+- A process only reads its pair's files. A new trust root joins every trust bundle beside the old one, with a restart of each process, before any pair it signs is mounted, and the old root leaves once no mounted pair chains to it.
 - A local run uses the same mTLS, with a development authority and pairs whose DNS names hold the production identities (`loans`, `loans-worker`). No process has a plaintext or no-verification mode, so nothing that only works locally ships.
 - Internal RPCs take business input and enforce the resource's rules, never trusting the caller to have checked.
 
@@ -113,7 +112,7 @@ public struct InternalCallerInterceptor: ServerInterceptor {
 
 - A secret, such as a password, an API key or a private key, reaches the process as a file the deployment mounts, never in an image or a repository.
 - An environment variable holds a secret only on a platform that can deliver it no other way, recorded under the plan's Decisions with the exposure it accepts: `docker inspect` and `/proc/<pid>/environ` show it to anyone who can read the container's configuration.
-- Its configuration key is the file's path, named for the secret with `Path` (`jwt.privateKeyPath`, `resend.apiKeyPath`, `valkey.authentication.passwordPath`), and the reader that needs the secret loads the file (the **architecture** skill's configuration). A secret from an environment variable takes the key without `Path` (`jwt.privateKey`), read as a secret. The value never reaches a log line.
+- Its configuration key is the file's path, named for the secret with `Path` (`jwt.privateKeyPath`, `resend.apiKeyPath`, `valkey.authentication.passwordPath`), and the reader that needs the secret loads the file (the **configuration** skill). A secret from an environment variable takes the key without `Path` (`jwt.privateKey`), read as a secret. The value never reaches a log line.
 
 ## Troubleshooting
 
@@ -123,11 +122,11 @@ public struct InternalCallerInterceptor: ServerInterceptor {
 ## Prerequisites
 
 - A private certificate authority per environment, and a certificate and key per process whose DNS names include its identity; a local run uses a development authority ([mutual TLS](#mutual-tls)).
-- The **architecture** skill, whose composition roots build what this skill describes, and the **code-style** skill, which every Swift file follows.
+- The **executable** skill, whose composition roots build what this skill describes; the **configuration** skill, whose readers load its files; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 
-None of its own: the **architecture** skill's `scripts/swift_ci.sh` and `scripts/check_boundaries.sh` check what this skill's code must pass.
+None of its own: the **delivery** skill's Verify, with the **architecture** skill's `scripts/check_boundaries.sh`, checks what this skill's code must pass.
 
 ## Limitations
 
@@ -135,4 +134,17 @@ None of its own: the **architecture** skill's `scripts/swift_ci.sh` and `scripts
 
 ## Instructions
 
-This skill has no checklist of its own. The **architecture** skill's Start a project and Prepare for production, and each skill's transport lines, name it: read [the trust model](#the-trust-model), [mutual TLS](#mutual-tls) and [secrets](#secrets) there, and finish with the **architecture** skill's Verify.
+Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Start a project, the **delivery** skill's Prepare for production, and each skill's transport lines name this skill; a new process, or a change to what one presents or admits, runs the checklist below.
+
+### Secure a process
+
+A new process, its certificate, the internal RPCs it calls, or a secret it reads.
+
+```
+- [ ] What each of its hops proves, from the trust model (the trust model)
+- [ ] Its certificate and key from the environment's authority, its identity among the DNS names; a development authority for local runs (mutual TLS)
+- [ ] Its gRPC servers and clients over mTLS from <Project>Transport's readers, the reloader in the ServiceGroup (mutual TLS; the executable skill's ServiceGroup)
+- [ ] Each internal RPC it calls lists its identity among the callers, in the change that adds the call (mutual TLS)
+- [ ] Each secret it reads is a mounted file, its key the file's path (secrets; the configuration skill)
+- [ ] The delivery skill's Verify
+```

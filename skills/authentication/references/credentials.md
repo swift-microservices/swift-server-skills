@@ -4,7 +4,7 @@ What a user proves and how Identity keeps it: passwords and their hashing, the s
 
 ## Contents
 - Passwords
-- Secrets Identity issues
+- Secrets a service issues
 - Reset codes
 - Attempt limits
 - Answers that reveal nothing
@@ -15,9 +15,9 @@ What a user proves and how Identity keeps it: passwords and their hashing, the s
 - The cost is a policy value, `PasswordPolicy.bcryptCost` (12), raised as hardware gets faster.
 - A password longer than 72 bytes of UTF-8 is refused as `invalidPassword` (`PasswordPolicy.maximumByteCount`): bcrypt ignores every byte after the 72nd, so two passwords that share their first 72 bytes would both sign in. The limit counts bytes, not characters.
 
-## Secrets Identity issues
+## Secrets a service issues
 
-Secrets Identity issues, such as refresh tokens and reset codes, are random. Postgres and Valkey store their SHA-256 digest (`Crypto`), never the secret, Valkey with its expiry, so a leaked table or key holds nothing that signs in.
+Secrets a service issues, such as Identity's refresh tokens and reset codes, are random. Postgres and Valkey store their SHA-256 digest (`Crypto`), never the secret, Valkey with its expiry, so a leaked table or key holds nothing that signs in.
 
 ## Reset codes
 

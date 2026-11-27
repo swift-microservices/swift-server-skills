@@ -27,7 +27,7 @@ Each service's database has an owner and a role per purpose (the **architecture*
 | Owner | `migrate` and `build-indexes`, for migrations and indexes only ([Postgres logins](transport.md#postgres-logins)) | Everything; bypasses row-level security | none |
 | `<x>_service` | `serve`, for anyone's and the caller's own RPCs | Tenant tables narrowed to the bound caller; untenanted tables whole | `Postgres<X>Scope` |
 | `<x>_internal` | `serve`, for administrators' and internal RPCs, anyone's that reach tenant rows with no caller bound, and a caller's that must reach rows outside the caller's tenant, such as adding someone who isn't a member yet | Every row, through its own policy | `Postgres<X>InternalScope` |
-| `<x>_worker` | `worker run`, for system use cases (the **architecture** skill) | Every row, through its own policy | `Postgres<X>WorkerScope` |
+| `<x>_worker` | `worker run`, for system use cases (the **architecture** skill's) | Every row, through its own policy | `Postgres<X>WorkerScope` |
 
 `internal` in a role's name says no single tenant is bound: the use case confines the work, where a policy can't. It isn't the `Internal` of `XInternalService`, which says who calls; an administrators' RPC runs on the internal role too.
 
@@ -201,7 +201,8 @@ struct LoansByUserIDStatement: PostgresPreparedStatement {
 
 - `CountLoansByUserIDStatement` is `SELECT count(*) FROM loans WHERE user_id = $1`, decoding an `Int`. The repository runs both and returns `Page(items:page:pageSize:totalCount:)`.
 - A page by key reads one row more than the page size, so the repository knows whether another page follows: `WHERE id < COALESCE($1, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid) ORDER BY id DESC LIMIT $2 + 1`, the greatest UUID standing for no cursor, never `$1 IS NULL OR id < $1`. It returns `KeyedPage(items:nextCursor:)` without the extra row and, when that row came back, the last kept item's id as the cursor.
-- Both order by `id DESC`, so the primary key's index serves every page, and the statement, not Swift, turns a page number into an offset.
+- Both order by `id DESC`, and the statement, not Swift, turns a page number into an offset.
+- Each column a policy or a list's `WHERE` filters on leads an index, with `id` after it when the list orders by it, so a page and its policy read only the rows they need: `loans` has `(user_id, id DESC)` for `tenant_isolation` and `ListLoans`, and `(branch_id, id DESC)` for `organization_isolation`. The table's migration creates it, or `build-indexes` once the table holds rows ([migrations](#migrations)).
 - A list with an order of its own, such as a book's loans by due date, pages by number and orders by its columns, then `id`, so the order is total. An order the client chooses is a Core enum the statement maps to a fixed `ORDER BY` with a `CASE` over the bound raw value; a column name is never interpolated.
 - A read with more than two or three filters takes them as one value, `<Resource>Query` (the **architecture** skill's folders). A search's predicate uses the operator its index serves, and its threshold is the policy's.
 
@@ -266,7 +267,7 @@ package enum LoansMigrations {
 ```
 
 - The executable's `Database/Migrations.swift` reads the names from configuration, adds the list with `add(contentsOf:)` and applies it with `options: .ignoreUnknownMigrations`, so a rolled-back image starts on a schema holding migrations its list lacks instead of refusing to start. The list is append-only: postgres-migrations refuses a reordered list, and an applied migration is never edited or renamed.
-- `migrate` applies them over a short-lived client, `PostgresClient.withClient(configuration:logger:operation:)` (the **architecture** skill's commands).
-- Every pending migration applies in one transaction, which holds each lock it takes until the last migration commits. An index on a table that already holds many rows is built with `CREATE INDEX CONCURRENTLY`, which can't run in a transaction and doesn't block writes: XPostgres lists those in `Migrations/LoansIndexes.swift`, and `loans build-indexes` runs each as `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, first dropping one that an interrupted build left invalid (the **architecture** skill's commands).
-- A backfill of existing rows is never a migration: it's a short-lived command on the internal role (the **architecture** skill's commands) that updates in batches by id, each batch its own transaction, between the deploy that adds the column and the one that relies on it.
+- `migrate` applies them over a short-lived client, `PostgresClient.withClient(configuration:logger:operation:)` (the **executable** skill's commands).
+- Every pending migration applies in one transaction, which holds each lock it takes until the last migration commits. An index on a table that already holds many rows is built with `CREATE INDEX CONCURRENTLY`, which can't run in a transaction and doesn't block writes: XPostgres lists those in `Migrations/LoansIndexes.swift`, and `loans build-indexes` runs each as `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, first dropping one that an interrupted build left invalid (the **executable** skill's commands).
+- A backfill of existing rows is never a migration: it's a short-lived command on the internal role (the **executable** skill's commands) that updates in batches by id, each batch its own transaction, between the deploy that adds the column and the one that relies on it.
 - One process migrates, before serve and the worker start: postgres-migrations takes no lock, so processes that apply at once race and all but one fail (the **delivery** skill's deployment contract).

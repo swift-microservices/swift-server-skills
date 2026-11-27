@@ -36,7 +36,7 @@ package struct ValkeyResetCodeRepository<Client: ValkeyClientProtocol>: ResetCod
 
 - The repository is generic over `ValkeyClientProtocol`, takes the client in its initializer, and lives in XValkey; the use case holds it as a port.
 - A reset code is keyed by its user, so the user's failures are counted before the code is checked (the **authentication** skill's attempt limits), and stored as its digest (the **authentication** skill's secrets Identity issues).
-- Keys are as the **architecture** skill's naming gives them, so services sharing an instance never collide, and each service's ACL user reaches only its own ([transport](transport.md#valkey)).
+- Keys are as [naming](../SKILL.md#naming) gives them, so services sharing an instance never collide, and each service's ACL user reaches only its own ([transport](transport.md#valkey)).
 - Every write sets its expiry, passed by the use case from its policy, never configured in the store.
 - A cache is never the source of truth and never holds a decision. Its expiry is the use case's staleness budget, and its read answers `nil` on a miss and on a Valkey error, which the repository logs as a warning, so the use case reads the database and carries on.
 - A use case that changes a cached value's source deletes its key after the transaction commits, never before, so no read refills it from the old row; a delete that fails is logged as a warning, and the expiry bounds how long the value stays stale.

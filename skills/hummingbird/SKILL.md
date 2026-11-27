@@ -13,17 +13,23 @@ Decides the shape of the public HTTP API, built on Hummingbird: the gateway's pa
 
 Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: `BookshelfAPI`, `LoanController`, the request contexts and `ErrorMiddleware` in `bookshelf-gateway`.
 
+## Naming
+
+| Kind | Name | Example |
+|---|---|---|
+| Gateway | Targets `GatewayHTTP`, `Gateway`; router builder `<Project>API`; `<Resource>Controller` per resource; `IdentityRequestContext`, `AdministratorRequestContext` | `BookshelfAPI`, `LoanController` |
+
 ## Troubleshooting
 
 - A route whose bearer token isn't an access token, such as a refresh token, sits in the no-caller tier, since the bearer middleware refuses a token it can't verify ([request contexts and tiers](references/gateway.md#request-contexts-and-tiers)).
 
 ## Prerequisites
 
-- The **architecture** skill, whose shapes, composition roots, stack and Verify this skill builds on, and the **code-style** skill, which every Swift file follows.
+- The **architecture** skill, whose packages and stack this skill builds on; the **executable** skill, whose command and root sections the gateway's root follows; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 
-None of its own: the **architecture** skill's `scripts/swift_ci.sh` and `scripts/check_boundaries.sh` check what this skill's code must pass.
+None of its own: the **delivery** skill's Verify, with the **architecture** skill's `scripts/check_boundaries.sh`, checks what this skill's code must pass.
 
 ## Limitations
 
@@ -40,7 +46,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist below into the response, with the **architecture** skill's Verify lines in place of its final item, and tick each item as it's done. A line naming a sibling skill loads it there. A route added with an operation follows the **architecture** skill's Add an operation. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. A route added with an operation follows the **architecture** skill's Add an operation, whose gateway line reads [gateway.md](references/gateway.md)'s OpenAPI types, request contexts and tiers, controllers, conversions and errors. The `.md` files a checklist names are in `references/`.
 
 ### Add the gateway
 
@@ -49,8 +55,8 @@ The public HTTP API.
 ```
 - [ ] Package <project>-gateway (the architecture skill's gateway package)
 - [ ] GatewayHTTP: openapi.yaml first, then each route's tier, controller, conversions and errors (gateway.md)
-- [ ] Gateway: its command and Serve root (the architecture skill's gateway's root)
-- [ ] GatewayHTTPTests over mocks
+- [ ] Gateway: its command and Serve root (transport.md#the-gateways-root)
+- [ ] GatewayHTTPTests over mocks (the testing skill)
 - [ ] The delivery skill's Set up CI/CD, as a service
-- [ ] The architecture skill's Verify
+- [ ] The delivery skill's Verify
 ```

@@ -1,23 +1,26 @@
 # swift-server-skills
 
-This repository is the `swift-server-skills` plugin and its marketplace. Agents read each skill's `skills/<name>/SKILL.md` and its `references/`; people read `README.md`. The plugin is the whole repository, and its only Claude Code manifest is its entry in `.claude-plugin/marketplace.json` (`"source": "./"`, `"strict": false`, with a `skills` list), so there is no `plugin.json`. It ships for Claude Code, for Codex (`.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json`) and through the skills CLI. `PLAN.md` is the plan the repository is built by; its Decision log records why each choice below was made.
+This repository is the `swift-server-skills` plugin and its marketplace. Agents read each skill's `skills/<name>/SKILL.md` and its `references/`; people read `README.md`. The plugin is the whole repository, and its only Claude Code manifest is its entry in `.claude-plugin/marketplace.json` (`"source": "./"`, `"strict": false`, with a `skills` list), so there is no `plugin.json`. It ships for Claude Code, for Codex (`.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json`) and through the skills CLI.
 
 Every change to a skill ends with [the checks](#after-every-change), repeated until they pass.
 
 ## What the skills are for
 
-Eleven skills, each owning one topic:
+Fourteen skills, each owning one topic:
 
-- `architecture` decides how a Swift backend splits into services, where code lives and who owns it, and the shapes that hold a service together: Core's models, errors, repositories, ports and use cases; the provider adapters; the composition roots and configuration; the shared `<project>-core` and `<project>-protos` packages; building a feature the established way; and how things are named and placed.
+- `architecture` decides how a Swift backend splits into services and where each piece lives: the plan, the shared `<project>-core` and `<project>-protos` packages, each package's targets and what each may import, who owns what, building a feature the established way, the names and folders of services, packages, targets and products, and how Core reads: domain models, errors, repositories and their commands, ports, use cases and system use cases, transactions, authorization and how a use case logs.
 - `code-style` decides how the Swift reads, in any server package or library, and nothing else.
 - `persistence` decides how a service keeps its data in Postgres and Valkey: roles, row-level security and tenants, repositories and statements, pages, pools, migrations and short-lived values.
 - `grpc` decides a service's gRPC surface: contracts, the services it implements, handlers and conversions, pages, status codes, interceptors, clients and transports.
 - `events` decides the facts services publish to Kafka and react to: choosing an event, its contract, the outbox, consumers and the worker.
 - `temporal` decides how durable work runs on Temporal: workflows, activities, starting and reaching runs, changing a workflow, schedules and the worker.
 - `hummingbird` decides the public HTTP API, on Hummingbird: the gateway's OpenAPI document, request contexts and tiers, controllers, errors, versions and upstream clients.
+- `executable` decides how the executable runs: its commands, the composition root each runs and its sections, the `ServiceGroup` and graceful shutdown.
+- `configuration` decides how a process reads its configuration: providers, the defaults a deployment overrides, readers and keys.
+- `observability` decides what a process reports about itself: logging, metrics and traces across every hop, and health.
 - `testing` decides how each package is tested: its test targets, what each proves and over what, and its mocks.
 - `security` decides what each hop between processes proves and how: the trust model, mutual TLS, certificates and their reloading, internal callers and secrets as files.
-- `delivery` decides how each package is tested in CI, released, built into an image and deployed.
+- `delivery` decides how each package is verified and tested in CI, released, built into an image and deployed: Verify, the gate, the CI workflows, the deployment contract, each platform's deploy and preparing for production.
 - `authentication` decides how users are known and admitted: accounts, sessions, tokens and their signing keys, the JWK Set, passwords, reset codes, attempt limits and authorization in layers.
 
 What all of them state:
@@ -44,8 +47,8 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
 
 **Structure**
 
-- Each skill has a folder in `skills/`, named for it and listed in the marketplace entry's `skills`. Its folder holds only what agents read and run: `SKILL.md`, `references/`, `scripts/` for deterministic checks, and `agents/openai.yaml`, Codex's display name for the skill. Everything for people, such as the README, this file, `PLAN.md`, `.github/` and the license, stays outside the skills.
-- `SKILL.md` holds what every task needs, the most important first, since compaction keeps the start. Its sections are: Purpose, Examples, the skill's own topic sections (in `architecture`: the shape, a service's package with its hard rules, who owns what), Troubleshooting (the gotchas), Prerequisites, Available Scripts (a table of `| Script | Purpose | Arguments |`), Limitations, References and Instructions (each task's checklist, under its own `###` heading). Purpose, Examples, Troubleshooting, Prerequisites, Available Scripts, Limitations and Instructions are the headings SkillEvaluator's quality check looks for. A skill with no checklist of its own says in its Instructions which sibling's checklists name it. Every `SKILL.md` stays under 5,000 tokens, so compaction keeps its checklists whole.
+- Each skill has a folder in `skills/`, named for it and listed in the marketplace entry's `skills`. Its folder holds only what agents read and run: `SKILL.md`, `references/`, `scripts/` for deterministic checks, and `agents/openai.yaml`, Codex's display name for the skill. Everything for people, such as the README, this file, `.github/` and the license, stays outside the skills.
+- `SKILL.md` holds what every task needs, the most important first, since compaction keeps the start. Its sections are: Purpose, Examples, the skill's own topic sections (in `architecture`: the shape, a service's package with its hard rules, who owns what), Troubleshooting (the gotchas), Prerequisites, Available Scripts (a table of `| Script | Purpose | Arguments |`), Limitations, References and Instructions (each task's checklist, under its own `###` heading). Purpose, Examples, Troubleshooting, Prerequisites, Available Scripts, Limitations and Instructions are the headings SkillEvaluator's quality check looks for. Every skill has a checklist for the task it's invoked for alone, and its Instructions say which siblings' checklists name it too. Every `SKILL.md` stays under 5,000 tokens, so compaction keeps its checklists whole.
 - A skill whose technology opens connections keeps them in `references/transport.md`: how its clients and servers are built from configuration, what each presents, pools and timeouts, its keys and lifecycle. What every connection shares, the trust model, mutual TLS, certificates and secrets, is the `security` skill's, which each `transport.md` names.
 - What every task of a skill needs lives in its `SKILL.md`; detail that only some tasks need lives in `references/`, one topic per file, named for its topic and never for the skill (`dokploy.md`, `postgres.md`, not `delivery.md`). Every reference is in its `SKILL.md`'s References table, saying when to read it, so none is reachable only through another: references stay one level deep.
 - A script in `scripts/` is run, never read: `SKILL.md` gives its command and arguments, and only its output enters the context. It runs on macOS's bash 3.2 and on Linux, takes no interactive input, prints each failure under the rule it breaks, and a change to one is tried on a package that passes and one that fails.
@@ -56,12 +59,12 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
 **Content**
 
 - Only what Claude doesn't already know: a placement, an ownership rule, a shape, a style rule, a gotcha, or a reason that guides judgment. Cut explanations of Swift, SPM, Postgres or a library's basics.
-- One home per rule, across the whole plugin. A rule lives in one reference of one skill; that skill's `SKILL.md` carries at most one line for it (a hard rule, an ownership row, a style point, a gotcha, a prerequisite, a script's row, a limitation or a checklist item), plus `code-style`'s one error-mapping example, and a checklist item may name a rule without restating it; other references link to it instead of restating it. Each skill's `conventions.md`, where it has one, holds only names and where files go. A rule stated twice drifts apart and costs tokens twice.
+- One home per rule, across the whole plugin. A rule lives in one reference of one skill; that skill's `SKILL.md` carries at most one line for it (a hard rule, an ownership row, a style point, a gotcha, a prerequisite, a script's row, a limitation or a checklist item), plus `code-style`'s two examples, the error mapping and build, then call, and a checklist item may name a rule without restating it; other references link to it instead of restating it. Each skill names what it owns in a Naming section of its own, and `architecture`'s `conventions.md` holds only the names of services, packages, targets and products, and where files go. A rule stated twice drifts apart and costs tokens twice.
 - One home per example, too. Code shown in one reference is linked from the others: the composition root holds the transports, the gateway's root its upstream clients.
 - A skill reaches a sibling by name, never by a link. Where a task reaches a sibling's topic, the skill names it in bold at the line where that topic begins, such as "Every Swift file follows the **code-style** skill; load it before writing or reviewing Swift", and says what it leaves to it. Each skill installs and works alone, says which siblings it assumes, and never restates their rules.
 - `SKILL.md`'s Troubleshooting holds the gotchas: mistakes that compile and then fail only at run time or silently, such as a component left out of the `ServiceGroup` or a nondeterministic workflow; a mistake the build catches is stated once, in its shape's reference. An environment fact that stops a build or test from running is a prerequisite.
 - One term per concept, no time-sensitive statements, concrete examples, and one default rather than a menu of options.
-- A checklist is what the agent copies into its response for a task. One that changes code ends in `Verify`, the one build, test and script run those checklists share, repeated until all pass; a review runs the build and the tests and reports the results. Each skill's checklists are in its `SKILL.md`'s Instructions, called checklists, so "workflow" means only a Temporal workflow or a CI workflow.
+- A checklist is what the agent copies into its response for a task. One that changes code ends in `delivery`'s `Verify`, the one build, test and script run those checklists share, repeated until all pass; a review runs the build and the tests and reports the results. Each skill's checklists are in its `SKILL.md`'s Instructions, called checklists, so "workflow" means only a Temporal workflow or a CI workflow.
 
 ## What a change must respect
 
@@ -96,7 +99,7 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
 
 ## Making a change
 
-1. Decide whether it belongs, and in which skill: architecture, ownership or a shape goes to `architecture`, how code reads to `code-style`, Postgres and Valkey to `persistence`, contracts and handlers to `grpc`, Kafka to `events`, workflows to `temporal`, the public HTTP API to `hummingbird`, tests and mocks to `testing`, TLS, certificates and secrets to `security`, shipping to `delivery`, users and their tokens to `authentication`; one system's detail stays out.
+1. Decide whether it belongs, and in which skill: the split into services, packages, targets, ownership, placement and Core's models, ports and use cases go to `architecture`, how code reads to `code-style`, Postgres and Valkey to `persistence`, contracts and handlers to `grpc`, Kafka to `events`, workflows to `temporal`, the public HTTP API to `hummingbird`, the executable's commands, roots and `ServiceGroup` to `executable`, configuration to `configuration`, logging, tracing and health to `observability`, tests and mocks to `testing`, TLS, certificates and secrets to `security`, shipping to `delivery`, users and their tokens to `authentication`; one system's detail stays out.
 2. Find every place the rule or name appears: `grep -rn "<term>" README.md CLAUDE.md .claude-plugin .codex-plugin .agents skills .github/scripts`.
 3. Edit the rule's home first, then its line in its skill's `SKILL.md`, then that skill's `conventions.md`, then `README.md` when what a skill covers changes. A skill's description lives only in its `SKILL.md`. Keep the plugin's description, version, author, license and keywords identical in the marketplace's entry in `.claude-plugin/marketplace.json` and in `.codex-plugin/plugin.json`.
 4. Run [the checks](#after-every-change).
@@ -145,6 +148,21 @@ A new reference file gets a lowercase name for its topic, never its skill's own 
    - [ ] README.md still describes what each skill covers
    ```
 
+## Evals
+
+`evals/` holds the plugin's behavioural tests, in the layout `claude plugin eval` reads: three end-to-end cases, the same three the single skill this plugin replaces was tested with, so the two compare on one set. Planning a clinic booking backend reaches `architecture`; adding a paged list for a branch's librarians crosses `architecture`, `grpc`, `persistence`, `hummingbird`, `testing` and `delivery`; reviewing a seeded Loans package crosses `architecture`, `code-style`, `executable` and `security`. Each case's `llm` graders state the rules a good answer follows, and its `tool_used` graders check that the task loads each skill it hands over to.
+
+- The suite stays small: a new case replaces one, and needs a gap a run without the plugin shows.
+- Runs are paid, so they run only when asked, once per case, on Sonnet at high effort, with no baseline arm.
+- An `llm` grader with `focus: trace` reads the whole run, and Haiku, the default judge, misses an edit deep in a run of 60 turns, so a failed grader is checked against the run's files before it counts, and the judge is Sonnet.
+- `claude plugin eval` resolves a plugin by its `plugin.json`, which this repository has none of, so the suite runs on a copy that adds one from the marketplace entry, outside the repository:
+
+  ```
+  copy=$(mktemp -d) && rsync -a --exclude .git ./ "$copy/"
+  python3 -c "import json;m=json.load(open('$copy/.claude-plugin/marketplace.json'))['plugins'][0];json.dump({k:m[k] for k in ['name','version','description','author','repository','license','keywords']},open('$copy/.claude-plugin/plugin.json','w'))"
+  cd "$copy" && CLAUDE_CODE_EFFORT_LEVEL=high claude plugin eval . --model sonnet --judge-model sonnet --runs 1 --ablation none --scaffold --trust-plugin --no-publish -j 3 --allow-tools Bash Write Edit WebFetch WebSearch
+  ```
+
 ## Pull requests and releases
 
 - Every change reaches `main` through a pull request from its own branch, carrying exactly one semver label; the PR label workflow refuses one without. The label says what the change does to agents following the skills:
@@ -154,7 +172,7 @@ A new reference file gets a lowercase name for its topic, never its skill's own 
   | `⚠️ semver/major` | A rule or shape changes so that code following a skill no longer conforms, such as a renamed target or a reversed rule |
   | `🆕 semver/minor` | New guidance that contradicts none: a skill, a shape, a rule, a gotcha, a reference |
   | `🔨 semver/patch` | A correction, clearer wording or a better example, with no rule changed |
-  | `semver/none` | Nothing a skill says changes: the README, this file, `PLAN.md`, CI, `.github/scripts` |
+  | `semver/none` | Nothing a skill says changes: the README, this file, CI, `.github/scripts` |
 
 - The Validate workflow runs `.github/scripts/check_skill.py` on every pull request and push to `main`, with skill-creator's `quick_validate.py` and Claude Code installed.
 - Dependabot checks the workflows' pinned actions weekly and opens a pull request labeled `semver/none` for each update. The Claude Code version the workflows install, and the commit of `quick_validate.py` they download, are shell commands Dependabot doesn't read, so they're raised by hand.
