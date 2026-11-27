@@ -11,7 +11,7 @@
 
 | Kind | Name | Example |
 |---|---|---|
-| Service | A noun for the capability, clashing with no module in the package graph ([naming a service](../references/system.md#naming-a-service)) | `Identity`, `Catalog`, `Loans`; not `Authentication` |
+| Service | A noun for the capability, clashing with no module in the package graph ([naming a service](system.md#naming-a-service)) | `Identity`, `Catalog`, `Loans`; not `Authentication` |
 | Service package and repository | `<project>-<x>`, lowercase; the gateway's `<project>-gateway` | `bookshelf-loans`, `bookshelf-gateway` |
 | Shared packages | `<project>-core`, `<project>-protos` | `bookshelf-core` |
 | The plan's repository | `<project>-plan`, the plan its `README.md` | `bookshelf-plan` |
@@ -25,7 +25,7 @@
 | RPCs | The standard methods' verbs (`Get`, `List`, `Create`, `Update`, `Delete`, `BatchGet` for several by id), or a domain verb and noun; an administrators' list of everyone's is `ListAll…`; an internal read whose key differs from the public RPC of the same name adds its key (`GetMemberByEmail`) | `GetBook`, `ListLoans`, `ListAllLoans`, `BorrowBook` |
 | Paging | Requests carry `page_size` and `page`, or `page_token`; responses `page_info` (`page`, `page_size`, `total_count`, `total_pages`) or `next_page_token`. Core has `Page<Item>` and `KeyedPage<Item>` (`nextCursor`) and reads `page:pageSize:` or `startingAfter:pageSize:`. A client-chosen order is `order_by`, a field and an optional ` desc`. Over HTTP the same names in camelCase | `loans(userID:page:pageSize:)`, `loans(startingAfter:pageSize:)`, `LoansByUserIDStatement`, `CountLoansByUserIDStatement` |
 | Webhooks | An anyone RPC `Receive<Event>`; `<Provider>WebhookController`; the port `<Event>Verifier` | `ReceiveNoticeEvent`, `ResendWebhookController`, `NoticeEventVerifier` |
-| Domain model | A plain noun in the service's language, clashing with no type every file sees ([naming a service](../references/system.md#naming-a-service)); never `DTO`, `Row`, `Entity`, `Response` or `Detail` | `Loan`, `LoanStatus` |
+| Domain model | A plain noun in the service's language, clashing with no type every file sees ([naming a service](system.md#naming-a-service)); never `DTO`, `Row`, `Entity`, `Response` or `Detail` | `Loan`, `LoanStatus` |
 | Another service's data, as this service knows it | A noun in this service's words, in a folder named for the owning service | `Catalog/Book.swift`, `Identity/Member.swift` |
 | Tunable rules | `<Resource>Policy` | `LoanPolicy` |
 | Use case | `<Operation>UseCase`, its RPC's verb and noun; with `…UseCaseProtocol`, `…UseCaseInput`, `…UseCaseError`, `…UseCaseScope` | `BorrowBookUseCase`, `BorrowBookUseCaseError` |

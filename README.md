@@ -18,7 +18,7 @@
 | `hummingbird` | `/swift-server-skills:hummingbird` | The public HTTP API on Hummingbird: the gateway's OpenAPI document, request contexts and tiers, controllers, errors and versions |
 | `testing` | `/swift-server-skills:testing` | A test target per module, what each proves and over what, and hand-written mocks |
 | `delivery` | `/swift-server-skills:delivery` | Package kinds, CI workflows, releases, images, the deployment contract and each platform's deploy |
-| `authentication` | `/swift-server-skills:authentication` | Users: accounts, sessions, tokens and their signing keys, passwords, attempt limits, authorization in layers (still to come) |
+| `authentication` | `/swift-server-skills:authentication` | Users: accounts, sessions, tokens and their signing keys, passwords, attempt limits, authorization in layers, the JWK Set |
 
 ## How they work together
 
@@ -59,7 +59,7 @@ skills/
 ├── hummingbird/       SKILL.md, agents/openai.yaml, references/ (gateway.md)
 ├── testing/           SKILL.md, agents/openai.yaml
 ├── delivery/          SKILL.md, agents/openai.yaml, references/ (dokploy.md)
-└── authentication/    still to come
+└── authentication/    SKILL.md, agents/openai.yaml, references/ (tokens.md, sessions.md, credentials.md)
 CLAUDE.md                           the rules for changing the skills
 PLAN.md                             the plan this repository is built by
 ```

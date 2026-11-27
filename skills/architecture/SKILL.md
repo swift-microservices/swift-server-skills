@@ -1,6 +1,6 @@
 ---
 name: architecture
-description: Architects and checks Swift server backends. Use when planning a Swift backend or splitting it into services, adding a service, endpoint, use case, repository or webhook, drawing a Swift server's module boundaries or writing its Package.swift, wiring configuration, graceful shutdown, mTLS or JWT auth, naming server types and targets, or reviewing a Swift server's architecture. Builds them as gRPC microservices behind a Hummingbird gateway, one Swift package per service, with Postgres row-level security, Valkey and Temporal. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
+description: Architects and checks Swift server backends. Use when planning a Swift backend or splitting it into services, adding a service, endpoint, use case, repository or webhook, drawing a Swift server's module boundaries or writing its Package.swift, wiring configuration, graceful shutdown or mTLS, naming server types and targets, or reviewing a Swift server's architecture. Builds them as gRPC microservices behind a Hummingbird gateway, one Swift package per service, with Postgres row-level security, Valkey and Temporal. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
 ---
 
 # Architecture
@@ -75,12 +75,11 @@ Every Swift file follows the **code-style** skill. Load it before writing or rev
 ## Troubleshooting
 
 - A component left out of the `ServiceGroup` never runs: a `GRPCClient` or `PostgresClient` never connects, and its calls hang to their deadline.
-- A token whose `kid` a verifier's key file lacks fails there as `unauthenticated`, so a new key reaches every verifier before Identity signs with it ([signing keys](references/security.md#signing-keys)).
 
 ## Prerequisites
 
 - A Swift toolchain at the package's `swift-tools-version`.
-- The sibling skills **code-style**, which every Swift file follows; **persistence**, for Postgres and Valkey; **grpc**, for contracts and handlers; **events**, for Kafka; **temporal**, for workflows; **hummingbird**, for the gateway; **testing**, for test targets and mocks; and **delivery**, for each package's CI, releases and deploys.
+- The sibling skills **code-style**, which every Swift file follows; **persistence**, for Postgres and Valkey; **grpc**, for contracts and handlers; **events**, for Kafka; **temporal**, for workflows; **hummingbird**, for the gateway; **testing**, for test targets and mocks; **authentication**, for users and their tokens; and **delivery**, for each package's CI, releases and deploys.
 
 ## Available Scripts
 
@@ -106,7 +105,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 | [stack.md](references/stack.md) | A library or version, or whether one links full Foundation |
 | [use-cases.md](references/use-cases.md) | A model, error, repository, port or use case; transactions and authorization |
 | [composition.md](references/composition.md) | A command, composition root, configuration and its readers, logging, observability, health or the ServiceGroup |
-| [security.md](references/security.md) | mTLS, Postgres logins, tokens and their key files, secrets or webhooks |
+| [security.md](references/security.md) | mTLS, Postgres logins, secrets or webhooks |
 | [conventions.md](references/conventions.md) | Naming anything or placing a file |
 
 ## Instructions

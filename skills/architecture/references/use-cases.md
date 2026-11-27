@@ -14,7 +14,7 @@ XCore is the service: what it knows (domain models), what it decides (use cases)
 - Authorization
 - Logging
 
-Its folders, an area per resource, a folder per service whose data it knows, `Workflows/` and `Ports/`, are in [the folder layout](../references/packages.md#folder-layout).
+Its folders, an area per resource, a folder per service whose data it knows, `Workflows/` and `Ports/`, are in [the folder layout](packages.md#folder-layout).
 
 ## Domain models
 
@@ -40,10 +40,10 @@ package enum LoanStatus: String, Equatable, Sendable {
 ```
 
 - A model is `Equatable` and `Sendable`, shaped as the **code-style** skill's types and values give it.
-- It's named for what it is in the service's language ([naming](../references/conventions.md#naming)).
+- It's named for what it is in the service's language ([naming](conventions.md#naming)).
 - Its values follow the **code-style** skill's types and values; a string only where the domain has free text. A validated value, such as an `EmailAddress`, travels as itself through models, commands and ports, never as the `String` it was made from. A field earns such a type once two use cases validate it: the input carries the raw value, and each use case makes the type in a `guard`, throwing its case (`invalidEmail`).
 - A rule more than one use case applies lives on a model or a policy, never in a use case for another to copy: `LoanPolicy.dueDate(borrowedAt:)`, a failable `EmailAddress(_:)` that normalizes and validates.
-- A value operators change is a policy value (`LoanPolicy`, with `maximumActiveLoans` and `loanPeriod`), passed to the use cases that apply it and read from configuration by the executable ([configuration](../references/composition.md#configuration)). A limit the domain fixes, such as an email address's 254 characters, is a static on its model (`EmailAddress.maximumLength`).
+- A value operators change is a policy value (`LoanPolicy`, with `maximumActiveLoans` and `loanPeriod`), passed to the use cases that apply it and read from configuration by the executable ([configuration](composition.md#configuration)). A limit the domain fixes, such as an email address's 254 characters, is a static on its model (`EmailAddress.maximumLength`).
 - What the service knows about another service's data is its own model, in an XCore folder named for the service that owns the data: Loans' `Catalog/Book.swift` holds an id and a title, not Catalog's whole book.
 
 ## Errors
@@ -103,7 +103,7 @@ package enum LoanRepositoryError: Error, Equatable {
 }
 ```
 
-- A repository is the persistence of one area, in Core's terms ([naming](../references/conventions.md#naming)). A read of one row returns an optional (`loan(id:)`), of several an array (`activeLoans(userID:)`).
+- A repository is the persistence of one area, in Core's terms ([naming](conventions.md#naming)). A read of one row returns an optional (`loan(id:)`), of several an array (`activeLoans(userID:)`).
 - A write that takes more than an id takes a command, an update of several fields included (`ExtendLoanCommand`). A write that changes several rows returns them, never only their ids.
 - A scope builds the repository on its transaction's connection (the **persistence** skill's database roles); nothing keeps one past the transaction.
 
@@ -133,7 +133,7 @@ package struct KeyedPage<Item: Sendable>: Sendable {
 
 ## Ports
 
-A port is what Core needs from outside the service's database: another service, a provider, or a store outside the transaction. Temporal is no port: [Core uses it directly](../references/packages.md#what-core-may-link).
+A port is what Core needs from outside the service's database: another service, a provider, or a store outside the transaction. Temporal is no port: [Core uses it directly](packages.md#what-core-may-link).
 
 ```swift
 /// What Loans needs from Catalog: a book by id, in Loans' terms.
@@ -154,7 +154,7 @@ package enum CatalogClientError: Error, Equatable {
 | A store outside the database | `ResetCodeRepository` | XValkey |
 | Kafka, for the outbox's relay | `LoanEventPublisher` | XKafka |
 
-Ports and their implementations are named as [naming](../references/conventions.md#naming) gives them.
+Ports and their implementations are named as [naming](conventions.md#naming) gives them.
 
 - `Ports/` holds the port protocols and their error enums, and nothing else. The models a port returns live in the folder of the service that owns their data (`Catalog/Book.swift`), or in an area when they're the service's own.
 - A port takes named parameters or values Core already has, never an input type made for it: `sendOverdueNotice(member:book:idempotencyKey:)`. It returns Core models in the consumer's words.
@@ -162,7 +162,7 @@ Ports and their implementations are named as [naming](../references/conventions.
 
 ## A use case
 
-There is one use case per operation: one per RPC, and one per database step an activity or an event handler runs (`MarkLoanOverdue`, `RecordBookBorrow`). A read that `XService` offers anyone and `XInternalService` offers other processes, with the same input and answer, is one use case both services hold, such as Catalog's `GetBook`. Its five files, four when it takes no input, are these ([files](../references/conventions.md#files)):
+There is one use case per operation: one per RPC, and one per database step an activity or an event handler runs (`MarkLoanOverdue`, `RecordBookBorrow`). A read that `XService` offers anyone and `XInternalService` offers other processes, with the same input and answer, is one use case both services hold, such as Catalog's `GetBook`. Its five files, four when it takes no input, are these ([files](conventions.md#files)):
 
 ```swift
 package protocol BorrowBookUseCaseProtocol: Sendable {
@@ -187,7 +187,7 @@ package protocol BorrowBookUseCaseScope: Sendable {
 
 with the error above and the implementation below.
 
-- A use case is named like its RPC ([naming](../references/conventions.md#naming)). Two use cases that share steps each spell them out; what they share in storage is one repository method.
+- A use case is named like its RPC ([naming](conventions.md#naming)). Two use cases that share steps each spell them out; what they share in storage is one repository method.
 - `callAsFunction` takes `subject: UserIdentity` first when its RPC requires a caller ([authorization](#authorization)), then `input:` when the request carries values. A use case that needs neither takes neither.
 - It returns a domain model, an array of them, a page of them, or nothing. A result that combines values is a domain type named for what it is (`Session`), never `XUseCaseOutput`.
 - The input is a plain value of what the request carries, with an optional for a value the request may leave out. Wire validity, such as an id that isn't a UUID, is the conversion's to refuse (the **grpc** skill's conversions); business validity is the use case's, as an error case.
@@ -365,7 +365,7 @@ package struct MarkLoanOverdueUseCaseInput: Sendable {
 - **A role.** Where a role other than administrator may act, such as a librarian, the use case checks `subject.role` before anything else and throws `forbidden`, as an administrators' does. A role held at an organization unwraps it in the same `guard`, as `ListBranchLoans` begins: `guard subject.role == .librarian, let branchID = subject.organizationID else { … }`. It runs on the tenant database when the rows it touches are its tenant's (the **persistence** skill's organization tenants), and on the internal database otherwise.
 - **Administrators.** The use case checks the role before anything else, then runs on the internal database in a service with tenant tables. The gateway's `AdministratorRequestContext` refuses earlier; the use case's check is the rule.
 - **Internal callers.** The use case takes the user it acts for in its input; `InternalCallerInterceptor` admitted the calling process by its certificate.
-- **The system.** A [system use case](#system-use-cases) acts for no caller and runs on the worker's database, or on the internal database when a short-lived command runs it ([commands](../references/composition.md#commands)), whose scope then adopts its scope protocol too.
+- **The system.** A [system use case](#system-use-cases) acts for no caller and runs on the worker's database, or on the internal database when a short-lived command runs it ([commands](composition.md#commands)), whose scope then adopts its scope protocol too.
 
 ```swift
 package func callAsFunction(
@@ -392,7 +392,7 @@ package func callAsFunction(
 
 ## Logging
 
-- Each use case logs through the `Logger` it's built with; the metadata provider adds the caller's `userID` to every line of a request ([user tokens](../references/security.md#user-tokens)).
+- Each use case logs through the `Logger` it's built with; the metadata provider adds the caller's `userID` to every line of a request (the **authentication** skill's verifying and binding the caller).
 - Levels: `info` for a completed change, `warning` for a refusal, `error` for `unknown`. Input refused before the `do`, such as an empty idempotency key, throws without a log line, and a read logs nothing, whether it finds its row or not.
 - A refusal is logged where it's thrown, inside the transaction's closure included, so no `catch` exists only to log one. `info` follows the transaction's return: inside the closure the change can still roll back.
 - Messages are short sentences: `Book borrowed`, `Borrowing refused: no such book`, `Borrowing failed: unknown error`.

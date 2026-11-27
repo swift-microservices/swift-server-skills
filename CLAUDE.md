@@ -17,7 +17,7 @@ Ten skills, each owning one topic:
 - `hummingbird` decides the public HTTP API, on Hummingbird: the gateway's OpenAPI document, request contexts and tiers, controllers, errors, versions and upstream clients.
 - `testing` decides how each package is tested: its test targets, what each proves and over what, and its mocks.
 - `delivery` decides how each package is tested in CI, released, built into an image and deployed.
-- `authentication`, still to come, decides how users are known and admitted: accounts, sessions, tokens and their signing keys, passwords, attempt limits and authorization in layers.
+- `authentication` decides how users are known and admitted: accounts, sessions, tokens and their signing keys, the JWK Set, passwords, reset codes, attempt limits and authorization in layers.
 
 What all of them state:
 
