@@ -7,7 +7,7 @@ description: Keeps Swift service data in Postgres and Valkey. Use when adding a 
 
 ## Purpose
 
-Decides how a service keeps its data in Postgres: the Postgres target, database roles, connections and timeouts, row-level security and binding the tenant, organization tenants, repositories and statements, paged statements and migrations, and the short-lived values a service keeps in Valkey. Where a database lives and which service owns it are the **architecture** skill's.
+Decides how a service keeps its data in Postgres: the Postgres target, database roles, how they log in, connections and timeouts, row-level security and binding the tenant, organization tenants, repositories and statements, paged statements and migrations, and the short-lived values a service keeps in Valkey. Where a database lives and which service owns it are the **architecture** skill's.
 
 ## Examples
 
@@ -38,6 +38,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 |---|---|
 | [postgres.md](references/postgres.md) | A scope, statement, migration, policy or tenant table; pools |
 | [valkey.md](references/valkey.md) | A repository for short-lived values in Valkey |
+| [transport.md](references/transport.md) | How a role logs in, pools and timeouts, Valkey's client, TLS and user |
 
 ## Instructions
 

@@ -117,7 +117,7 @@ extension JWTAuthenticator {
 ```
 
 - A key's `kid` is its RFC 7638 thumbprint, so the issuer and every verifier derive it from the key itself. A token that names no `kid`, or one no verifier's file holds, fails as `unauthenticated`.
-- The file at `jwt.publicKeyPath` holds one PEM public key, or two during a rotation; `<Project>Transport`'s reader, `JWTAuthenticator(config:)`, loads every key in it. Identity's executable reads `jwt.privateKeyPath` in its own `Configuration/` (the **architecture** skill's secrets).
+- The file at `jwt.publicKeyPath` holds one PEM public key, or two during a rotation; `<Project>Transport`'s reader, `JWTAuthenticator(config:)`, loads every key in it. Identity's executable reads `jwt.privateKeyPath` in its own `Configuration/` (the **security** skill's secrets).
 - A process reads its key files once, at startup: a changed key reaches it with its next deploy.
 
 ## Rotating a key

@@ -12,8 +12,6 @@ The public HTTP API: a Hummingbird application that verifies the caller, chooses
 - Conversions
 - Errors
 - Versions
-- Upstream clients
-- The edge
 
 ## What the gateway is
 
@@ -29,7 +27,7 @@ bookshelf-gateway/Sources/
 │   ├── openapi.yaml, openapi-generator-config.yaml
 │   ├── BookshelfAPI.swift          the router builder
 │   ├── Contexts/                   IdentityRequestContext.swift, AdministratorRequestContext.swift
-│   ├── Controllers/                AccountController.swift, BookController.swift, LoanController.swift, ResendWebhookController.swift
+│   ├── Controllers/                AccountController.swift, BookController.swift, LoanController.swift
 │   ├── Middlewares/                ErrorMiddleware/: ErrorMiddleware.swift, Problem.swift, HTTPResponse.Status+RPCError.swift
 │   └── Schemas/                    Requests/, Responses/, Shared/: Type+RPC.swift conversions
 └── Gateway/
@@ -92,7 +90,7 @@ Each group of routes runs in the context that states what it guarantees:
 
 | Tier | Context | Guarantees |
 |---|---|---|
-| No caller | `BasicRequestContext` | Nothing: registration, sign-in, refresh, sign-out, public reads, signed webhooks, the JWK Set where one is served |
+| No caller | `BasicRequestContext` | Nothing: registration, sign-in, refresh, sign-out, public reads, the JWK Set where one is served |
 | A caller | `IdentityRequestContext`, behind `BearerAuthenticationMiddleware` and `IsAuthenticatedMiddleware` | `identity` is set |
 | Administrators | `AdministratorRequestContext`, converted at the verb | A non-optional administrator `identity` |
 
@@ -152,13 +150,11 @@ package struct BookshelfAPI: Sendable {
         let accountController = AccountController(client: identityClient)
         let bookController = BookController(client: bookClient)
         let loanController = LoanController(client: loanClient)
-        let resendWebhookController = ResendWebhookController(client: loanClient)
 
         // MARK: - No caller
 
         accountController.addPublicRoutes(to: group.group("account"))
         bookController.addPublicRoutes(to: group.group("books"))
-        resendWebhookController.addPublicRoutes(to: group.group("webhooks/resend"))
 
         // MARK: - A caller
 
@@ -244,11 +240,6 @@ package struct LoanController: Sendable {
 - The caller's own routes send no user id upstream: the forwarded token names the caller.
 - A route's path and method come from the feature's research (the **architecture** skill's building the established way).
 - Status codes follow the method: `201` with `EditedResponse` for a create, `202` for a route that only asks for work to happen later and has nothing yet to return, `204` (`HTTPResponse.Status.noContent`) for a change with nothing to return, a `DELETE` included, `200` otherwise.
-
-A provider's webhooks get a controller of their own (`ResendWebhookController`), in the no-caller tier, that collects the body up to a limit the provider's events fit and forwards each event unparsed:
-
-- The conversion copies the bytes and the provider's signature headers unchanged, refusing a request missing one as `400`; the service verifies them (the **architecture** skill's webhooks).
-- A body over the limit answers `413` through `ErrorMiddleware`.
 
 ## Conversions
 
@@ -369,15 +360,3 @@ package struct Problem: HTTPResponseError {
 - A breaking change to a route is that route again under `/v2`, beside `/v1`'s; the routes it leaves alone stay at `/v1` only. `openapi.yaml` documents it with a path-level `servers` entry ending in `/v2`, and names a schema whose shape changed with a `V2` suffix (`LoanResponseV2`), so both versions' types generate side by side.
 - `BookshelfAPI`'s `addV2Routes(to:)` registers it on the router's `v2` group, in its tier. Its handler sits beside `/v1`'s in the resource's controller, and both call the same RPC unless the contract changed too (the **grpc** skill's contracts).
 - From the deploy that ships `/v2`, `/v1`'s route is `deprecated: true` in `openapi.yaml`, and it's removed once the user's sunset date passes, a removal the gate lets through (the **delivery** skill).
-
-## Upstream clients
-
-The executable builds one `GRPCClient` per upstream service over mTLS, its transport built like any client's (the **grpc** skill's transports), with `ClientOTelTracingInterceptor` first (the **architecture** skill's observability) and `BearerPropagationInterceptor` applied to the descriptors the gateway calls (the **architecture** skill's gateway's root).
-
-- Propagation presents the caller's original token, as `BearerAuthenticationMiddleware` bound it, when a route identified a caller; a public route's call goes upstream anonymously.
-
-## The edge
-
-- Clients reach the gateway over TLS, terminated by the edge in front of it (a CDN or reverse proxy). The gateway listens for plain HTTP on its private interface; it never configures TLS for clients.
-- Limits per client address are the edge proxy's, before a request reaches the gateway; limits per account are the owning service's.
-- CORS is the gateway's, in `CORSMiddleware` first on the router, allowing the headers clients send, `Idempotency-Key` and `If-Match` among them, and exposing the ones they read, such as `ETag`. The API authenticates by bearer token alone, never a cookie, so it allows no credentials.

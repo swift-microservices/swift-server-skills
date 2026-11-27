@@ -27,7 +27,7 @@ How each process reaches Temporal: the client that serve's use cases and the wor
 
 How each process connects to Temporal, such as Temporal Cloud with an API key over TLS, or a self-hosted server with mTLS, is a question the plan puts to the user, with no default; the roots build the connection the answer names. Whatever the answer, each process reaches its service's namespace only, and a setup that would let it reach another's goes to the user as a question too.
 
-With mTLS, the process presents a pair of its own under `temporal.tls`, reloaded like the process's gRPC pair (the **architecture** skill's mutual TLS):
+With mTLS, the process presents a pair of its own under `temporal.tls`, reloaded like the process's gRPC pair (the **security** skill's mutual TLS):
 
 ```swift
 let temporalTLSConfig = temporalConfig.scoped(to: "tls")

@@ -40,7 +40,7 @@ struct Loans: AsyncParsableCommand {
 - A service with workflows or events (the **events** skill's worker) adds the group `worker`, whose default subcommand `run` starts its background work, the Temporal worker, the relay and the event consumers: `loans worker run`. The serve process and the worker are separate processes from one image.
 - An operation that must never be reachable over the network, such as a repair, a backfill or a one-off export, is a short-lived command, a subcommand of the executable, never an administrators' RPC. It lives in `Sources/X/<Command>/<Command>.swift`, and its `run()` has the Configuration, Logging, Infrastructure and Composition sections, no Observability and no `ServiceGroup`: it opens its client with `PostgresClient.withClient(configuration:logger:operation:)`, as migrations do, runs its use case inside, and returns.
 - A short-lived command's operands, such as whom it acts on, are its `@Option`s and go into the use case's input; only a value configuration also carries goes through the provider. It reports through its log line and exit status, and prints to standard output only a value the operator must read.
-- Any other short-lived command connects as `<x>_internal`, since no caller is bound, and reads a secret it needs from the file its configuration names ([secrets](security.md#secrets)), never from a flag, which the process list shows.
+- Any other short-lived command connects as `<x>_internal`, since no caller is bound, and reads a secret it needs from the file its configuration names (the **security** skill's secrets), never from a flag, which the process list shows.
 - Each command's `run()` is a composition root: the only code that reads configuration, constructs concrete types and runs them. Nothing below it reads configuration, builds a client or starts a task.
 - A root builds its `ConfigReader` and all its wiring inline, in its own `run()`, so each command reads whole on its own. The duplication between subcommands, such as the clients Serve and the worker both build, is expected; no helper function, extension or shared type hides wiring.
 
@@ -209,7 +209,7 @@ struct Serve: AsyncParsableCommand {
 
 swift-configuration reads every value through one `ConfigReader`, built first in each root; the one exception is the OpenTelemetry variables swift-otel reads itself ([observability](#observability)). Nothing below a root reads configuration: the code below it takes typed values that readers build.
 
-- Providers in order: `EnvironmentVariablesProvider()`, then `InMemoryProvider.applicationDefaults`. A value a command also takes as an option goes into an `InMemoryProvider` of the parsed options at the front. A secret is a file whose path is a key, unless [secrets](security.md#secrets) allows an environment variable.
+- Providers in order: `EnvironmentVariablesProvider()`, then `InMemoryProvider.applicationDefaults`. A value a command also takes as an option goes into an `InMemoryProvider` of the parsed options at the front. A secret is a file whose path is a key, unless the **security** skill's secrets allows an environment variable.
 - `Configuration/InMemoryProvider+ApplicationDefaults.swift` holds the deployment's layout, which environment variables override key by key:
 
 ```swift
@@ -243,8 +243,8 @@ extension InMemoryProvider {
 A root reads as a list of scopes and readers: each type it configures is built by an initializer over a `ConfigReader` scoped to that type's keys, `let tlsConfig = config.scoped(to: "tls")`, then `TimedCertificateReloader.Configuration(config: tlsConfig)`. Required keys and validation live in the reader, never in the root.
 
 - A library's own reader comes first, with the key names the library chose: Hummingbird's `ApplicationConfiguration(reader:)`, from its `ConfigurationSupport` trait; swift-temporal-sdk's `TemporalClient.Configuration(configReader:)` and `TemporalWorker.Configuration(configReader:)`, which require their keys up front (the **temporal** skill's worker); valkey-swift's `ValkeyClientConfiguration(configReader:)`.
-- Before wiring a library, read its reader's source for the release the package resolves: the keys it reads, which of them it requires, and its defaults. Each required key gets a value in the defaults or from the deployment. A reader that leaves security off, such as TLS or authentication, gets it from the root, set on the value the reader returns, as [the trust model](security.md#the-trust-model) requires.
-- Where a library has no reader, the project writes one: a convenience initializer, `init(config: ConfigReader)`, in `Type+ConfigReader.swift`. It lives in `<project>-core` when every executable needs it (the table below), and in the executable's `Configuration/` otherwise: a policy's (`LoanPolicy+ConfigReader.swift`), or a provider client's as an extension on the provider target's type (`ResendNoticeEventVerifier+ConfigReader.swift`), since a provider target never reads configuration.
+- Before wiring a library, read its reader's source for the release the package resolves: the keys it reads, which of them it requires, and its defaults. Each required key gets a value in the defaults or from the deployment. A reader that leaves security off, such as TLS or authentication, gets it from the root, set on the value the reader returns, as the **security** skill's trust model requires.
+- Where a library has no reader, the project writes one: a convenience initializer, `init(config: ConfigReader)`, in `Type+ConfigReader.swift`. It lives in `<project>-core` when every executable needs it (the table below), and in the executable's `Configuration/` otherwise: a policy's (`LoanPolicy+ConfigReader.swift`), or a provider client's as an extension on the provider target's type (`ResendNoticeSender+ConfigReader.swift`), since a provider target never reads configuration.
 
 ```swift
 import Configuration
@@ -283,7 +283,7 @@ extension LoanPolicy {
 - A `<project>-core` reader requires every value a deployment sets, such as a path, host, port or user, and defaults only tuning; the executable's defaults hold the deployment's values.
 - Keys are named as [naming](conventions.md#naming) gives them, and environment variables derive from them: `postgres.service.user` is `POSTGRES_SERVICE_USER`, `tls.refreshIntervalSeconds` is `TLS_REFRESH_INTERVAL_SECONDS`.
 - A duration's key names its unit and reads as a `Duration`: `config.int(forKey: "refreshIntervalSeconds", as: Duration.self, default: .seconds(60))`.
-- Secrets and key material follow [secrets](security.md#secrets).
+- Secrets and key material follow the **security** skill's secrets.
 
 ## Logging
 

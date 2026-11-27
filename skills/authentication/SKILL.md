@@ -7,7 +7,7 @@ description: Authenticates users of Swift server backends. Use when adding sign-
 
 ## Purpose
 
-Decides how users are known and admitted to a Swift backend: the one token issuer, the access token's payload, verifying it and binding the caller, the signing keys and their rotation, the JWK Set when other APIs verify the tokens, sessions and refresh tokens, passwords, reset codes, attempt limits, answers that reveal nothing, and authorization in layers. How processes prove themselves to each other, database and broker logins, and providers' webhook signatures are the **architecture** skill's.
+Decides how users are known and admitted to a Swift backend: the one token issuer, the access token's payload, verifying it and binding the caller, the signing keys and their rotation, the JWK Set when other APIs verify the tokens, sessions and refresh tokens, passwords, reset codes, attempt limits, answers that reveal nothing, and authorization in layers. How processes prove themselves to each other, and how each connection is secured, are the **security** skill's.
 
 ## Examples
 

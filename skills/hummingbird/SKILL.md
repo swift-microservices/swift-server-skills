@@ -1,6 +1,6 @@
 ---
 name: hummingbird
-description: Builds Hummingbird HTTP APIs for Swift servers. Use when adding or changing a route, an OpenAPI operation, a request context or tier, a controller, a provider's webhook route, problem-details errors or a breaking change to the API. Builds on swift-openapi-generator, as the gateway in front of gRPC services. Not for iOS or macOS app networking. Applies even when the user only says endpoint or REST.
+description: Builds Hummingbird HTTP APIs for Swift servers. Use when adding or changing a route, an OpenAPI operation, a request context or tier, a controller, problem-details errors or a breaking change to the API. Builds on swift-openapi-generator, as the gateway in front of gRPC services. Not for iOS or macOS app networking. Applies even when the user only says endpoint or REST.
 ---
 
 # Hummingbird
@@ -11,7 +11,7 @@ Decides the shape of the public HTTP API, built on Hummingbird: the gateway's pa
 
 ## Examples
 
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: `BookshelfAPI`, `LoanController`, the request contexts and `ErrorMiddleware` in `bookshelf-gateway`, and `ResendWebhookController` for a provider's webhook.
+Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: `BookshelfAPI`, `LoanController`, the request contexts and `ErrorMiddleware` in `bookshelf-gateway`.
 
 ## Troubleshooting
 
@@ -35,7 +35,8 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
-| [gateway.md](references/gateway.md) | A route or its breaking change, a request context, controller, webhook route or error mapping |
+| [gateway.md](references/gateway.md) | A route or its breaking change, a request context, controller or error mapping |
+| [transport.md](references/transport.md) | The gateway's upstream clients, the edge in front of it, CORS |
 
 ## Instructions
 

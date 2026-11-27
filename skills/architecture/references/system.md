@@ -53,7 +53,7 @@ Each service publishes one proto package, `<project>.<x>.v1`, with one `XService
 | `XService` | People, through the gateway | Per RPC: anyone, the caller's own (the token names the user), a role, or administrators |
 | `XInternalService` | Other services and workers | The peer's mTLS certificate alone, its DNS names against each RPC's callers; requests name the user they act on |
 
-- Inside `XService`, RPCs are grouped by audience. Anyone's RPCs carry their own proof when they need one (a password, a refresh token, a webhook signature). The caller's own RPCs name no user: the service takes the account from the token. Administrators' RPCs name the users they act on.
+- Inside `XService`, RPCs are grouped by audience. Anyone's RPCs carry their own proof when they need one (a password, a refresh token). The caller's own RPCs name no user: the service takes the account from the token. Administrators' RPCs name the users they act on.
 - A service with no process calling in has no internal service. An RPC that would answer anyone's question about someone else (an account by email) is internal only.
 - Proto services and RPCs are named as [naming](conventions.md#naming) gives them.
 - Each contract owns its messages; no message is shared between contracts.
@@ -72,14 +72,14 @@ Message rules and the package layout: the **grpc** skill's contracts in the prot
 
 - Work that must be seen through is a workflow, never a message on a queue or a topic: Temporal holds the retries, the timers and the history. The **events** skill's choosing a mechanism sets workflows and events apart.
 - Calls between services form no cycle. Break one by moving ownership, extracting a third capability, or making one direction a workflow or an event.
-- What each hop proves, and where a user's token may travel: [the trust model](security.md#the-trust-model).
+- What each hop proves, and where a user's token may travel: the **security** skill's trust model.
 
 ## Data placement
 
 - A service that stores data has its own Postgres instance, holding its database (`bookshelf_loans`). A service that stores nothing has none, and one whose state is all short-lived has Valkey alone.
-- A plan may instead put every service's database on one instance per environment, recorded under Decisions. Databases, roles and policies stay as they are, since each role's name carries its service's name ([naming](conventions.md#naming)); each database admits only its own roles ([Postgres](security.md#postgres)), and every service's pools together stay within that instance's connections.
+- A plan may instead put every service's database on one instance per environment, recorded under Decisions. Databases, roles and policies stay as they are, since each role's name carries its service's name ([naming](conventions.md#naming)); each database admits only its own roles (the **persistence** skill's Postgres logins), and every service's pools together stay within that instance's connections.
 - Its processes connect as the owner for migrations, then a role per audience, `<x>_service`, `<x>_internal` and `<x>_worker`, each with its own policy and none with `BYPASSRLS` (the **persistence** skill's database roles). A service with no tenant table has one role; a plan that joins `<x>_internal` and `<x>_worker` records it under Decisions ([the plan](#the-plan)).
-- How the roles log in, the TLS mode and the rest of the instance's setup are the user's answers ([Postgres](security.md#postgres)).
+- How the roles log in, the TLS mode and the rest of the instance's setup are the user's answers (the **persistence** skill's Postgres logins).
 - A table whose rows belong to a user, or to an organization its callers act for, is a tenant table under row-level security (the **persistence** skill).
 - Short-lived values with an expiry live in Valkey (the **persistence** skill).
 
@@ -105,7 +105,7 @@ Both packages: [the project's core package](packages.md#the-projects-core-packag
 
 ## Building the established way
 
-A feature with a standard or a well-known solution, such as authentication, tokens, payments, idempotency, webhooks or rate limits, or one that opens a choice this skill leaves open, is built the established way: before designing it, the agent searches online for how it's already solved, in this order. An operation this skill's shapes fully determine, such as a list or a state change, needs no search.
+A feature with a standard or a well-known solution, such as authentication, tokens, payments, idempotency or rate limits, or one that opens a choice this skill leaves open, is built the established way: before designing it, the agent searches online for how it's already solved, in this order. An operation this skill's shapes fully determine, such as a list or a state change, needs no search.
 1. The standard: an RFC, OWASP's guidance, or the provider's or library's documentation, such as RFC 9457 for problem details, RFC 8725 for JWTs, OWASP's password storage, the IETF `Idempotency-Key` header, RFC 3339 for dates on the wire and Google's AIPs for a contract's standard methods and fields.
 2. Where no standard covers it, how established production systems and the community solve it, such as Stripe's idempotency keys, the transactional outbox or a token bucket for rate limits.
 3. An existing implementation: a maintained Swift package first, else a well-tested one in another language, such as Go, Rust or Java, to port.
@@ -119,7 +119,7 @@ Then:
 - Code is copied or ported only under a permissive license, keeping its notice, and the original's tests or test vectors become its tests.
 - The sources go in the plan's Decisions ([the plan](#the-plan)) or, outside a plan, the response, so the user sees what was found.
 - Handle what most production systems meet. A rare edge case gets a sentence to the user, not code.
-- Without web access, a security-sensitive feature, such as authentication, tokens, cryptography, payments or webhooks, stops, and the user is asked to enable it or to supply the sources. Any other feature proceeds, and the response says its design checked no sources.
+- Without web access, a security-sensitive feature, such as authentication, tokens, cryptography or payments, stops, and the user is asked to enable it or to supply the sources. Any other feature proceeds, and the response says its design checked no sources.
 
 ## The plan
 
@@ -163,7 +163,7 @@ The plan stays current: each Build order line is ticked once its checklist is do
 
 ## Operations
 - The platform each environment deploys to, its servers' CPU architectures, the image registry and the CI host: the user's answers, with no default (the **delivery** skill)
-- Each service's Postgres instance: how its roles log in, its TLS mode and the rest of its setup: the user's answers ([Postgres](security.md#postgres))
+- Each service's Postgres instance: how its roles log in, its TLS mode and the rest of its setup: the user's answers (the **persistence** skill's Postgres logins)
 - How each process connects to Temporal, each service's namespace and its retention: the user's answers (the **temporal** skill's worker)
 - Backups and point-in-time recovery of Postgres and Temporal's store, and whether Temporal's authorizer confines each identity to its namespace: the user's answers
 - Each environment's certificate authority, a developer's machine included, and how a developer runs Postgres, Valkey and Temporal: the user's answers

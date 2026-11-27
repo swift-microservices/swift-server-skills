@@ -910,6 +910,9 @@ The agent fills this in as Zaid answers. Never edit a row he has answered unless
 | C5 | Temporal's files | `workflows.md` (with starting and reaching runs), `activities.md`, `transport.md` (connecting only) | 2026-11-27 | |
 | C6 | Temporal's example style | Focused snippets, one idea each, in the code style | 2026-11-27 | |
 | C7 | Rules from the Temporal skill's guides | Determinism in Swift, retries and heartbeats, long-lived runs, cancellation and cleanup | 2026-11-27 | |
+| C8 | Transport settings | `transport.md` in grpc, temporal, hummingbird, persistence and events; a new `security` skill for the trust model, mutual TLS, certificates, internal callers and secrets | 2026-11-27 | Zaid: "Each skill, which has transport configuration, should have a unified … transport.md … communicate with a new skill called security" |
+| C9 | Webhooks | Removed from every skill | 2026-11-27 | "Webhooks are app-specific stuff and part of the app or the developer's decision, so they should simply go away." |
+| C10 | security's description and checklists | The draft; no checklist of its own; architecture and hummingbird drop webhooks and mTLS from theirs | 2026-11-27 | |
 | M1 | What a module is | | | |
 | M2 | A module's public API; target names | | | |
 | M3 | Packaging: supported layouts; the proposed one | | | |
