@@ -7,7 +7,7 @@ description: Runs durable work on Temporal in a Swift server. Use when adding a 
 
 ## Purpose
 
-Decides how durable work runs on Temporal: when work is a workflow, how a use case starts and reaches a run, how workflows and activities read, activity options, changing a workflow, recurring work and the worker. Where Temporal sits in a service's targets, and the worker's composition root, are the **architecture** skill's.
+Decides how durable work runs on Temporal: when work is a workflow, how workflows and activities read, how a use case starts and reaches a run, retries and heartbeats, cancellation, long-lived runs, changing a workflow, recurring work, and how the client and the worker connect. Where Temporal sits in a service's targets, and the worker's composition root, are the **architecture** skill's.
 
 ## Examples
 
@@ -17,6 +17,8 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 - Temporal checks `Codable` only at run time: every workflow and activity payload, and each type it holds, is `Codable, Sendable` ([workflows](references/workflows.md#a-workflow)).
 - Workflow code is replayed: the clock, `UUID()`, randomness, `Task.sleep(for:)` or any I/O breaks it ([determinism](references/workflows.md#determinism)).
+- Iterating a `Dictionary` or a `Set` in a workflow takes another order in another process, so a replay on another worker issues other commands ([determinism](references/workflows.md#determinism)).
+- An activity that never heartbeats can't learn it was cancelled, and runs to its end ([heartbeats and cancellation](references/activities.md#heartbeats-and-cancellation)).
 - The worker's `gracefulShutdownPeriod` defaults to zero, so every deploy cancels in-flight activities and repeats their effects (the **architecture** skill's worker's root).
 
 ## Prerequisites
@@ -38,7 +40,9 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
-| [workflows.md](references/workflows.md) | A workflow, activity container or worker; starting or reaching a run |
+| [workflows.md](references/workflows.md) | A workflow, its waits and handlers; starting or reaching a run; determinism, cancellation, long-lived runs, changing a workflow, schedules |
+| [activities.md](references/activities.md) | An activity container, an activity's errors and retries, options, heartbeats, running twice |
+| [transport.md](references/transport.md) | The client and the worker: connecting, namespaces, task queues, the readers' keys |
 
 ## Instructions
 
@@ -51,11 +55,11 @@ Work that waits, retries or spans services.
 ```
 - [ ] When the feature has a standard or an open choice, search online (the architecture skill's building the established way), then design it
 - [ ] Design the workflow: waiting, handlers, compensation, versioning (workflows.md#changing-a-workflow)
-- [ ] Each person's change: its use case writes it, then signals the run, or sends an update if only the run decides (workflows.md#reaching-a-run-from-a-use-case)
+- [ ] Each person's change: its use case writes it, then signals the run, or sends an update if only the run decides (workflows.md#reaching-a-run)
 - [ ] XCore: the system use cases its activities run, adopted by the worker scope (the architecture skill's system use cases)
-- [ ] XCore/Workflows/<WorkflowName>/: the workflow, its activity container over use case and port protocols, named ActivityOptions (workflows.md)
+- [ ] XCore/Workflows/<WorkflowName>/: the workflow, its activity container over use case and port protocols, named ActivityOptions (workflows.md, activities.md)
 - [ ] The use case that starts it, holding TemporalClient and the task queue, after its transaction commits, by a deterministic id
-- [ ] Executable: TemporalClient and the task queue into Serve's use cases; the worker group and its Run root
+- [ ] Executable: TemporalClient and the task queue into Serve's use cases; the worker group and its Run root (transport.md)
 - [ ] Tests: the workflow and the starting use case on the test server, its activities over mocks
 - [ ] The architecture skill's Verify
 ```

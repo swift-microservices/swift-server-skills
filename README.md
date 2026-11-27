@@ -55,7 +55,7 @@ skills/
 ├── persistence/       SKILL.md, agents/openai.yaml, references/ (postgres.md, valkey.md)
 ├── grpc/              SKILL.md, agents/openai.yaml, references/ (contracts.md, handlers.md, transports.md)
 ├── events/            SKILL.md, agents/openai.yaml
-├── temporal/          SKILL.md, agents/openai.yaml, references/ (workflows.md)
+├── temporal/          SKILL.md, agents/openai.yaml, references/ (workflows.md, activities.md, transport.md)
 ├── hummingbird/       SKILL.md, agents/openai.yaml, references/ (gateway.md)
 ├── testing/           SKILL.md, agents/openai.yaml
 ├── delivery/          SKILL.md, agents/openai.yaml, references/ (dokploy.md)
