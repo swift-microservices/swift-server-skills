@@ -1,6 +1,17 @@
+---
+name: testing
+description: Tests Swift server packages. Use when adding or fixing tests, a test target, a mock for a repository, port or use case, tests against a real Postgres or Valkey, a workflow's tests on Temporal's test server, or reviewing a package's tests. Builds on Swift Testing, with a test target per module. Not for UI tests of apps. Applies even when the user only says tests or coverage.
+---
+
 # Testing
 
-Tests follow the module map. The **code-style** skill governs `Sources/`; the test code in `Tests/` uses Swift Testing: `@Test`, `#expect`, traits and parameterized cases.
+## Purpose
+
+Decides how a Swift server package is tested: its test targets, what each proves and over what, and its mocks. Tests follow the module map. The **code-style** skill governs `Sources/`; the test code in `Tests/` uses Swift Testing: `@Test`, `#expect`, traits and parameterized cases.
+
+## Examples
+
+Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: `LoansCoreTests` and `LoansGRPCTests` for a service, and `bookshelf-core`'s test targets for what every service trusts.
 
 ## Test targets
 
@@ -58,6 +69,27 @@ Tests/
 
 ## Mocks
 
-- A mock conforms to the protocol it stands in for ([naming](conventions.md#naming)).
+- A mock conforms to the protocol it stands in for (the **architecture** skill's naming).
 - It's hand-written: it returns, or throws, what its initializer was given. One that records its calls is a `final class` keeping them in a `Mutex`, so it stays `Sendable` without `@unchecked`. There's no mocking framework.
 - A mock every service would write alike comes from a shared package's testing product instead. `<Project>Testing` holds `MockDatabase<Scope>`, which runs a transaction's closure on the scope a test gives it, and `MockAuthenticator`, which maps tokens to identities. A library whose protocols services depend on may ship such a product too.
+
+## Troubleshooting
+
+- A use case that starts a workflow can't be tested over a mock client: `TemporalClient` is a concrete type, so its tests run on `TemporalTestKit`'s test server ([test targets](#test-targets)).
+
+## Prerequisites
+
+- For `XPostgresTests` and `XValkeyTests`, Postgres 18 and Valkey 9 or later, through `POSTGRES_*` and `VALKEY_*` (the **delivery** skill's tests).
+- The **architecture** skill, whose shapes, composition roots, stack and Verify this skill builds on, and the **code-style** skill, which every Swift file follows.
+
+## Available Scripts
+
+None of its own: the **architecture** skill's `scripts/swift_ci.sh test` runs the tests with the flags CI applies.
+
+## Limitations
+
+- How a test connects a client or runs a worker on Temporal's test server is `TemporalTestKit`'s documentation.
+
+## Instructions
+
+This skill has no checklist of its own. The **architecture** skill's Add a service and Add an operation, and the **temporal**, **events** and **hummingbird** skills' checklists, name it at their test lines: read [test targets](#test-targets) and [mocks](#mocks) there, and finish with the **architecture** skill's Verify.

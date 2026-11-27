@@ -26,7 +26,7 @@ Who proves what on each hop, mutual TLS with certificate reloading, user tokens 
 | Inside the database | Row-level security | The tenant, by the setting bound to the transaction |
 
 - Each service has its own Valkey ACL user, named for it, whose key pattern is the service's prefix (`~identity:*`), so a service whose password leaks exposes no other service's keys. The deployment creates the users; the service names them in its defaults.
-- Each service with [events](events.md) has its own Kafka user, named for it, whose ACLs write only its own topics and read only the topics, in its own group, that the plan lists for it. A password proves it rather than the process's certificate: swift-kafka-client loads a certificate once, so a renewed one would reach it only on a restart.
+- Each service with events (the **events** skill) has its own Kafka user, named for it, whose ACLs write only its own topics and read only the topics, in its own group, that the plan lists for it. A password proves it rather than the process's certificate: swift-kafka-client loads a certificate once, so a renewed one would reach it only on a restart.
 - The edge proxy and certificate issuance belong to the deployment; this skill fixes what each process presents and checks.
 
 ## Mutual TLS
@@ -67,14 +67,14 @@ extension TimedCertificateReloader.Configuration {
 ```
 
 - The server requires a client certificate signed by the trust roots and doesn't match it against a hostname; the client verifies the server's chain and hostname in full. The client's reader, on `HTTP2ClientTransport.Posix.TransportSecurity`, differs in one line: `$0.serverCertificateVerification = .fullVerification`.
-- `TimedCertificateReloader` from swift-nio-extras is the `CertificateReloader` that `.mTLS(certificateReloader:)` takes. The root sets the configuration's `logger` and its `onCertificateLoadFailed`, which logs a warning ([configuration](composition.md#configuration)). `makeReloaderValidatingSources(configuration:)` loads the pair before any transport is built, so missing, malformed or mismatched files fail startup.
-- The reloader runs in the `ServiceGroup` as it is ([lifecycle](composition.md#lifecycle)), re-reading the files every interval. New handshakes use the new pair, and servers bound connection age so every connection handshakes again ([transports](grpc.md#transports)); a failed reload keeps the last good pair and logs a warning.
+- `TimedCertificateReloader` from swift-nio-extras is the `CertificateReloader` that `.mTLS(certificateReloader:)` takes. The root sets the configuration's `logger` and its `onCertificateLoadFailed`, which logs a warning ([configuration](../references/composition.md#configuration)). `makeReloaderValidatingSources(configuration:)` loads the pair before any transport is built, so missing, malformed or mismatched files fail startup.
+- The reloader runs in the `ServiceGroup` as it is ([lifecycle](../references/composition.md#lifecycle)), re-reading the files every interval. New handshakes use the new pair, and servers bound connection age so every connection handshakes again (the **grpc** skill's transports); a failed reload keeps the last good pair and logs a warning.
 - One reloader per certificate pair: the process's pair under `tls` for gRPC, and any pair the plan's answers give Temporal or Postgres under that connection's scope (`temporal.tls`).
 - Issuing and renewing certificates is the deployment's job; the process only reads files. A new trust root joins every trust bundle beside the old one, with a restart of each process, before any pair it signs is mounted, and the old root leaves once no mounted pair chains to it.
 - A local run uses the same mTLS, with a development authority and pairs whose DNS names hold the production identities (`loans`, `loans-worker`). No process has a plaintext or no-verification mode, so nothing that only works locally ships.
 - Internal RPCs take business input and enforce the resource's rules, never trusting the caller to have checked.
 
-An internal RPC admits only the processes the plan lists as its callers. `<Project>Transport`'s `InternalCallerInterceptor` holds each listed RPC's callers and is the first interceptor on every service of every server ([interceptors](grpc.md#interceptors)):
+An internal RPC admits only the processes the plan lists as its callers. `<Project>Transport`'s `InternalCallerInterceptor` holds each listed RPC's callers and is the first interceptor on every service of every server (the **grpc** skill's interceptors):
 
 ```swift
 public import GRPCCore
@@ -106,17 +106,17 @@ public struct InternalCallerInterceptor: ServerInterceptor {
 ```
 
 - A listed RPC admits a peer whose certificate's DNS subject alternative names include one of its callers, compared case-insensitively, and refuses any other, or a call with no certificate, with `permissionDenied`. The common name is never read. An RPC the map doesn't list passes.
-- The executable's reader in `Configuration/` builds the map from the internal contract's descriptors, a string array per RPC under `grpc.server.internalCallers`, named for the RPC (`grpc.server.internalCallers.getBook`), whose defaults are the plan's callers: Catalog's `GetBook` lists `loans` and `loans-worker` ([the plan](system.md#the-plan)).
+- The executable's reader in `Configuration/` builds the map from the internal contract's descriptors, a string array per RPC under `grpc.server.internalCallers`, named for the RPC (`grpc.server.internalCallers.getBook`), whose defaults are the plan's callers: Catalog's `GetBook` lists `loans` and `loans-worker` ([the plan](../references/system.md#the-plan)).
 - The gateway is never a caller: it faces the internet, and an internal RPC takes the user it acts for in its input, past tokens and row-level security.
 
 ## Postgres
 
-How each role logs in, the TLS mode, and the rest of a service's Postgres setup are questions the plan puts to the user, with no default and no recommendation ([the plan](system.md#the-plan)). The skill assumes none of them:
+How each role logs in, the TLS mode, and the rest of a service's Postgres setup are questions the plan puts to the user, with no default and no recommendation ([the plan](../references/system.md#the-plan)). The skill assumes none of them:
 
 - `<Project>Persistence`'s reader, `PostgresClient.Configuration(config:role:)`, takes what the answer needs, such as a certificate reloader or a password's file, and every role's client is built through it (the **persistence** skill's connections and timeouts).
 - Only `migrate` and `build-indexes` log in as the owner, so no process that serves requests or runs activities holds the owner's credentials.
-- The deployment provides the server's side of the answer; the service names the database and its roles ([naming](conventions.md#naming)).
-- On an instance several services share ([data placement](system.md#data-placement)), a role migration revokes `CONNECT` on the service's database from `PUBLIC` and grants it to the service's own roles: Postgres lets every role connect to a new database, so another service's leaked login would otherwise reach it.
+- The deployment provides the server's side of the answer; the service names the database and its roles ([naming](../references/conventions.md#naming)).
+- On an instance several services share ([data placement](../references/system.md#data-placement)), a role migration revokes `CONNECT` on the service's database from `PUBLIC` and grants it to the service's own roles: Postgres lets every role connect to a new database, so another service's leaked login would otherwise reach it.
 
 ## User tokens
 
@@ -168,9 +168,9 @@ public struct UserRole: RawRepresentable, Hashable, Codable, ExpressibleByString
 
 - The token carries identity only: `sub`, `role`, `iss`, `iat`, `exp`, `aud` where an audience is used, and `org` where callers act for an organization (the **persistence** skill's organization tenants). It carries no permissions, entitlements, business state or personal data; a use case reads those from the service that owns them.
 - The subject is the user's id and nothing else: a token whose `sub` isn't a UUID fails to decode, so no handler sees an identity without a user. `verify(using:)` checks every claim the system relies on: the expiry, and the issuer and audience where more than one exists.
-- Identity's use cases issue access tokens through `any CredentialIssuer<UserIdentity, String>`, swift-authentication's protocol, which IdentityCore links as a library [Core may link](packages.md#what-core-may-link); the executable passes the `JWTIssuer` it builds from the private key ([signing keys](#signing-keys)).
+- Identity's use cases issue access tokens through `any CredentialIssuer<UserIdentity, String>`, swift-authentication's protocol, which IdentityCore links as a library [Core may link](../references/packages.md#what-core-may-link); the executable passes the `JWTIssuer` it builds from the private key ([signing keys](#signing-keys)).
 - An access token is short-lived: a revoked session or a changed role reaches every service once the token expires, since no service asks Identity about a token it can verify.
-- Each service's `BearerAuthenticationInterceptor` verifies again the token the gateway verified to pick a tier and forwards (the **http-api** skill's upstream clients). A token never travels on an internal RPC, into a workflow's input, or into a log.
+- Each service's `BearerAuthenticationInterceptor` verifies again the token the gateway verified to pick a tier and forwards (the **hummingbird** skill's upstream clients). A token never travels on an internal RPC, into a workflow's input, or into a log.
 
 `<Project>Authentication` spells the lookup of the bound principal once, for handlers, interceptors and logging:
 
@@ -231,7 +231,7 @@ Each layer refuses what it can see; the use case decides.
 |---|---|
 | The gateway's tier | A valid token where the route needs a caller; the role where it needs an administrator, and no other role |
 | The handler | `requireUser()` where the RPC acts for a caller, before converting the request |
-| The use case | The rule: the role, the resource's ownership and state ([authorization](use-cases.md#authorization)) |
+| The use case | The rule: the role, the resource's ownership and state ([authorization](../references/use-cases.md#authorization)) |
 | Row-level security | The tenant: a caller's transaction sees only the caller's rows (the **persistence** skill's row-level security) |
 
 - Every layer but the use case is defense in depth. A rule that exists only in the gateway or only in a policy is missing from the domain.
@@ -241,7 +241,7 @@ Each layer refuses what it can see; the use case decides.
 
 - A secret, such as a password, an API key, a webhook's signing secret or a private key, reaches the process as a file the deployment mounts, never in an image or a repository.
 - An environment variable holds a secret only on a platform that can deliver it no other way, recorded under the plan's Decisions with the exposure it accepts: `docker inspect` and `/proc/<pid>/environ` show it to anyone who can read the container's configuration.
-- Its configuration key is the file's path, named for the secret with `Path` (`jwt.privateKeyPath`, `resend.webhookSecretPath`, `valkey.authentication.passwordPath`), and the reader that needs the secret loads the file ([configuration](composition.md#configuration)). A secret from an environment variable takes the key without `Path` (`jwt.privateKey`), read as a secret. The value never reaches a log line.
+- Its configuration key is the file's path, named for the secret with `Path` (`jwt.privateKeyPath`, `resend.webhookSecretPath`, `valkey.authentication.passwordPath`), and the reader that needs the secret loads the file ([configuration](../references/composition.md#configuration)). A secret from an environment variable takes the key without `Path` (`jwt.privateKey`), read as a secret. The value never reaches a log line.
 - Secrets the service issues, such as refresh tokens and reset codes, are random. Postgres and Valkey store their SHA-256 digest (`Crypto`), never the secret, Valkey with its expiry.
 - Passwords are hashed in a provider target (`IdentityBcrypt`'s `BcryptPasswordHasher`), off the cooperative pool (the **code-style** skill's concurrency).
 
@@ -249,8 +249,8 @@ Each layer refuses what it can see; the use case decides.
 
 A provider's webhook arrives with no token: its signature over the body is its proof. Loans receives Resend's delivery events for its overdue notices this way.
 
-- Its RPC is in `XService`'s anyone group ([contracts](grpc.md#contracts-in-the-protos-package)). The gateway forwards the body unparsed with the headers the provider signs with (the **http-api** skill's controllers), since the signature covers the exact bytes.
-- The use case verifies before anything else, through a port its provider target implements (`NoticeEventVerifier`, `ResendNoticeEventVerifier`), with the signing secret loaded from its file ([secrets](#secrets)). A signature or timestamp the verifier refuses is the use case's `signatureRejected` ([status codes](grpc.md#status-codes)); checking the timestamp keeps a captured event from being replayed.
+- Its RPC is in `XService`'s anyone group (the **grpc** skill's contracts). The gateway forwards the body unparsed with the headers the provider signs with (the **hummingbird** skill's controllers), since the signature covers the exact bytes.
+- The use case verifies before anything else, through a port its provider target implements (`NoticeEventVerifier`, `ResendNoticeEventVerifier`), with the signing secret loaded from its file ([secrets](#secrets)). A signature or timestamp the verifier refuses is the use case's `signatureRejected` (the **grpc** skill's status codes); checking the timestamp keeps a captured event from being replayed.
 - It runs on the internal database: no caller is bound, so a tenant policy would hide every row (the **persistence** skill's database roles).
 - Providers retry, so an event acts once: the transaction that acts also records the provider's event id under a unique key. A repeat that finds it changes nothing in the database, then starts the event's workflow, if it has one, as the first delivery did: the deterministic id joins a run that exists and starts one whose start was lost after the first commit.
 - It answers once the event is recorded. Work that takes longer, or calls out, is a workflow the use case starts (the **temporal** skill's workflows a webhook starts).

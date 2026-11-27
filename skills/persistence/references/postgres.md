@@ -191,7 +191,7 @@ struct CreateLoanStatement: PostgresPreparedStatement {
 
 ## Paged statements
 
-A page by page number is two statements on the transaction's connection, the page and the count (the **architecture** skill's lists and pages):
+A page by page number is two statements on the transaction's connection, the page and the count (the **grpc** skill's lists and pages):
 
 ```swift
 struct LoansByUserIDStatement: PostgresPreparedStatement {

@@ -236,13 +236,13 @@ package struct LoanController: Sendable {
 
 - A controller registers its routes in `addPublicRoutes(to:)`, `addAuthenticatedRoutes(to:)` and `addAdministratorRoutes(to:)`, each taking the group of its tier; the router decides the paths.
 - A handler is a `private func` with the signature `(Request, Context) async throws -> Response`: decode the body or parameters, call the client, convert the answer. Nothing else.
-- A handler makes one upstream call. An answer that needs another service's data is the owning service's to assemble, through its port and a batch read for a list (the **architecture** skill's clients for Core's ports), so the gateway never joins two services' answers.
+- A handler makes one upstream call. An answer that needs another service's data is the owning service's to assemble, through its port and a batch read for a list (the **grpc** skill's clients for Core's ports), so the gateway never joins two services' answers.
 - A route belongs to the controller of the resource it answers with, whatever its path: `books/:id/loans` is `LoanController`'s, registered by the router under `books`.
 - A create reads its key from the IETF `Idempotency-Key` header, never a body field, with `requireIdempotencyKey()`, an extension on `HTTPFields` in `Schemas/Shared/` that answers `400` for a request without it.
 - A read of a resource that people edit answers its `etag` as the `ETag` header too, and an update reads it from `If-Match` with `requireIfMatch()`, beside `requireIdempotencyKey()`, which answers `400` without it (the **architecture** skill's transactions).
 - A query value that is present and malformed answers `400`, like a malformed body; only an absent one takes the service's default.
 - The caller's own routes send no user id upstream: the forwarded token names the caller.
-- A route's path and method come from the feature's research (the **code-style** skill's building the established way).
+- A route's path and method come from the feature's research (the **architecture** skill's building the established way).
 - Status codes follow the method: `201` with `EditedResponse` for a create, `202` for a route that only asks for work to happen later and has nothing yet to return, `204` (`HTTPResponse.Status.noContent`) for a change with nothing to return, a `DELETE` included, `200` otherwise.
 
 A provider's webhooks get a controller of their own (`ResendWebhookController`), in the no-caller tier, that collects the body up to a limit the provider's events fit and forwards each event unparsed:
@@ -281,7 +281,7 @@ extension Bookshelf_Loans_V1_BorrowBookRequest {
 - An upstream's unset `optional` field becomes an absent property, read with its `has…` property, never by testing for an empty string.
 - A shape several contracts declare, such as `PageInfo`, is one file in `Schemas/Shared/` with an initializer per contract.
 - A body field the client omits reaches the service as the proto default; the service's conversion decides what an empty value means.
-- A paged route reads `pageSize` and `pageToken` or `page` from the query, answers the items with `pageInfo` or `nextPageToken`, and passes each through unchanged; the service applies the **architecture** skill's paging rules.
+- A paged route reads `pageSize` and `pageToken` or `page` from the query, answers the items with `pageInfo` or `nextPageToken`, and passes each through unchanged; the service applies the **grpc** skill's paging rules.
 
 ## Errors
 
@@ -337,7 +337,7 @@ package struct Problem: HTTPResponseError {
 ```
 
 - Each `catch` throws its `Problem`, and nothing follows the `do`: the router renders a thrown `HTTPResponseError` with its `response(from:context:)`, and CORS adds its headers on the way out.
-- A refusal answers in its own words: an `HTTPError`'s message, which the gateway or Hummingbird wrote, and a `4xx` upstream's message, which the service wrote for clients (the **architecture** skill's status codes).
+- A refusal answers in its own words: an `HTTPError`'s message, which the gateway or Hummingbird wrote, and a `4xx` upstream's message, which the service wrote for clients (the **grpc** skill's status codes).
 - An `HTTPError`'s headers, such as `WWW-Authenticate`, `Allow` or `Retry-After`, go out on its problem: `response(from:context:)` writes them beside the content type.
 - An upstream's server error answers its status alone, since a transport's message can name internal hosts. It's logged with its cause, as is anything that isn't an HTTP or RPC error, which answers `500`.
 - Hummingbird's other `HTTPResponseError`s keep their status, such as `413` for a body over its limit. Router middleware also wraps the not-found responder, so an unmatched path's `404` is a problem too.
@@ -367,12 +367,12 @@ package struct Problem: HTTPResponseError {
 `/v1` changes only in ways a client built against it ignores: a new route, an optional request field or query parameter, a new response field. Any other change breaks clients, such as a field or route removed or renamed, a type changed, an input newly required or a status given a new meaning, and never lands in place:
 
 - A breaking change to a route is that route again under `/v2`, beside `/v1`'s; the routes it leaves alone stay at `/v1` only. `openapi.yaml` documents it with a path-level `servers` entry ending in `/v2`, and names a schema whose shape changed with a `V2` suffix (`LoanResponseV2`), so both versions' types generate side by side.
-- `BookshelfAPI`'s `addV2Routes(to:)` registers it on the router's `v2` group, in its tier. Its handler sits beside `/v1`'s in the resource's controller, and both call the same RPC unless the contract changed too (the **architecture** skill's contracts).
+- `BookshelfAPI`'s `addV2Routes(to:)` registers it on the router's `v2` group, in its tier. Its handler sits beside `/v1`'s in the resource's controller, and both call the same RPC unless the contract changed too (the **grpc** skill's contracts).
 - From the deploy that ships `/v2`, `/v1`'s route is `deprecated: true` in `openapi.yaml`, and it's removed once the user's sunset date passes, a removal the gate lets through (the **delivery** skill).
 
 ## Upstream clients
 
-The executable builds one `GRPCClient` per upstream service over mTLS, its transport built like any client's (the **architecture** skill's transports), with `ClientOTelTracingInterceptor` first (the **architecture** skill's observability) and `BearerPropagationInterceptor` applied to the descriptors the gateway calls (the **architecture** skill's gateway's root).
+The executable builds one `GRPCClient` per upstream service over mTLS, its transport built like any client's (the **grpc** skill's transports), with `ClientOTelTracingInterceptor` first (the **architecture** skill's observability) and `BearerPropagationInterceptor` applied to the descriptors the gateway calls (the **architecture** skill's gateway's root).
 
 - Propagation presents the caller's original token, as `BearerAuthenticationMiddleware` bound it, when a route identified a caller; a public route's call goes upstream anonymously.
 

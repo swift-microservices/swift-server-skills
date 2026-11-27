@@ -9,13 +9,16 @@
 
 | Skill | In Claude Code | Decides |
 |---|---|---|
-| `architecture` | `/swift-server-skills:architecture` | How a backend splits into services, the targets of each, Core's shapes, the gRPC adapters, events, composition and configuration, security, Valkey, test targets, names and folders |
+| `architecture` | `/swift-server-skills:architecture` | How a backend splits into services, the targets of each, Core's shapes, composition and configuration, security between processes, names and folders |
 | `code-style` | `/swift-server-skills:code-style` | How the Swift reads: errors and typed throws, building values before a call, concurrency, access control and imports, Foundation, documentation comments, formatting |
-| `persistence` | `/swift-server-skills:persistence` | Postgres: database roles, row-level security and tenants, repositories and statements, pages, pools and migrations |
+| `persistence` | `/swift-server-skills:persistence` | Postgres and Valkey: database roles, row-level security and tenants, repositories and statements, pages, pools, migrations and short-lived values |
+| `grpc` | `/swift-server-skills:grpc` | Contracts in the protos package, the services a service implements, handlers and conversions, pages, status codes, interceptors, clients and transports |
+| `events` | `/swift-server-skills:events` | Facts on Kafka: choosing an event over a call or a workflow, its contract, the outbox, consumers and the worker |
 | `temporal` | `/swift-server-skills:temporal` | Durable work: workflows, activities, starting and reaching runs, changing a workflow, schedules and the worker |
-| `http-api` | `/swift-server-skills:http-api` | The public HTTP API: the gateway's OpenAPI document, request contexts and tiers, controllers, errors and versions |
+| `hummingbird` | `/swift-server-skills:hummingbird` | The public HTTP API on Hummingbird: the gateway's OpenAPI document, request contexts and tiers, controllers, errors and versions |
+| `testing` | `/swift-server-skills:testing` | A test target per module, what each proves and over what, and hand-written mocks |
 | `delivery` | `/swift-server-skills:delivery` | Package kinds, CI workflows, releases, images, the deployment contract and each platform's deploy |
-| `authentication` | `/swift-server-skills:authentication` | Users: accounts, sessions, tokens and their signing keys, passwords, attempt limits, authorization in layers (Phase 3) |
+| `authentication` | `/swift-server-skills:authentication` | Users: accounts, sessions, tokens and their signing keys, passwords, attempt limits, authorization in layers (still to come) |
 
 ## How they work together
 
@@ -45,29 +48,18 @@ Then open `/plugins` in Codex and install `swift-server-skills`.
 .codex-plugin/plugin.json           the Codex plugin
 .agents/plugins/marketplace.json    the Codex marketplace
 skills/
-├── architecture/
-│   ├── SKILL.md, agents/openai.yaml
-│   ├── references/                 checklists.md, system.md, packages.md, stack.md,
-│   │                               use-cases.md, grpc.md, events.md, composition.md,
-│   │                               security.md, valkey.md, testing.md, conventions.md
-│   └── scripts/                    swift_ci.sh, check_boundaries.sh, common.sh
-├── code-style/
-│   ├── SKILL.md, agents/openai.yaml
-│   ├── references/                 checklists.md, style.md
-│   └── scripts/                    check_style.sh, common.sh
-├── persistence/
-│   ├── SKILL.md, agents/openai.yaml
-│   └── references/                 postgres.md
-├── temporal/
-│   ├── SKILL.md, agents/openai.yaml
-│   └── references/                 checklists.md, workflows.md
-├── http-api/
-│   ├── SKILL.md, agents/openai.yaml
-│   └── references/                 checklists.md, gateway.md
-├── delivery/
-│   ├── SKILL.md, agents/openai.yaml
-│   └── references/                 checklists.md, dokploy.md
-└── authentication/                 Phase 3
+├── architecture/      SKILL.md, agents/openai.yaml, scripts/ (swift_ci.sh, check_boundaries.sh, common.sh),
+│                      references/ (system.md, packages.md, stack.md, use-cases.md, composition.md,
+│                      security.md, conventions.md)
+├── code-style/        SKILL.md, agents/openai.yaml, scripts/ (check_style.sh, common.sh), references/ (style.md)
+├── persistence/       SKILL.md, agents/openai.yaml, references/ (postgres.md, valkey.md)
+├── grpc/              SKILL.md, agents/openai.yaml, references/ (contracts.md, handlers.md, transports.md)
+├── events/            SKILL.md, agents/openai.yaml
+├── temporal/          SKILL.md, agents/openai.yaml, references/ (workflows.md)
+├── hummingbird/       SKILL.md, agents/openai.yaml, references/ (gateway.md)
+├── testing/           SKILL.md, agents/openai.yaml
+├── delivery/          SKILL.md, agents/openai.yaml, references/ (dokploy.md)
+└── authentication/    still to come
 CLAUDE.md                           the rules for changing the skills
 PLAN.md                             the plan this repository is built by
 ```

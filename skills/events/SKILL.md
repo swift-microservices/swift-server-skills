@@ -1,13 +1,17 @@
+---
+name: events
+description: Publishes facts between Swift services. Use when another service must react to a change, adding an event or its topic, an outbox and its relay, a consumer and its event handler, or choosing between an event, a workflow and an RPC. Builds on swift-kafka-client, with Protobuf payloads published from a transactional outbox. Not for in-app notifications or push messages. Applies even when the user only says Kafka, pub/sub or messaging.
+---
+
 # Events
 
-Facts a service publishes to Kafka for other services to react to, with swift-kafka-client: when a fact is an event rather than a call or a workflow, its contract, publishing it through the outbox, consuming it, and the worker that runs both. A backend has no events until a need in [choosing a mechanism](#choosing-a-mechanism) calls for one.
+## Purpose
 
-## Contents
-- Choosing a mechanism
-- An event's contract
-- The outbox
-- Consumers
-- The worker
+Decides the facts a service publishes to Kafka for other services to react to, with swift-kafka-client: when a fact is an event rather than a call or a workflow, its contract, publishing it through the outbox, consuming it, and the worker that runs both. A backend has no events until a need in [choosing a mechanism](#choosing-a-mechanism) calls for one.
+
+## Examples
+
+Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' `LoanEvent`, its outbox and `PublishLoanEventsUseCase`; Catalog's `LoanEventHandler` over `RecordBookBorrow`, which counts borrows.
 
 ## Choosing a mechanism
 
@@ -15,7 +19,7 @@ Each need between processes has one mechanism. Ask in this order, and take the f
 
 | Question | Mechanism |
 |---|---|
-| Does the caller need the owner's answer to go on? | Unary gRPC to the owner ([how services talk](system.md#how-services-talk)) |
+| Does the caller need the owner's answer to go on? | Unary gRPC to the owner (the **architecture** skill's how services talk) |
 | Must this service see the work through: wait for a time or a signal, retry until it lands, compensate, or take steps in other services? | A workflow it starts (the **temporal** skill's workflows) |
 | Has something happened to this service's data that other services react to, each on its own? | An event |
 
@@ -65,10 +69,10 @@ enum LoanEventKind {
 }
 ```
 
-- A service's events are messages in its own proto package, in `events.proto`, one `<Resource>Event` per resource, under the contract's [message and change rules](grpc.md#contracts-in-the-protos-package). An incompatible change is a `v2` message on a `v2` topic, published beside `v1` until its last consumer has moved.
+- A service's events are messages in its own proto package, in `events.proto`, one `<Resource>Event` per resource, under the contract's message and change rules (the **grpc** skill's contracts in the protos package). An incompatible change is a `v2` message on a `v2` topic, published beside `v1` until its last consumer has moved.
 - An event stays in its publisher's package however many services consume it: neither `<project>-core` nor a contract target of its own holds one, so its one owner decides what it means and when it changes.
 - A message's value is the event's plain protobuf encoding, with no schema registry's prefix. A consumer outside the project's Swift packages, such as a warehouse connector, decodes it with the descriptors `buf build` makes from `<project>-protos`.
-- One topic per resource, named as [naming](conventions.md#naming) gives it and keyed by the resource's id, so a resource's events share a partition. The deployment creates each topic with the partitions and retention the plan records; nothing relies on the broker creating one.
+- One topic per resource, named as the **architecture** skill's naming gives it and keyed by the resource's id, so a resource's events share a partition. The deployment creates each topic with the partitions and retention the plan records; nothing relies on the broker creating one.
 - A kind is a fact in the past tense (`BORROWED`), never a request (`SEND_NOTICE`) or an instruction to a consumer.
 - An event carries its own `id`, the resource's id, and only the fields its consumers need. It carries ids, never personal data: a topic keeps its messages for its retention, where no deletion of the person's rows reaches them. A consumer that needs a member's name asks Identity.
 
@@ -169,7 +173,7 @@ package struct LoanEventHandler: EventHandler {
 ```
 
 - `receive(_:)` acts on the kinds it handles and returns on every other, those added after it was written included.
-- Its conversion follows [conversions](grpc.md#conversions), in XKafka's `Protobuf/`, and refuses a malformed event with `EventRejection`, as a request's conversion refuses with `invalidArgument`.
+- Its conversion follows the **grpc** skill's conversions, in XKafka's `Protobuf/`, and refuses a malformed event with `EventRejection`, as a request's conversion refuses with `invalidArgument`.
 - It maps its use case's error as an activity does (the **temporal** skill's activities): a case no retry changes returns, or throws `EventRejection` when the event itself is wrong, and every other case is rethrown, so the event is retried. No logging: the use case logged what happened.
 - The use case is a system use case on the worker's database (its one role's, in a service with one), safe to run twice: its write is keyed by the fact it records, or by the event's `id` when the fact has no key of its own. `RecordBookBorrow` inserts the loan into `book_borrows`, keyed by its loan id, and raises the book's `borrow_count` only when the insert lands, in one transaction, so a redelivery and an out-of-order arrival count once.
 - A reaction that waits, retries a remote call or spans services is a workflow the use case starts, by an id that names the event, with the policies a webhook's start takes (the **temporal** skill's starting a workflow).
@@ -178,7 +182,7 @@ package struct LoanEventHandler: EventHandler {
 
 ## The worker
 
-A service's events run in its worker process ([commands](composition.md#commands)): the relay when it publishes, and an `EventConsumer` per topic it consumes. Catalog has no workflows, so its worker builds no Temporal worker. Loans' worker root adds:
+A service's events run in its worker process (the **architecture** skill's commands): the relay when it publishes, and an `EventConsumer` per topic it consumes. Catalog has no workflows, so its worker builds no Temporal worker. Loans' worker root adds:
 
 ```swift
 // MARK: - Events
@@ -215,6 +219,39 @@ let loanEvents = EventConsumer(
 )
 ```
 
-- A producer comes before its relay, and a `KafkaConsumer` before its `EventConsumer`, both after the database clients they use, so the relay stops before its producer flushes, and the handler before its consumer leaves the group ([lifecycle](composition.md#lifecycle)).
-- `<Project>Events`' readers give every client what the project fixes: the brokers, TLS and its service's Kafka user ([the trust model](security.md#the-trust-model)); a producer idempotence and acknowledgment by every in-sync replica; a consumer its group, `<x>`, offsets stored only by `EventConsumer`, and the oldest offset for a group that has none, so a new consumer reads the topic from its start. A topic's name is a configuration key the publisher's and each consumer's defaults set alike.
+- A producer comes before its relay, and a `KafkaConsumer` before its `EventConsumer`, both after the database clients they use, so the relay stops before its producer flushes, and the handler before its consumer leaves the group (the **architecture** skill's lifecycle).
+- `<Project>Events`' readers give every client what the project fixes: the brokers, TLS and its service's Kafka user (the **architecture** skill's trust model); a producer idempotence and acknowledgment by every in-sync replica; a consumer its group, `<x>`, offsets stored only by `EventConsumer`, and the oldest offset for a group that has none, so a new consumer reads the topic from its start. A topic's name is a configuration key the publisher's and each consumer's defaults set alike.
 - The worker serves nothing: swift-kafka-client's `consumer.lag` metric shows whether a consumer keeps up.
+
+## Troubleshooting
+
+- An event published after its commit, not from the outbox, is lost if the process stops first ([the outbox](#the-outbox)).
+
+## Prerequisites
+
+- The **architecture** skill, whose shapes, composition roots, stack and Verify this skill builds on, and the **code-style** skill, which every Swift file follows.
+- The **grpc** skill, whose contract rules every event's message follows.
+
+## Available Scripts
+
+None of its own: the **architecture** skill's `scripts/swift_ci.sh` and `scripts/check_boundaries.sh` check what this skill's code must pass.
+
+## Limitations
+
+- Running Kafka and creating its users and ACLs are the deployment's; this skill fixes what each process presents and checks (the **architecture** skill's trust model).
+
+## Instructions
+
+Copy the checklist below into the response, with the **architecture** skill's Verify lines in place of its final item, and tick each item as it's done. A line naming a sibling skill loads it there.
+
+### Add an event
+
+A fact other services react to.
+
+```
+- [ ] An event, not a workflow or RPC (choosing a mechanism), in the plan's Events
+- [ ] Publisher: its contract, outbox and relay (the outbox)
+- [ ] Each consumer: a system use case safe to run twice, its handler (consumers)
+- [ ] Worker roots (the worker); tests over mocks
+- [ ] The architecture skill's Verify
+```

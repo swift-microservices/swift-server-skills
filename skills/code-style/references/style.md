@@ -4,7 +4,6 @@ How the code reads: the bar for readability, error handling, strict concurrency,
 
 ## Contents
 - Reading like the requirement
-- Building the established way
 - Build, then call
 - Errors
 - Concurrency
@@ -28,24 +27,6 @@ The bar is the sample code in Apple's WWDC sessions: small types named for their
 - `// MARK: -` names the sections of a composition root and the groups inside a type: a service's RPCs by audience, a router builder's tiers, an activity container's steps.
 - Code that a reader would otherwise check twice gets a one-line comment with the reason: a business rule, an ordering constraint, a safety property. A comment never narrates the next line.
 
-## Building the established way
-
-A feature with a standard or a well-known solution, such as authentication, tokens, payments, idempotency, webhooks or rate limits, or one that opens a choice this skill leaves open, is built the established way: before designing it, the agent searches online for how it's already solved, in this order. An operation this skill's shapes fully determine, such as a list or a state change, needs no search.
-1. The standard: an RFC, OWASP's guidance, or the provider's or library's documentation, such as RFC 9457 for problem details, RFC 8725 for JWTs, OWASP's password storage, the IETF `Idempotency-Key` header, RFC 3339 for dates on the wire and Google's AIPs for a contract's standard methods and fields.
-2. Where no standard covers it, how established production systems and the community solve it, such as Stripe's idempotency keys, the transactional outbox or a token bucket for rate limits.
-3. An existing implementation: a maintained Swift package first, else a well-tested one in another language, such as Go, Rust or Java, to port.
-
-Then:
-- Adopt what the search finds within this skill's rules, and never invent a scheme where a standard or a proven implementation exists.
-- A well-known feature, such as authentication's registration, email verification, password reset, sessions and refresh tokens, is adopted or ported, never built from scratch.
-- A gateway route's path and method come from the same search, as the standard or the established APIs it found shape them.
-- A package goes in an adapter target, or in Core only if the **architecture** skill lets Core link it, and never replaces a library that skill's stack names.
-- Ported code lands in the shape it belongs in, a Core value, a use case or an adapter, and leaves its source's architecture behind.
-- Code is copied or ported only under a permissive license, keeping its notice, and the original's tests or test vectors become its tests.
-- The sources go in the plan's Decisions (the **architecture** skill's plan) or, outside a plan, the response, so the user sees what was found.
-- Handle what most production systems meet. A rare edge case gets a sentence to the user, not code.
-- Without web access, a security-sensitive feature, such as authentication, tokens, cryptography, payments or webhooks, stops, and the user is asked to enable it or to supply the sources. Any other feature proceeds, and the response says its design checked no sources.
-
 ## Build, then call
 
 A value a call takes is built first, in a `let` named for what it is, and the call takes the name:
@@ -63,7 +44,7 @@ let rows = try await connection.execute(statement, logger: logger)
 
 - A use case declares its error with typed throws: `async throws(BorrowBookUseCaseError) -> Loan`. Repositories, ports, clients and handlers use untyped `throws`: a driver throws errors the domain doesn't name, and a repository's `XRepositoryError` carries the few it does.
 - A use case maps the errors of its repositories and ports with `do` and one `catch` per case: `catch CatalogClientError.unavailable { throw .catalogUnavailable }`. The order and the final `catch` are in the **architecture** skill's body of a use case.
-- An adapter that calls a use case, a handler, an activity or an event handler, maps the use case's typed error with one `do` and one `catch` whose `switch error` covers every case, with no `default`, so a case added to the error fails its build (the **architecture** skill's handler). Swift 6.4 infers the `do`'s thrown type from the use case's call; spelling it, `do throws(XUseCaseError)`, is allowed and never required.
+- An adapter that calls a use case, a handler, an activity or an event handler, maps the use case's typed error with one `do` and one `catch` whose `switch error` covers every case, with no `default`, so a case added to the error fails its build (the **grpc** skill's handler). Swift 6.4 infers the `do`'s thrown type from the use case's call; spelling it, `do throws(XUseCaseError)`, is allowed and never required.
 - In a use case, a handler and an activity, the `do` holds the whole path, from the first step of the work through its `return`. Only refusals come before it: requiring the caller, converting the request, checking input that needs no data.
 - There, each `catch` ends its own path, by throwing or by returning what its case means (`nil` for `notFound`). Nothing is declared before the `do` for a `catch` to fill in, and no code follows the `do`.
 - A `do` nests in one place: around a workflow's start, when its `catch` returns what the path built (the **temporal** skill's starting a workflow).
@@ -109,10 +90,10 @@ package import Foundation
 
 ## Types and values
 
-- Models, inputs, commands and outputs are structs of `let` properties. Closed sets are enums (`LoanStatus`); a set other services may extend is a `RawRepresentable` string struct with static members (`UserRole`), which a contract carries as its raw string (the **architecture** skill's contracts).
+- Models, inputs, commands and outputs are structs of `let` properties. Closed sets are enums (`LoanStatus`); a set other services may extend is a `RawRepresentable` string struct with static members (`UserRole`), which a contract carries as its raw string (the **grpc** skill's contracts).
 - Foundation adds no `Duration` to a `Date`, so a `TimeInterval` appears only at a `Date`'s arithmetic, converted once in the policy or model method that owns the duration: `let loanSeconds = loanPeriod / .seconds(1)`, then `borrowedAt.addingTimeInterval(loanSeconds)`. Every other duration is a `Duration`.
 - A calendar date, such as a book's publication date, is a Core value of year, month and day, a `DATE` column and an RFC 3339 full-date `string` (`1997-06-26`) in a contract, `format: date` over HTTP, never a `Date` at midnight.
-- Ids are `UUID` in owned Swift and lowercase strings on the wire, over gRPC and HTTP alike; the gateway's generated types hold them as `String`s (the **http-api** skill's OpenAPI types). Instants are `Date`, durations `Duration`.
+- Ids are `UUID` in owned Swift and lowercase strings on the wire, over gRPC and HTTP alike; the gateway's generated types hold them as `String`s (the **hummingbird** skill's OpenAPI types). Instants are `Date`, durations `Duration`.
 - Absence is an optional, and a nullable column in Postgres, never a sentinel such as `""`, `-1`, `.distantPast` or a column's `DEFAULT ''`.
 - A value that can be invalid is validated where it's made, by a failable initializer, so a model never holds an invalid one.
 - Protocols exist only where substitution is real: use cases, repositories, scopes, the database and ports. Models, commands, policies and configuration are concrete. There is no clock or id-generator protocol and no injected clock: ids and stored dates come from the database, and a use case that decides on time reads `Date.now` once and passes it to the policy's or model's method that holds the rule (`policy.dueDate(borrowedAt:)`, `loan.isPastDue(at:)`), which a test calls with any instant.

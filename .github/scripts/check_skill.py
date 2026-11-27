@@ -289,7 +289,7 @@ def task_phrases(description: str) -> set[str]:
     if start == -1:
         return set()
     sentence = re.split(r"\.(?:\s|$)", description[start + len("Use when") :], maxsplit=1)[0]
-    phrases = re.split(r",\s*|\s+or\s+|\s+and\s+", sentence)
+    phrases = re.split(r",\s*", sentence)  # list items; "adding or changing a route" stays one task
     return {re.sub(r"^(or|and)\s+", "", phrase.strip().lower()) for phrase in phrases if phrase.strip()}
 
 
