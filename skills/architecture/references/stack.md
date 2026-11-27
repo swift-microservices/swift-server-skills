@@ -58,7 +58,7 @@ Hummingbird is the only HTTP framework, and AsyncHTTPClient the only HTTP client
 
 ## Managed services
 
-A managed service that speaks the same protocol keeps the stack: the same clients, shapes and trust model. Only how processes connect and authenticate changes, which the plan's answers already set ([the plan](system.md#the-plan)):
+A managed service that speaks the same protocol keeps the stack: the same clients, shapes and trust model. Only how processes connect and authenticate changes, which the plan's answers already set ([the plan](../references/system.md#the-plan)):
 
 | Stack | Managed services that keep it |
 |---|---|
@@ -67,11 +67,11 @@ A managed service that speaks the same protocol keeps the stack: the same client
 | Kafka | Amazon MSK provisioned clusters with SASL/SCRAM, Redpanda |
 | Temporal | Temporal Cloud |
 
-A managed service that can't meet [the trust model](security.md#the-trust-model), such as a Kafka without SCRAM-SHA-512, is a question for the user, never a reason to weaken the model.
+A managed service that can't meet [the trust model](../references/security.md#the-trust-model), such as a Kafka without SCRAM-SHA-512, is a question for the user, never a reason to weaken the model.
 
 ## Full Foundation
 
-A few packages in the stack link full Foundation on Linux whatever their traits, such as postgres-nio and the gateway's generated OpenAPI code. Each product that depends on one is listed in `foundation_linking_check_excluded_products` (the **delivery** skill's Foundation linking); every other package stays Foundation-free with the traits [traits and Foundation](packages.md#traits-and-foundation) declares, and CI's check finds one that isn't.
+A few packages in the stack link full Foundation on Linux whatever their traits, such as postgres-nio and the gateway's generated OpenAPI code. Each product that depends on one is listed in `foundation_linking_check_excluded_products` (the **delivery** skill's Foundation linking); every other package stays Foundation-free with the traits [traits and Foundation](../references/packages.md#traits-and-foundation) declares, and CI's check finds one that isn't.
 
 ## Choosing versions
 

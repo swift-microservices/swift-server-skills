@@ -9,6 +9,7 @@ How a backend splits into services, how they talk, and the packages they share. 
 - How services talk
 - Data placement
 - The shared packages
+- Building the established way
 - The plan
 - Out of scope
 
@@ -39,7 +40,7 @@ A step that was atomic across the two becomes a workflow. Moving or dropping dat
 
 ## Naming a service
 
-- A noun for the capability: `Identity`, `Catalog`, `Loans`. [Naming](conventions.md#naming) gives its package, repository and targets.
+- A noun for the capability: `Identity`, `Catalog`, `Loans`. [Naming](../references/conventions.md#naming) gives its package, repository and targets.
 - Module names are unique across the whole package graph. A service named `Authentication` collides twice, its executable with swift-authentication's `Authentication` and its gRPC target with `AuthenticationGRPC`. Check a name's targets against every product in the graph (`Logging`, `Configuration`, `Metrics`, `Tracing`, `Crypto`, `Temporal`, `Valkey`) and pick another name rather than an exception to the target scheme.
 - A model's name clashes the same way with a type every file sees: Swift Testing's `Test`, `Suite` and `Tag` in test files, the standard library's `Task` and `Result` everywhere. The model takes a fuller noun, and its repository, use cases and folders follow it.
 
@@ -54,37 +55,37 @@ Each service publishes one proto package, `<project>.<x>.v1`, with one `XService
 
 - Inside `XService`, RPCs are grouped by audience. Anyone's RPCs carry their own proof when they need one (a password, a refresh token, a webhook signature). The caller's own RPCs name no user: the service takes the account from the token. Administrators' RPCs name the users they act on.
 - A service with no process calling in has no internal service. An RPC that would answer anyone's question about someone else (an account by email) is internal only.
-- Proto services and RPCs are named as [naming](conventions.md#naming) gives them.
+- Proto services and RPCs are named as [naming](../references/conventions.md#naming) gives them.
 - Each contract owns its messages; no message is shared between contracts.
 - A create that a client may retry carries an `idempotency_key`; the owner deduplicates on it. A request that opens a record is a create whatever its verb: `BorrowBook` opens a loan.
 
-Message rules and the package layout: [contracts in the protos package](grpc.md#contracts-in-the-protos-package).
+Message rules and the package layout: the **grpc** skill's contracts in the protos package.
 
 ## How services talk
 
 | Need | Mechanism |
 |---|---|
 | An answer now from the owner of the data | Unary gRPC to its `XInternalService`, over mTLS, as the calling process |
-| A person's request | The gateway, which forwards the caller's token to the owning service's `XService` (the **http-api** skill's gateway) |
+| A person's request | The gateway, which forwards the caller's token to the owning service's `XService` (the **hummingbird** skill's gateway) |
 | Work that must happen eventually, waits for time or a signal, retries, or touches several services | A Temporal workflow in Core, started by a use case (the **temporal** skill's workflows) |
-| A fact about a service's data that other services react to, each on its own | An event on Kafka, recorded in the transaction that makes the change ([events](events.md)) |
+| A fact about a service's data that other services react to, each on its own | An event on Kafka, recorded in the transaction that makes the change (the **events** skill's events) |
 
-- Work that must be seen through is a workflow, never a message on a queue or a topic: Temporal holds the retries, the timers and the history. [Choosing a mechanism](events.md#choosing-a-mechanism) sets workflows and events apart.
+- Work that must be seen through is a workflow, never a message on a queue or a topic: Temporal holds the retries, the timers and the history. The **events** skill's choosing a mechanism sets workflows and events apart.
 - Calls between services form no cycle. Break one by moving ownership, extracting a third capability, or making one direction a workflow or an event.
-- What each hop proves, and where a user's token may travel: [the trust model](security.md#the-trust-model).
+- What each hop proves, and where a user's token may travel: [the trust model](../references/security.md#the-trust-model).
 
 ## Data placement
 
 - A service that stores data has its own Postgres instance, holding its database (`bookshelf_loans`). A service that stores nothing has none, and one whose state is all short-lived has Valkey alone.
-- A plan may instead put every service's database on one instance per environment, recorded under Decisions. Databases, roles and policies stay as they are, since each role's name carries its service's name ([naming](conventions.md#naming)); each database admits only its own roles ([Postgres](security.md#postgres)), and every service's pools together stay within that instance's connections.
+- A plan may instead put every service's database on one instance per environment, recorded under Decisions. Databases, roles and policies stay as they are, since each role's name carries its service's name ([naming](../references/conventions.md#naming)); each database admits only its own roles ([Postgres](../references/security.md#postgres)), and every service's pools together stay within that instance's connections.
 - Its processes connect as the owner for migrations, then a role per audience, `<x>_service`, `<x>_internal` and `<x>_worker`, each with its own policy and none with `BYPASSRLS` (the **persistence** skill's database roles). A service with no tenant table has one role; a plan that joins `<x>_internal` and `<x>_worker` records it under Decisions ([the plan](#the-plan)).
-- How the roles log in, the TLS mode and the rest of the instance's setup are the user's answers ([Postgres](security.md#postgres)).
+- How the roles log in, the TLS mode and the rest of the instance's setup are the user's answers ([Postgres](../references/security.md#postgres)).
 - A table whose rows belong to a user, or to an organization its callers act for, is a tenant table under row-level security (the **persistence** skill).
-- Short-lived values with an expiry live in [Valkey](valkey.md).
+- Short-lived values with an expiry live in Valkey (the **persistence** skill).
 
 ## The shared packages
 
-Besides the swift-microservices libraries ([stack](stack.md)), every service and the gateway depend on two packages of the project's own.
+Besides the swift-microservices libraries ([stack](../references/stack.md)), every service and the gateway depend on two packages of the project's own.
 
 **`<project>-core`** holds what every service would otherwise write identically:
 
@@ -93,14 +94,32 @@ Besides the swift-microservices libraries ([stack](stack.md)), every service and
 | `<Project>Authentication` | `UserIdentity` (the token's claims), `UserRole`, `OperationContext.user`, `Logger.MetadataProvider.user`, `JWTIssuer(privateKey:)` and `JWTAuthenticator(publicKeys:)` |
 | `<Project>Persistence` | `PostgresSettings.user(_:)`, `UserSettingsInterceptor`, `PostgresClient.Configuration(config:role:)`, shaped by the plan's answer on how roles log in |
 | `<Project>Transport` | The configuration readers every executable shares: mTLS transport security, the certificate reloader's configuration, HTTP/2 transport tuning, `ServiceConfig`, the token authenticator; `InternalCallerInterceptor` |
-| `<Project>Events` | The Kafka readers, `OutboxRelay`, `EventHandler`, `EventRejection` and `EventConsumer`, for a service with [events](events.md) |
-| `<Project>Testing` | The mocks every service would write alike: `MockDatabase<Scope>`, `MockAuthenticator` ([testing](testing.md)) |
+| `<Project>Events` | The Kafka readers, `OutboxRelay`, `EventHandler`, `EventRejection` and `EventConsumer`, for a service with events (the **events** skill) |
+| `<Project>Testing` | The mocks every service would write alike: `MockDatabase<Scope>`, `MockAuthenticator` (the **testing** skill's testing) |
 
 It holds none of these: a service's models, repositories, scopes or migrations; contracts; deployment defaults such as mount paths, ports and role names, which stay in each executable's `InMemoryProvider` defaults; generic abstractions, which belong to the swift-microservices libraries; a process identity or service token, since certificates prove processes.
 
 **`<project>-protos`** holds one target per contract (`IdentityProtos`, `CatalogProtos`, `LoansProtos`), generated at build time, so a consumer links only the contracts it calls. A package of its own lets contracts release apart from `<project>-core`.
 
-Both packages: [the project's core package](packages.md#the-projects-core-package), [the contracts package](packages.md#the-contracts-package).
+Both packages: [the project's core package](../references/packages.md#the-projects-core-package), [the contracts package](../references/packages.md#the-contracts-package).
+
+## Building the established way
+
+A feature with a standard or a well-known solution, such as authentication, tokens, payments, idempotency, webhooks or rate limits, or one that opens a choice this skill leaves open, is built the established way: before designing it, the agent searches online for how it's already solved, in this order. An operation this skill's shapes fully determine, such as a list or a state change, needs no search.
+1. The standard: an RFC, OWASP's guidance, or the provider's or library's documentation, such as RFC 9457 for problem details, RFC 8725 for JWTs, OWASP's password storage, the IETF `Idempotency-Key` header, RFC 3339 for dates on the wire and Google's AIPs for a contract's standard methods and fields.
+2. Where no standard covers it, how established production systems and the community solve it, such as Stripe's idempotency keys, the transactional outbox or a token bucket for rate limits.
+3. An existing implementation: a maintained Swift package first, else a well-tested one in another language, such as Go, Rust or Java, to port.
+
+Then:
+- Adopt what the search finds within this skill's rules, and never invent a scheme where a standard or a proven implementation exists.
+- A well-known feature, such as authentication's registration, email verification, password reset, sessions and refresh tokens, is adopted or ported, never built from scratch.
+- A gateway route's path and method come from the same search, as the standard or the established APIs it found shape them.
+- A package goes in an adapter target, or in Core only if [Core may link it](../references/packages.md#what-core-may-link), and never replaces a library [the stack](../references/stack.md) names.
+- Ported code lands in the shape it belongs in, a Core value, a use case or an adapter, and leaves its source's architecture behind.
+- Code is copied or ported only under a permissive license, keeping its notice, and the original's tests or test vectors become its tests.
+- The sources go in the plan's Decisions ([the plan](#the-plan)) or, outside a plan, the response, so the user sees what was found.
+- Handle what most production systems meet. A rare edge case gets a sentence to the user, not code.
+- Without web access, a security-sensitive feature, such as authentication, tokens, cryptography, payments or webhooks, stops, and the user is asked to enable it or to supply the sources. Any other feature proceeds, and the response says its design checked no sources.
 
 ## The plan
 
@@ -140,15 +159,15 @@ The plan stays current: each Build order line is ticked once its checklist is do
 |---|---|---|
 
 ## Decisions
-- Each boundary and why it holds; each departure from a default or exception to a rule, and each open choice's pick, with its reason and the sources the search found (the **code-style** skill's building the established way)
+- Each boundary and why it holds; each departure from a default or exception to a rule, and each open choice's pick, with its reason and the sources the search found ([building the established way](#building-the-established-way))
 
 ## Operations
 - The platform each environment deploys to, its servers' CPU architectures, the image registry and the CI host: the user's answers, with no default (the **delivery** skill)
-- Each service's Postgres instance: how its roles log in, its TLS mode and the rest of its setup: the user's answers ([Postgres](security.md#postgres))
+- Each service's Postgres instance: how its roles log in, its TLS mode and the rest of its setup: the user's answers ([Postgres](../references/security.md#postgres))
 - How each process connects to Temporal, each service's namespace and its retention: the user's answers (the **temporal** skill's worker)
 - Backups and point-in-time recovery of Postgres and Temporal's store, and whether Temporal's authorizer confines each identity to its namespace: the user's answers
 - Each environment's certificate authority, a developer's machine included, and how a developer runs Postgres, Valkey and Temporal: the user's answers
-- Each topic's partitions and retention, for a service with events ([events](events.md))
+- Each topic's partitions and retention, for a service with events (the **events** skill's events)
 
 ## Build order
 1. [ ] <project>-core and <project>-protos: Start a project

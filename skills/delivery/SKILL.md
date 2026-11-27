@@ -55,7 +55,7 @@ The tests run on Ubuntu noble, on these toolchains and architectures:
 - A service's `Containerfile` builds on its `swift-tools-version` too, so moving a service to a newer Swift changes its tools version and its `Containerfile`'s `FROM` in one pull request.
 - The plan's architectures are the ones the platform's servers run. A service passes them as `linux_host_archs` (`'["aarch64"]'`, `'["x86_64"]'` or both), which `service.yml` requires, and its image builds for the same ones; with several, the commit's image is an index from which each server pulls its own. A system library passes the same `linux_host_archs`, since only the project's services build it; a public library passes none.
 - A library's pull request carries exactly one semver label, and its release tags the next version without a `v`; a tag never moves, and a bad release is fixed forward.
-- `<project>-protos` also runs buf, which fails a pull request that breaks the wire, such as a renumbered field or a reused tag. The gateway's CI fails a pull request whose `openapi.yaml` breaks a client of its base's (the **http-api** skill's versions); removing a route the base marks `deprecated: true` passes, as its sunset's pull request does.
+- `<project>-protos` also runs buf, which fails a pull request that breaks the wire, such as a renumbered field or a reused tag. The gateway's CI fails a pull request whose `openapi.yaml` breaks a client of its base's (the **hummingbird** skill's versions); removing a route the base marks `deprecated: true` passes, as its sunset's pull request does.
 
 ## Tests
 
@@ -79,7 +79,7 @@ What every platform's deploy does, whatever runs it:
 - Staging deploys each push to `main`; production deploys by hand, promoting the image staging ran for a commit, so it runs only what staging ran.
 - Deployments to one environment run one at a time and are never cancelled midway; who may approve production is the user's answer.
 - The stop timeout exceeds the worker's shutdown period (the **architecture** skill's worker's root).
-- A client's host resolves to every replica of its upstream (the **architecture** skill's transports); the platform's reference names it.
+- A client's host resolves to every replica of its upstream (the **grpc** skill's transports); the platform's reference names it.
 - Certificates, keys and secrets are files mounted read-only at configured paths (the **architecture** skill's mutual TLS and secrets).
 - The image runs its product directly as an unprivileged numeric user and writes only to standard output and standard error, so the platform may mount its root filesystem read-only.
 
@@ -109,13 +109,21 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
-| [checklists.md](references/checklists.md) | Every task: its checklist |
 | [dokploy.md](references/dokploy.md) | Deploying to Dokploy |
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response and tick each item as it's done. A line naming a sibling skill, such as **architecture**, loads it there.
+Copy the task's checklist below into the response and tick each item as it's done. A line naming a sibling skill, such as **architecture**, loads it there. The `.md` files a checklist names are in `references/`.
 
-| Checklist | When |
-|---|---|
-| [Set up CI/CD](references/checklists.md#set-up-cicd) | A package's CI, release and deploy |
+### Set up CI/CD
+
+A package's CI, release and deploy.
+
+```
+- [ ] The package's kind: public library, system library or service (SKILL.md#package-kinds)
+- [ ] Its CI on the plan's CI host, holding every change to the gate (SKILL.md#the-gate): on GitHub, swift-microservices/ci's CI workflows as its README gives them, each pinned to a release's commit
+- [ ] .swift-format (the code-style skill's formatting), and the license header files Soundness checks
+- [ ] A service: its image and its platform's deploy, meeting the deployment contract (SKILL.md#the-deployment-contract)
+- [ ] Each release's checks and rollback triggers
+- [ ] The architecture skill's swift_ci.sh build and test, with --library for a library and POSTGRES_* and VALKEY_* for a service (SKILL.md#tests); fix and repeat until both pass
+```

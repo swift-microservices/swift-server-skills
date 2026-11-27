@@ -22,7 +22,7 @@ The targets inside a service's package, how they depend on each other, its `Pack
 | `XPostgres` | A scope per database role, repositories, prepared statements, row decoding, migrations | `XCore`, `PersistencePostgres`, `PostgresNIO`, `PostgresMigrations`, `AsyncAlgorithms`, `Logging`; `<Project>Authentication` where a table stores a `UserRole` |
 | `XGRPC` | The service's proto services, `Protobuf/` conversions, gRPC clients for Core's ports | `XCore`, its own and its callees' `XProtos`, `GRPCCore`, `SwiftProtobuf`, `Authentication`, `OperationContext`, `<Project>Authentication` |
 | `XValkey` | Repositories over Valkey | `XCore`, `Valkey` |
-| `XKafka` | Handlers for the topics it consumes, publishers for Core's event ports, `Protobuf/` conversions of events ([events](events.md)) | `XCore`, its own and its producers' `XProtos`, `Kafka`, `SwiftProtobuf`, `<Project>Events` |
+| `XKafka` | Handlers for the topics it consumes, publishers for Core's event ports, `Protobuf/` conversions of events (the **events** skill's events) | `XCore`, its own and its producers' `XProtos`, `Kafka`, `SwiftProtobuf`, `<Project>Events` |
 | `X<Provider>` | A third-party API behind a Core port (`LoansResend`) | `XCore`, the provider's SDK; `NIOPosix` for work on `NIOThreadPool` |
 | `X` | The executable: commands, configuration defaults and readers, applying the migrations, composition roots | Every target above, `<Project>Transport`, `<Project>Persistence`, drivers, transports, `Configuration`, `ServiceLifecycle`, `ArgumentParser`; `NIOSSL` with Valkey; `<Project>Events` with Kafka |
 
@@ -102,7 +102,7 @@ let package = Package(
 - The tools version is the newest Swift release: the toolchain the services build and deploy with, which the system libraries share. A public library's is instead the oldest Swift its users build with. 6.2 is the floor for these settings.
 - `platforms: [.macOS(.v15)]` is the floor several dependencies declare; Linux ignores it. A dependency that requires a newer macOS raises it, with the reason in the package's README.
 - Every target lists each module it imports, product by product. CI's `--explicit-target-dependency-import-check error` fails only an import the target can't reach (the **delivery** skill's gate), so listing a module reached through another dependency, such as `GRPCCore` through `LoansCore`, is kept by review.
-- Each requirement follows [choosing versions](stack.md#choosing-versions).
+- Each requirement follows [choosing versions](../references/stack.md#choosing-versions).
 - A target joins `Package.swift` when its first source file is written: SPM refuses a target with no sources, so a package builds target by target, Core first.
 - A provider target (`LoansResend`), a Kafka target (`LoansKafka`) and test targets follow the same form, and the executable lists each. No target sets `.treatAllWarnings(as: .error)`: warnings fail CI's test builds (the **delivery** skill's gate), so a local or release build never stops on one.
 
@@ -123,7 +123,7 @@ On Linux, full Foundation brings `FoundationInternationalization` and ICU's data
 | swift-otel | `OTLPHTTP`*, `OTLPGRPC`* | `traits: ["OTLPGRPC"]`: one exporter, over the gRPC stack every process links |
 
 - Traits unify across the graph: a default trait is off only when every package that declares the dependency turns it off. `<project>-core`, `<project>-protos`, each service and the gateway turn off the same Foundation traits, and so must the libraries they depend on; the template's lower bounds are releases that do.
-- A dependency that links full Foundation ([the stack](stack.md#full-foundation)) is recorded in the service's README, and owned code stays on `FoundationEssentials` (the **delivery** skill's Foundation linking).
+- A dependency that links full Foundation ([the stack](../references/stack.md#full-foundation)) is recorded in the service's README, and owned code stays on `FoundationEssentials` (the **delivery** skill's Foundation linking).
 - Before adding a dependency, list its traits with `swift package show-traits` and read its sources' Foundation imports. A library proves it in CI with the Foundation-linking check (the **delivery** skill's Foundation linking).
 
 ## Folder layout
@@ -169,7 +169,7 @@ bookshelf-loans/
         └── Worker/                 Worker.swift, Run.swift
 ```
 
-Where each file goes, a type two areas share included: [folders](conventions.md#folders).
+Where each file goes, a type two areas share included: [folders](../references/conventions.md#folders).
 
 ## The project's core package
 
@@ -193,7 +193,7 @@ bookshelf-core/
 ```
 
 - One product per target, each its own dependency set: a Core target that links `BookshelfAuthentication` acquires no transport, driver or configuration module.
-- `BookshelfAuthentication` depends on swift-authentication, swift-authentication-jwt and jwt-kit for the issuer's and authenticator's initializers ([signing keys](security.md#signing-keys)), swift-log and swift-operation-context. `BookshelfPersistence` adds swift-persistence-postgres, postgres-nio, swift-nio-ssl for the TLS configuration, grpc-swift-2 for the interceptor, and swift-configuration; executables link it, and `XPostgresTests` for the settings it binds. `BookshelfTransport` adds grpc-swift-2 for `ServiceConfig` and the interceptor, grpc-swift-nio-transport, swift-certificates for the peer's DNS names, swift-nio-extras, swift-configuration, and swift-authentication-jwt for the authenticator's reader. `BookshelfEvents` depends on swift-kafka-client, swift-protobuf for the handlers' events, swift-configuration, swift-service-lifecycle and swift-log; only the services with [events](events.md) link it, so no other service builds librdkafka.
+- `BookshelfAuthentication` depends on swift-authentication, swift-authentication-jwt and jwt-kit for the issuer's and authenticator's initializers ([signing keys](../references/security.md#signing-keys)), swift-log and swift-operation-context. `BookshelfPersistence` adds swift-persistence-postgres, postgres-nio, swift-nio-ssl for the TLS configuration, grpc-swift-2 for the interceptor, and swift-configuration; executables link it, and `XPostgresTests` for the settings it binds. `BookshelfTransport` adds grpc-swift-2 for `ServiceConfig` and the interceptor, grpc-swift-nio-transport, swift-certificates for the peer's DNS names, swift-nio-extras, swift-configuration, and swift-authentication-jwt for the authenticator's reader. `BookshelfEvents` depends on swift-kafka-client, swift-protobuf for the handlers' events, swift-configuration, swift-service-lifecycle and swift-log; only the services with events (the **events** skill) link it, so no other service builds librdkafka.
 - Its API is `public`, with `public import` for every module whose types it exposes.
 - It releases with semantic versions; services depend on a release of it, never a branch or `.package(path:)`. A change to it, or to `<project>-protos`, is released and tagged first; each service and the gateway then raise their requirement. Before the shared packages have a remote, each is a local repository with its releases tagged, and a dependent names it by its `file://` URL and the same `from:`, which resolves as a release does; the URL becomes the remote's in one change once it exists.
 
@@ -220,11 +220,11 @@ bookshelf-protos/
 
 ## The gateway package
 
-`bookshelf-gateway` has two targets, laid out as the **http-api** skill's package gives them: `GatewayHTTP`, the HTTP surface, and `Gateway`, the executable. `GatewayHTTP` links Hummingbird (`traits: ["ConfigurationSupport"]`), HummingbirdAuth, swift-openapi-runtime with the generator plugin, `Authentication`, `AuthenticationHummingbird`, `BookshelfAuthentication`, `GRPCCore`, `SwiftProtobuf` for the well-known types' members (`Google_Protobuf_Timestamp.date`), `HTTPTypes` for the header names it reads, `Logging` for `ErrorMiddleware`'s log lines, and the `XProtos` of every upstream. It has no Core, Postgres or persistence target.
+`bookshelf-gateway` has two targets, laid out as the **hummingbird** skill's package gives them: `GatewayHTTP`, the HTTP surface, and `Gateway`, the executable. `GatewayHTTP` links Hummingbird (`traits: ["ConfigurationSupport"]`), HummingbirdAuth, swift-openapi-runtime with the generator plugin, `Authentication`, `AuthenticationHummingbird`, `BookshelfAuthentication`, `GRPCCore`, `SwiftProtobuf` for the well-known types' members (`Google_Protobuf_Timestamp.date`), `HTTPTypes` for the header names it reads, `Logging` for `ErrorMiddleware`'s log lines, and the `XProtos` of every upstream. It has no Core, Postgres or persistence target.
 
 ## Checking the boundaries
 
 SPM checks that a target can reach what it imports, but not what a declaration should be. Two scripts check the rest, and each prints the rule it checks above its violations and exits non-zero if there is any, so they're run rather than read:
 
 - `scripts/check_boundaries.sh <X> <Project>`, from a service's root (`check_boundaries.sh Loans Bookshelf`) or the gateway's (`check_boundaries.sh Gateway Bookshelf`): the hard rules in `SKILL.md`, Core's links, ports, repositories and use case protocols, the conditional Foundation import, unstructured tasks and the main actor. It also lists each use of unchecked concurrency for review, without failing: every one is in an adapter target with its reason on the line above, as the **code-style** skill's concurrency allows.
-- `scripts/check_style.sh`, from any package's root with no arguments: the style rules a script can see, from build, then call to sentinels, `try?`, force unwraps, a handler's `default`, the unknown-error log line and where configuration is read. It also lists for review, without failing: each Core repository method with two parameters or more that isn't named for what it returns and takes no command or page size, since a write that takes more than an id takes a command ([repositories](use-cases.md#repositories-and-commands)); and each test file named for no type in `Sources/` ([test targets](testing.md#test-targets)).
+- `scripts/check_style.sh`, from any package's root with no arguments: the style rules a script can see, from build, then call to sentinels, `try?`, force unwraps, a handler's `default`, the unknown-error log line and where configuration is read. It also lists for review, without failing: each Core repository method with two parameters or more that isn't named for what it returns and takes no command or page size, since a write that takes more than an id takes a command ([repositories](../references/use-cases.md#repositories-and-commands)); and each test file named for no type in `Sources/` (the **testing** skill's test targets).

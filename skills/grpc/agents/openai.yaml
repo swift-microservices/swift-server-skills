@@ -1,0 +1,3 @@
+interface:
+  display_name: "gRPC"
+  short_description: "Build a Swift service's gRPC contracts and handlers"

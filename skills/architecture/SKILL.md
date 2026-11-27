@@ -1,6 +1,6 @@
 ---
 name: architecture
-description: Architects and checks Swift server backends. Use when planning a Swift backend or splitting it into services, adding a service, endpoint, use case, repository, webhook or Kafka event, drawing a Swift server's module boundaries or writing its Package.swift, wiring configuration, graceful shutdown, mTLS or JWT auth, naming server types and targets, setting up a server package's tests, or reviewing a Swift server's architecture. Builds them as gRPC microservices behind a Hummingbird gateway, one Swift package per service, with Postgres row-level security, Valkey and Temporal. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
+description: Architects and checks Swift server backends. Use when planning a Swift backend or splitting it into services, adding a service, endpoint, use case, repository or webhook, drawing a Swift server's module boundaries or writing its Package.swift, wiring configuration, graceful shutdown, mTLS or JWT auth, naming server types and targets, or reviewing a Swift server's architecture. Builds them as gRPC microservices behind a Hummingbird gateway, one Swift package per service, with Postgres row-level security, Valkey and Temporal. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
 ---
 
 # Architecture
@@ -65,7 +65,7 @@ A service has only the targets it needs, each importing only what [its row](refe
 | Which processes may call an internal RPC | The plan's callers per RPC, admitted by their certificates' DNS names through `InternalCallerInterceptor`; never the gateway |
 | Tenant isolation | Row-level security; `<Project>Persistence` binds the caller per transaction, and each audience's use cases run as its database role (the **persistence** skill) |
 | Durable, delayed or multi-service work | A Temporal workflow in XCore's `Workflows/` |
-| Facts other services react to | An [event](references/events.md) |
+| Facts other services react to | An event (the **events** skill) |
 | What every service needs identically | `<project>-core`: identity, tenant binding, transport readers, `<Project>Events` |
 
 ## Code style
@@ -75,13 +75,12 @@ Every Swift file follows the **code-style** skill. Load it before writing or rev
 ## Troubleshooting
 
 - A component left out of the `ServiceGroup` never runs: a `GRPCClient` or `PostgresClient` never connects, and its calls hang to their deadline.
-- An event published after its commit, not from the outbox, is lost if the process stops first ([outbox](references/events.md#the-outbox)).
 - A token whose `kid` a verifier's key file lacks fails there as `unauthenticated`, so a new key reaches every verifier before Identity signs with it ([signing keys](references/security.md#signing-keys)).
 
 ## Prerequisites
 
-- A Swift toolchain at the package's `swift-tools-version`; for `XPostgresTests` and `XValkeyTests`, Postgres 18 and Valkey 9 or later, through `POSTGRES_*` and `VALKEY_*` (the **delivery** skill's tests).
-- The sibling skills **code-style**, which every Swift file follows; **persistence**, for Postgres; **temporal**, for workflows; **http-api**, for the gateway; and **delivery**, for each package's CI, releases and deploys.
+- A Swift toolchain at the package's `swift-tools-version`.
+- The sibling skills **code-style**, which every Swift file follows; **persistence**, for Postgres and Valkey; **grpc**, for contracts and handlers; **events**, for Kafka; **temporal**, for workflows; **hummingbird**, for the gateway; **testing**, for test targets and mocks; and **delivery**, for each package's CI, releases and deploys.
 
 ## Available Scripts
 
@@ -102,30 +101,114 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
-| [checklists.md](references/checklists.md) | Every task: its checklist |
 | [system.md](references/system.md) | Planning, adding or splitting a service; how services talk; where data lives |
 | [packages.md](references/packages.md) | A package, a target's dependencies, what Core may link |
 | [stack.md](references/stack.md) | A library or version, or whether one links full Foundation |
 | [use-cases.md](references/use-cases.md) | A model, error, repository, port or use case; transactions and authorization |
-| [valkey.md](references/valkey.md) | A repository for short-lived values in Valkey |
-| [grpc.md](references/grpc.md) | A contract, handler, conversion, client, paged list or transport |
-| [events.md](references/events.md) | An event, or choosing one over a workflow |
 | [composition.md](references/composition.md) | A command, composition root, configuration and its readers, logging, observability, health or the ServiceGroup |
 | [security.md](references/security.md) | mTLS, Postgres logins, tokens and their key files, secrets or webhooks |
-| [testing.md](references/testing.md) | Writing tests or mocks |
 | [conventions.md](references/conventions.md) | Naming anything or placing a file |
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response, with Verify's lines in place of its final `Verify` item, and tick each item as it's done. A line naming a sibling skill, such as **code-style** or **delivery**, loads it there; Add a durable process is the **temporal** skill's checklist, and Add the gateway the **http-api** skill's. A new backend runs Plan a backend, then each Build order line's checklist ([the plan](references/system.md#the-plan)); with no task, propose the next unticked line.
+Copy the task's checklist below into the response, with Verify's lines in place of its final `Verify` item, and tick each item as it's done. A line naming a sibling skill, such as **code-style** or **delivery**, loads it there; Add a durable process is the **temporal** skill's checklist, Add an event the **events** skill's, and Add the gateway the **hummingbird** skill's. A new backend runs Plan a backend, then each Build order line's checklist ([the plan](references/system.md#the-plan)); with no task, propose the next unticked line. The `.md` files a checklist names are in `references/`.
 
-| Checklist | When |
-|---|---|
-| [Verify](references/checklists.md#verify) | Last, in every task that changes code; a review runs its build and tests |
-| [Plan a backend](references/checklists.md#plan-a-backend) | A new backend, or a change that adds or splits a service |
-| [Start a project](references/checklists.md#start-a-project) | The shared packages, before the first service |
-| [Add a service](references/checklists.md#add-a-service) | A new service |
-| [Add an operation](references/checklists.md#add-an-operation) | An RPC, endpoint or use case |
-| [Add an event](references/checklists.md#add-an-event) | A fact other services react to |
-| [Prepare for production](references/checklists.md#prepare-for-production) | Before the first production deploy |
-| [Review a backend](references/checklists.md#review-a-backend) | Reviewing a backend's architecture |
+### Verify
+
+Last, in every task that changes code; a review runs its build and tests.
+
+```
+- [ ] scripts/swift_ci.sh build and test with POSTGRES_* and VALKEY_* set (the delivery skill's tests); report any suite that can't run
+- [ ] scripts/check_boundaries.sh (packages.md#checking-the-boundaries), and the code-style skill's Verify
+- [ ] Fix and repeat until all pass; a concurrency diagnostic is never silenced
+- [ ] A check that couldn't run here, such as a missing toolchain, Postgres or swift-format, stays unticked, and the response says why
+```
+
+### Plan a backend
+
+A new backend, or a change that adds or splits a service.
+
+```
+- [ ] Requirements, scale and trade-offs; each open choice searched online (system.md#building-the-established-way)
+- [ ] The capabilities and the data each owns; a service per capability (system.md#splitting-a-system-into-services)
+- [ ] Name each service, its target names clashing with no module in the graph
+- [ ] Per service: XService RPCs by audience, XInternalService RPCs and callers with no call cycle, tables (tenant or not), workflows, events, short-lived state
+- [ ] Per service: its targets and commands; its own Postgres and roles, if it stores data (system.md#data-placement)
+- [ ] <project>-core's products, <project>-protos' contracts, the gateway's routes by tier
+- [ ] Write the plan from system.md#the-plan; check it against the hard rules and put its questions, with Postgres's, Temporal's and the platform's setup, to the user before any code
+```
+
+### Start a project
+
+The shared packages, before the first service.
+
+```
+- [ ] The plan's answers on certificate authorities, Postgres, Temporal and local runs
+- [ ] <project>-core: the plan's products, tested (packages.md#the-projects-core-package)
+- [ ] <project>-protos: a target per contract (packages.md#the-contracts-package)
+- [ ] The delivery skill's Set up CI/CD for each, and tag its first release; the code-style skill's Verify
+```
+
+### Add a service
+
+A new service.
+
+```
+- [ ] When the feature has a standard or an open choice, search online (system.md#building-the-established-way), then design it
+- [ ] <project>-protos: XProtos with XService, and XInternalService if processes call in, released and tagged before the service depends on it
+- [ ] Package <project>-x from packages.md#packageswift-template, with only the targets the plan names
+- [ ] XCore: models, errors, repositories, ports, a use case per RPC (use-cases.md)
+- [ ] XPostgres: roles, tables, row-level security, statements, a scope per role (the persistence skill)
+- [ ] XGRPC: proto services over the use cases, conversions, clients for ports (the grpc skill)
+- [ ] XCore's Workflows/ (the temporal skill), XValkey (the persistence skill), XKafka (the events skill), X<Provider> as the plan needs
+- [ ] X: commands, InMemoryProvider defaults, Migrations over XPostgres' lists, Migrate, Serve with grpc.health.v1, BuildIndexes, and Run with a worker (composition.md)
+- [ ] Gateway, once built: routes for the public RPCs (the hummingbird skill)
+- [ ] A test target per module the testing skill lists, over mocks, a file per tested type
+- [ ] The delivery skill's Set up CI/CD, as a service
+- [ ] Verify
+```
+
+### Add an operation
+
+An RPC, endpoint or use case.
+
+```
+- [ ] When the feature has a standard or an open choice, search online (system.md#building-the-established-way), then design it
+- [ ] Contract: the RPC under its audience in XService, or in XInternalService
+- [ ] <project>-protos released and tagged; the service and the gateway raise their requirement (packages.md#the-projects-core-package)
+- [ ] XCore: the use case's files; its scope lists only what it touches (use-cases.md); an event it records (the events skill's outbox)
+- [ ] A workflow run it affects, reached from the use case (the temporal skill's reaching a run)
+- [ ] XPostgres: the scopes of the roles it may run as adopt its scope protocol
+- [ ] XGRPC: the handler and the input's conversion, every error case mapped
+- [ ] Executable: the use case on its role's database, passed to the service
+- [ ] Gateway, if public, with the hummingbird skill: openapi.yaml first, then the route in its tier; it deploys after the service (the grpc skill's contracts in the protos package)
+- [ ] Tests: the use case's outcomes and the handler's statuses, over mocks
+- [ ] Verify
+```
+
+### Prepare for production
+
+Before the first production deploy.
+
+```
+- [ ] Each role's pool and timeouts, within Postgres's max_connections (the persistence skill's connections and timeouts)
+- [ ] Each root: grpc.health.v1, observability, secrets from files, the worker's shutdown period (composition.md)
+- [ ] The plan's Operations, answered by the user (system.md#the-plan)
+- [ ] Verify
+```
+
+### Review a backend
+
+Reviewing a backend's architecture.
+
+```
+- [ ] scripts/check_boundaries.sh from each service's and the gateway's root, and the code-style skill's Review of code style
+- [ ] Each use case: its files and the right database role
+- [ ] Each adapter only converts and delegates; every error case is mapped
+- [ ] Each root: configuration read only there, every component in the ServiceGroup in dependency order
+- [ ] Workflows (the temporal skill) and tests (the testing skill)
+- [ ] Swift settings, each target listing every module it imports (packages.md#packageswift-template), naming (conventions.md)
+- [ ] Security, performance and correctness; hand-rolled schemes (system.md#building-the-established-way)
+- [ ] Findings ranked blocking (tenant isolation, authorization, credentials, the build), major (shapes), minor (naming, layout, logging), each with a file and line or an empty grep, the rule and the fix; change code only when asked
+- [ ] scripts/swift_ci.sh build and test; report each result, or why it couldn't run
+```

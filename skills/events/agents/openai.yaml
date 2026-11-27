@@ -1,0 +1,3 @@
+interface:
+  display_name: "Events"
+  short_description: "Publish and consume facts between Swift services on Kafka"

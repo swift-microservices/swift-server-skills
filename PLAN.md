@@ -1,6 +1,6 @@
 # Plan: swift-server-skills
 
-**Status:** Phases 0 and 1 are merged, and Phase 1b's further split is approved (2026-11-27). Phase 2's cards wait for Zaid.
+**Status:** Phases 0 to 1b are merged; Phase 1c's restructure is in review (2026-11-27), with temporal and authentication next. Phase 2, the monolith, is left for later.
 **Replaces:** `PLAN-skills-repository.md` (2026-11-26), which is no longer on disk. Nothing in it was approved.
 
 ## In short
@@ -40,6 +40,7 @@ swift-server-skills/                         the repository, the marketplace and
 - [Phase 0: The repository and the plugin](#phase-0-the-repository-and-the-plugin)
 - [Phase 1: Split the architect skill](#phase-1-split-the-architect-skill)
 - [Phase 1b: Split architecture further](#phase-1b-split-architecture-further)
+- [Phase 1c: One skill per topic](#phase-1c-one-skill-per-topic)
 - [Phase 2: The modular monolith](#phase-2-the-modular-monolith)
 - [Phase 3: The authentication skill](#phase-3-the-authentication-skill)
 - [Phase 4: First release](#phase-4-first-release)
@@ -448,6 +449,30 @@ Decided: each new skill takes its reference, its checklist and its gotchas; `sta
 #### P4 · The descriptions
 
 Decided: the full drafts for `http-api`, `persistence` and `temporal`; architecture's drops the tasks they claim (migration, multi-tenant table, background job, durable Temporal workflow).
+
+---
+
+## Phase 1c: One skill per topic
+
+**Goal:** Zaid's list of 2026-11-27, with the monolith left for later: every skill keeps its checklists in its `SKILL.md`; testing, gRPC and events become skills; Valkey joins persistence; http-api is renamed; code-style keeps only how Swift reads; temporal is rewritten as `workflows.md`, `activities.md` and `transport.md` with examples in the style of swift-temporal-sdk's documentation; and authentication becomes a skill, rebuilt from what 1.11.0 removed, asking whether other APIs will verify its tokens before serving a JWK Set.
+
+It lands as three pull requests: the restructure, then temporal, then authentication.
+
+#### C1 · What code-style holds
+
+Decided: how Swift reads, only. "Building the established way" moves to architecture's `system.md`.
+
+#### C2 · The HTTP skill's name
+
+Decided: `hummingbird`.
+
+#### C3 · The gRPC skill's name
+
+Decided: `grpc`, with `contracts.md`, `handlers.md` and `transports.md`.
+
+#### C4 · The descriptions
+
+Decided: the drafts for `grpc`, `events` and `testing`, and the changed ones for `hummingbird`, `persistence` (with Valkey) and `architecture` (without Kafka events and tests).
 
 ---
 
@@ -878,6 +903,10 @@ The agent fills this in as Zaid answers. Never edit a row he has answered unless
 | P2 | Reference names | Fold a skill's every-task reference into `SKILL.md`; name references for their topic, never the skill | 2026-11-27 | |
 | P3 | The map | As drafted; Valkey stays in architecture as `valkey.md` | 2026-11-27 | |
 | P4 | Descriptions | The full drafts; architecture's drops what the three claim | 2026-11-27 | |
+| C1 | What code-style holds | How Swift reads, only; "Building the established way" moves to architecture | 2026-11-27 | Zaid's note read "code-style should focus on." |
+| C2 | The HTTP skill's name | `hummingbird` | 2026-11-27 | "http-api is poorly named … the skill should assume hummingbird" |
+| C3 | The gRPC skill's name | `grpc` | 2026-11-27 | |
+| C4 | Descriptions | The drafts for grpc, events, testing; the changed hummingbird, persistence, architecture | 2026-11-27 | |
 | M1 | What a module is | | | |
 | M2 | A module's public API; target names | | | |
 | M3 | Packaging: supported layouts; the proposed one | | | |

@@ -21,7 +21,7 @@ Work is a workflow when it must happen even if every process restarts, and it:
 - retries a call that can fail for a while (a provider, another service),
 - or spans several services, each step's effect owned by a different one.
 
-A request that only needs an answer stays a synchronous RPC, and a fact other services react to on their own is an event (the **architecture** skill's choosing a mechanism).
+A request that only needs an answer stays a synchronous RPC, and a fact other services react to on their own is an event (the **events** skill's choosing a mechanism).
 
 Temporal's history is the workflow's state. No column mirrors a run's progress, no scanner restarts workflows from rows, and no reconciler compares the two; a loan's `status` is the loan's, written by the use cases its activities run. A record people read or page through, such as who decided what and when, is a domain table all the same, written by those use cases: only a column that tracks where a run has got to is ruled out.
 
@@ -286,7 +286,7 @@ A deploy replaces the code under every run in flight, and `LoanWorkflow`'s runs 
 - A change too large to patch is a new workflow type, which new runs start; the worker registers it beside the old one until the old one's runs have ended.
 - A change to an activity's body alone, or to a payload's optional field, replays without a patch.
 - `temporal.worker.buildid` labels which code a worker ran. The worker doesn't version by build id, so every worker polls every run, which is why a change must replay.
-- `XCoreTests` replays each workflow's recorded histories, so a change that breaks a run in flight fails its build before it deploys (the **architecture** skill's test targets).
+- `XCoreTests` replays each workflow's recorded histories, so a change that breaks a run in flight fails its build before it deploys (the **testing** skill's test targets).
 
 ## Recurring work
 

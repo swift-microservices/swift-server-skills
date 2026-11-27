@@ -1,0 +1,3 @@
+interface:
+  display_name: "Testing"
+  short_description: "Test Swift server packages with Swift Testing"
