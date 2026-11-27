@@ -963,7 +963,7 @@ The agent fills this in as Zaid answers. Never edit a row he has answered unless
 | A6 | Client SDKs | Server only | 2026-11-27 |  |
 | A7 | Checklists | Add Identity (asking first whether other APIs verify the tokens), Add sign-in, Protect a route or an RPC, Rotate a signing key, Review authentication | 2026-11-27 | Zaid: the skill "should ask the user whether the api is going to be used by other apis so JWKS stuff is implemented" |
 | A8 | Description | The draft, with "a JWK Set for other APIs"; architecture's drops "JWT auth" | 2026-11-27 |  |
-| R1 | First version | | | |
+| R1 | First version | `0.1.0`, with Phase 1d; the monolith and later phases release as minors after it | 2026-11-27 | Zaid: "manually release 0.1.0" |
 | R2 | The old repository | | | |
 | R3 | README order | | | |
 
