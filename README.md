@@ -9,7 +9,7 @@
 
 | Skill | In Claude Code | Decides |
 |---|---|---|
-| `architecture` | `/swift-server-skills:architecture` | How a backend splits into services, the targets of each, Core's shapes, composition and configuration, security between processes, names and folders |
+| `architecture` | `/swift-server-skills:architecture` | How a backend splits into services, the targets of each, Core's shapes, composition and configuration, names and folders |
 | `code-style` | `/swift-server-skills:code-style` | How the Swift reads: errors and typed throws, building values before a call, concurrency, access control and imports, Foundation, documentation comments, formatting |
 | `persistence` | `/swift-server-skills:persistence` | Postgres and Valkey: database roles, row-level security and tenants, repositories and statements, pages, pools, migrations and short-lived values |
 | `grpc` | `/swift-server-skills:grpc` | Contracts in the protos package, the services a service implements, handlers and conversions, pages, status codes, interceptors, clients and transports |
@@ -17,6 +17,7 @@
 | `temporal` | `/swift-server-skills:temporal` | Durable work: workflows, activities, starting and reaching runs, changing a workflow, schedules and the worker |
 | `hummingbird` | `/swift-server-skills:hummingbird` | The public HTTP API on Hummingbird: the gateway's OpenAPI document, request contexts and tiers, controllers, errors and versions |
 | `testing` | `/swift-server-skills:testing` | A test target per module, what each proves and over what, and hand-written mocks |
+| `security` | `/swift-server-skills:security` | What each hop between processes proves: the trust model, mutual TLS, certificates and their reloading, internal callers, secrets as files |
 | `delivery` | `/swift-server-skills:delivery` | Package kinds, CI workflows, releases, images, the deployment contract and each platform's deploy |
 | `authentication` | `/swift-server-skills:authentication` | Users: accounts, sessions, tokens and their signing keys, passwords, attempt limits, authorization in layers, the JWK Set |
 
@@ -50,14 +51,15 @@ Then open `/plugins` in Codex and install `swift-server-skills`.
 skills/
 ├── architecture/      SKILL.md, agents/openai.yaml, scripts/ (swift_ci.sh, check_boundaries.sh, common.sh),
 │                      references/ (system.md, packages.md, stack.md, use-cases.md, composition.md,
-│                      security.md, conventions.md)
+│                      conventions.md)
 ├── code-style/        SKILL.md, agents/openai.yaml, scripts/ (check_style.sh, common.sh), references/ (style.md)
-├── persistence/       SKILL.md, agents/openai.yaml, references/ (postgres.md, valkey.md)
-├── grpc/              SKILL.md, agents/openai.yaml, references/ (contracts.md, handlers.md, transports.md)
-├── events/            SKILL.md, agents/openai.yaml
+├── persistence/       SKILL.md, agents/openai.yaml, references/ (postgres.md, valkey.md, transport.md)
+├── grpc/              SKILL.md, agents/openai.yaml, references/ (contracts.md, handlers.md, transport.md)
+├── events/            SKILL.md, agents/openai.yaml, references/ (transport.md)
 ├── temporal/          SKILL.md, agents/openai.yaml, references/ (workflows.md, activities.md, transport.md)
-├── hummingbird/       SKILL.md, agents/openai.yaml, references/ (gateway.md)
+├── hummingbird/       SKILL.md, agents/openai.yaml, references/ (gateway.md, transport.md)
 ├── testing/           SKILL.md, agents/openai.yaml
+├── security/          SKILL.md, agents/openai.yaml
 ├── delivery/          SKILL.md, agents/openai.yaml, references/ (dokploy.md)
 └── authentication/    SKILL.md, agents/openai.yaml, references/ (tokens.md, sessions.md, credentials.md)
 CLAUDE.md                           the rules for changing the skills

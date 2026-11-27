@@ -7,7 +7,6 @@ This file gives the shapes: the roles, how the caller is bound, scopes, reposito
 ## Contents
 - The Postgres target
 - Database roles
-- Connections and timeouts
 - Row-level security
 - Binding the tenant
 - Organization tenants
@@ -25,16 +24,16 @@ Each service's database has an owner and a role per purpose (the **architecture*
 
 | Role | Connects | Sees | Scope |
 |---|---|---|---|
-| Owner | `migrate` and `build-indexes`, for migrations and indexes only (the **architecture** skill's Postgres) | Everything; bypasses row-level security | none |
+| Owner | `migrate` and `build-indexes`, for migrations and indexes only ([Postgres logins](transport.md#postgres-logins)) | Everything; bypasses row-level security | none |
 | `<x>_service` | `serve`, for anyone's and the caller's own RPCs | Tenant tables narrowed to the bound caller; untenanted tables whole | `Postgres<X>Scope` |
-| `<x>_internal` | `serve`, for administrators' and internal RPCs, anyone's that reach tenant rows with no caller bound, such as a webhook, and a caller's that must reach rows outside the caller's tenant, such as adding someone who isn't a member yet | Every row, through its own policy | `Postgres<X>InternalScope` |
+| `<x>_internal` | `serve`, for administrators' and internal RPCs, anyone's that reach tenant rows with no caller bound, and a caller's that must reach rows outside the caller's tenant, such as adding someone who isn't a member yet | Every row, through its own policy | `Postgres<X>InternalScope` |
 | `<x>_worker` | `worker run`, for system use cases (the **architecture** skill) | Every row, through its own policy | `Postgres<X>WorkerScope` |
 
-`internal` in a role's name says no single tenant is bound: the use case confines the work, where a policy can't. It isn't the `Internal` of `XInternalService`, which says who calls; an administrators' RPC and a webhook run on the internal role too.
+`internal` in a role's name says no single tenant is bound: the use case confines the work, where a policy can't. It isn't the `Internal` of `XInternalService`, which says who calls; an administrators' RPC runs on the internal role too.
 
 A service declares only the roles it uses (the **architecture** skill's data placement): Catalog has no tenant table and runs everything as `catalog_service`; its worker connects as that role too, so that role's scope also adopts the scope protocols of its system use cases. A use case runs on its role's `PostgresDatabase`: the tenant database (`<x>_service`), the internal database or the worker's database.
 
-Row-level security holds while the role a caller's transaction runs as isn't a superuser, has no `BYPASSRLS` and doesn't own the table, and the caller is bound per transaction ([binding the tenant](#binding-the-tenant)). `CreateServiceRole` creates such roles; the **architecture** skill's Postgres security names the commands that log in as the owner.
+Row-level security holds while the role a caller's transaction runs as isn't a superuser, has no `BYPASSRLS` and doesn't own the table, and the caller is bound per transaction ([binding the tenant](#binding-the-tenant)). `CreateServiceRole` creates such roles; [Postgres logins](transport.md#postgres-logins) names the commands that log in as the owner.
 
 The internal and worker roles see every row, so a query on them that acts for one user, a system use case's read for one user included, names that user in its own `WHERE`, and a write there names the tenant the same way, in its `WHERE` or its values. A read by id that relies on the tenant policy confines nothing there.
 
@@ -56,15 +55,8 @@ package struct PostgresLoansScope:
 }
 ```
 
-- A scope adopts exactly the scope protocols of the use cases that may run as its role. `PostgresLoansInternalScope` adopts `ListAllLoansUseCaseScope` and `ReceiveNoticeEventUseCaseScope`; `PostgresLoansWorkerScope` adopts `MarkLoanOverdueUseCaseScope`. Composing `ListAllLoansUseCase` on the tenant database then fails to compile, so which role a use case runs as is checked by the compiler.
+- A scope adopts exactly the scope protocols of the use cases that may run as its role. `PostgresLoansInternalScope` adopts `ListAllLoansUseCaseScope`; `PostgresLoansWorkerScope` adopts `MarkLoanOverdueUseCaseScope`. Composing `ListAllLoansUseCase` on the tenant database then fails to compile, so which role a use case runs as is checked by the compiler.
 - Several scopes hold the same repository types; each is built on its own role's connection.
-
-## Connections and timeouts
-
-Every role's `PostgresClient` is built from `<Project>Persistence`'s reader, `PostgresClient.Configuration(config:role:)`, which logs in as the plan's answer sets (the **architecture** skill's Postgres):
-
-- Each role's pool is bounded, and the pools of every process on one instance stay within its `max_connections`.
-- A role that serves requests or runs activities starts each connection with `statement_timeout` and `idle_in_transaction_session_timeout`, so a slow statement fails before the caller's deadline and a stalled transaction releases its locks. The owner sets only `lock_timeout`, so a migration waits a bounded time for a table's lock, then runs as long as it needs.
 
 ## Row-level security
 
@@ -252,7 +244,7 @@ package struct CreateLoansTable: DatabaseMigration {
 
 - One migration per change, each its own type named for what it does, since postgres-migrations records a migration by its type's name: `CreateServiceRole`, `CreateInternalRole`, `CreateWorkerRole`, `CreateLoansTable`, `CreateLoansRLSPolicy`, `AddLoansReturnDate`. The roles come first, since a policy's `TO` names them.
 - A migration keeps the schema usable by the image before it, since a rollback runs that image on the current schema (the **delivery** skill's deployment contract): it expands now and contracts in a later deploy, and a change that renames or moves data ships with code that reads both shapes.
-- Migrations create the roles, since the database and its owner exist before the service first deploys; the owner has `CREATEROLE` for them. Role names are cluster-wide, so they carry the service's name (`loans_service`). `CreateServiceRole(role:database:)` creates the login role and grants it `CONNECT`, schema usage, `SELECT, INSERT, UPDATE, DELETE` on tables and `USAGE` on sequences, and the same for future tables through default privileges; never `ALL`, since `TRUNCATE` ignores row-level security. How a role logs in is the plan's answer (the **architecture** skill's Postgres); when it's a password, `Migrations.apply()` runs the list and then sets each role's password from its file (`ALTER ROLE … PASSWORD`), since a migration runs once, and rotating one is a configuration change and a deploy. Role names, and any passwords, come from configuration and are quoted into `PostgresQuery(unsafeSQL:)`, since a statement that names a role takes no bindings.
+- Migrations create the roles, since the database and its owner exist before the service first deploys; the owner has `CREATEROLE` for them. Role names are cluster-wide, so they carry the service's name (`loans_service`). `CreateServiceRole(role:database:)` creates the login role and grants it `CONNECT`, schema usage, `SELECT, INSERT, UPDATE, DELETE` on tables and `USAGE` on sequences, and the same for future tables through default privileges; never `ALL`, since `TRUNCATE` ignores row-level security. How a role logs in is the plan's answer ([Postgres logins](transport.md#postgres-logins)); when it's a password, `Migrations.apply()` runs the list and then sets each role's password from its file (`ALTER ROLE … PASSWORD`), since a migration runs once, and rotating one is a configuration change and a deploy. Role names, and any passwords, come from configuration and are quoted into `PostgresQuery(unsafeSQL:)`, since a statement that names a role takes no bindings.
 - XPostgres states the order once, in `Migrations/LoansMigrations.swift`, so the executable and `XPostgresTests` apply the same list:
 
 ```swift

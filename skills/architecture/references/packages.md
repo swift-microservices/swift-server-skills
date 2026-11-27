@@ -137,7 +137,7 @@ bookshelf-loans/
     │   │   ├── Loan.swift, LoanStatus.swift, LoanPolicy.swift, LoanEvent.swift, LoanEventKind.swift, NoticeEvent.swift
     │   │   ├── Repository/         LoanRepository.swift, LoanRepositoryError.swift, LoanEventRepository.swift,
     │   │   │                       LoanEventRepositoryError.swift, Commands/CreateLoanCommand.swift
-    │   │   └── UseCases/           BorrowBook/, ReturnBook/, ListLoans/, ListAllLoans/, MarkLoanOverdue/, ReceiveNoticeEvent/,
+    │   │   └── UseCases/           BorrowBook/, ReturnBook/, ListLoans/, ListAllLoans/, MarkLoanOverdue/,
     │   │                           PublishLoanEvents/
     │   ├── Workflows/
     │   │   └── LoanWorkflow/       LoanWorkflow.swift, LoanActivities.swift, ActivityOptions+Loans.swift
@@ -145,7 +145,7 @@ bookshelf-loans/
     │   ├── Identity/               Member.swift
     │   ├── Paging/                 Page.swift, KeyedPage.swift
     │   └── Ports/                  CatalogClient.swift, CatalogClientError.swift, IdentityClient.swift, IdentityClientError.swift,
-    │                               NoticeSender.swift, NoticeEventVerifier.swift, LoanEventPublisher.swift,
+    │                               NoticeSender.swift, LoanEventPublisher.swift,
     │                               LoanEventPublisherError.swift
     ├── LoansPostgres/
     │   ├── Scopes/                 PostgresLoansScope.swift, PostgresLoansInternalScope.swift, PostgresLoansWorkerScope.swift
@@ -157,7 +157,7 @@ bookshelf-loans/
     ├── LoansGRPC/
     │   ├── Loans/                  LoanService.swift, Protobuf/BorrowBookUseCaseInput+Protobuf.swift, Protobuf/Loan+Protobuf.swift
     │   └── Clients/                GRPCCatalogClient.swift, GRPCIdentityClient.swift, Protobuf/Book+Protobuf.swift
-    ├── LoansResend/                ResendNoticeSender.swift, ResendNoticeEventVerifier.swift
+    ├── LoansResend/                ResendNoticeSender.swift
     ├── LoansKafka/                 KafkaLoanEventPublisher.swift, Protobuf/LoanEvent+Protobuf.swift
     └── Loans/
         ├── Loans.swift             the @main command

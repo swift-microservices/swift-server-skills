@@ -176,7 +176,7 @@ package struct LoanEventHandler: EventHandler {
 - Its conversion follows the **grpc** skill's conversions, in XKafka's `Protobuf/`, and refuses a malformed event with `EventRejection`, as a request's conversion refuses with `invalidArgument`.
 - It maps its use case's error as an activity does (the **temporal** skill's activities): a case no retry changes returns, or throws `EventRejection` when the event itself is wrong, and every other case is rethrown, so the event is retried. No logging: the use case logged what happened.
 - The use case is a system use case on the worker's database (its one role's, in a service with one), safe to run twice: its write is keyed by the fact it records, or by the event's `id` when the fact has no key of its own. `RecordBookBorrow` inserts the loan into `book_borrows`, keyed by its loan id, and raises the book's `borrow_count` only when the insert lands, in one transaction, so a redelivery and an out-of-order arrival count once.
-- A reaction that waits, retries a remote call or spans services is a workflow the use case starts, by an id that names the event, with the policies a webhook's start takes (the **temporal** skill's starting a run).
+- A reaction that waits, retries a remote call or spans services is a workflow the use case starts, by an id that names the event, with the policies an event's start takes (the **temporal** skill's starting a run).
 
 `EventConsumer`, from `<Project>Events`, runs a handler over one topic. It decodes each message into the handler's event, and stores the message's offset once `receive(_:)` returns or throws `EventRejection`, logging a rejection, and a value that doesn't decode, with its topic, partition and offset. Any other error it logs and retries after a pause, before the next message, so an offset never passes an event the handler hasn't finished. Kafka commits the stored offsets, so a restart redelivers at most what was handled since the last commit.
 
@@ -220,7 +220,7 @@ let loanEvents = EventConsumer(
 ```
 
 - A producer comes before its relay, and a `KafkaConsumer` before its `EventConsumer`, both after the database clients they use, so the relay stops before its producer flushes, and the handler before its consumer leaves the group (the **architecture** skill's lifecycle).
-- `<Project>Events`' readers give every client what the project fixes: the brokers, TLS and its service's Kafka user (the **architecture** skill's trust model); a producer idempotence and acknowledgment by every in-sync replica; a consumer its group, `<x>`, offsets stored only by `EventConsumer`, and the oldest offset for a group that has none, so a new consumer reads the topic from its start. A topic's name is a configuration key the publisher's and each consumer's defaults set alike.
+- `<Project>Events`' readers set what the project fixes for every client ([transport](references/transport.md)).
 - The worker serves nothing: swift-kafka-client's `consumer.lag` metric shows whether a consumer keeps up.
 
 ## Troubleshooting
@@ -238,7 +238,15 @@ None of its own: the **architecture** skill's `scripts/swift_ci.sh` and `scripts
 
 ## Limitations
 
-- Running Kafka and creating its users and ACLs are the deployment's; this skill fixes what each process presents and checks (the **architecture** skill's trust model).
+- Running Kafka and creating its users and ACLs are the deployment's; this skill fixes what each process presents and checks (the **security** skill's trust model).
+
+## References
+
+Read a reference only when the task reaches its row.
+
+| Reference | Read when |
+|---|---|
+| [transport.md](references/transport.md) | The brokers, TLS and the service's Kafka user |
 
 ## Instructions
 

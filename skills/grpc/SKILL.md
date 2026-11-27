@@ -38,7 +38,7 @@ Read a reference only when the task reaches its row.
 |---|---|
 | [contracts.md](references/contracts.md) | A contract, an RPC's audience, an internal service, a paged list or a status code |
 | [handlers.md](references/handlers.md) | A handler or a conversion between Protobuf and the domain |
-| [transports.md](references/transports.md) | An interceptor, a gRPC client for a port, or a transport |
+| [transport.md](references/transport.md) | An interceptor, a gRPC client for a port, or a transport |
 
 ## Instructions
 

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Security"
+  short_description: "Secure the connections between Swift services with mTLS"

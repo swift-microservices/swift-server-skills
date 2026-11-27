@@ -67,7 +67,7 @@ A managed service that speaks the same protocol keeps the stack: the same client
 | Kafka | Amazon MSK provisioned clusters with SASL/SCRAM, Redpanda |
 | Temporal | Temporal Cloud |
 
-A managed service that can't meet [the trust model](security.md#the-trust-model), such as a Kafka without SCRAM-SHA-512, is a question for the user, never a reason to weaken the model.
+A managed service that can't meet the **security** skill's trust model, such as a Kafka without SCRAM-SHA-512, is a question for the user, never a reason to weaken the model.
 
 ## Full Foundation
 

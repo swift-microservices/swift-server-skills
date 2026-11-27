@@ -1,6 +1,6 @@
 ---
 name: architecture
-description: Architects and checks Swift server backends. Use when planning a Swift backend or splitting it into services, adding a service, endpoint, use case, repository or webhook, drawing a Swift server's module boundaries or writing its Package.swift, wiring configuration, graceful shutdown or mTLS, naming server types and targets, or reviewing a Swift server's architecture. Builds them as gRPC microservices behind a Hummingbird gateway, one Swift package per service, with Postgres row-level security, Valkey and Temporal. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
+description: Architects and checks Swift server backends. Use when planning a Swift backend or splitting it into services, adding a service, endpoint, use case or repository, drawing a Swift server's module boundaries or writing its Package.swift, wiring configuration and graceful shutdown, naming server types and targets, or reviewing a Swift server's architecture. Builds them as gRPC microservices behind a Hummingbird gateway, one Swift package per service, with Postgres row-level security, Valkey and Temporal. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
 ---
 
 # Architecture
@@ -79,7 +79,7 @@ Every Swift file follows the **code-style** skill. Load it before writing or rev
 ## Prerequisites
 
 - A Swift toolchain at the package's `swift-tools-version`.
-- The sibling skills **code-style**, which every Swift file follows; **persistence**, for Postgres and Valkey; **grpc**, for contracts and handlers; **events**, for Kafka; **temporal**, for workflows; **hummingbird**, for the gateway; **testing**, for test targets and mocks; **authentication**, for users and their tokens; and **delivery**, for each package's CI, releases and deploys.
+- The sibling skills **code-style**, which every Swift file follows; **persistence**, for Postgres and Valkey; **grpc**, for contracts and handlers; **events**, for Kafka; **temporal**, for workflows; **hummingbird**, for the gateway; **testing**, for test targets and mocks; **authentication**, for users and their tokens; **security**, for TLS, certificates and secrets; and **delivery**, for each package's CI, releases and deploys.
 
 ## Available Scripts
 
@@ -105,7 +105,6 @@ Read a reference only when the task reaches its row or a checklist names it.
 | [stack.md](references/stack.md) | A library or version, or whether one links full Foundation |
 | [use-cases.md](references/use-cases.md) | A model, error, repository, port or use case; transactions and authorization |
 | [composition.md](references/composition.md) | A command, composition root, configuration and its readers, logging, observability, health or the ServiceGroup |
-| [security.md](references/security.md) | mTLS, Postgres logins, secrets or webhooks |
 | [conventions.md](references/conventions.md) | Naming anything or placing a file |
 
 ## Instructions
@@ -142,7 +141,7 @@ A new backend, or a change that adds or splits a service.
 The shared packages, before the first service.
 
 ```
-- [ ] The plan's answers on certificate authorities, Postgres, Temporal and local runs
+- [ ] The plan's answers on certificate authorities, Postgres, Temporal and local runs (the security skill)
 - [ ] <project>-core: the plan's products, tested (packages.md#the-projects-core-package)
 - [ ] <project>-protos: a target per contract (packages.md#the-contracts-package)
 - [ ] The delivery skill's Set up CI/CD for each, and tag its first release; the code-style skill's Verify
@@ -191,7 +190,7 @@ Before the first production deploy.
 
 ```
 - [ ] Each role's pool and timeouts, within Postgres's max_connections (the persistence skill's connections and timeouts)
-- [ ] Each root: grpc.health.v1, observability, secrets from files, the worker's shutdown period (composition.md)
+- [ ] Each root: grpc.health.v1, observability, secrets from files (the security skill), the worker's shutdown period (composition.md)
 - [ ] The plan's Operations, answered by the user (system.md#the-plan)
 - [ ] Verify
 ```

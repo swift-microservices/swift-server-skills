@@ -6,9 +6,9 @@ Every change to a skill ends with [the checks](#after-every-change), repeated un
 
 ## What the skills are for
 
-Ten skills, each owning one topic:
+Eleven skills, each owning one topic:
 
-- `architecture` decides how a Swift backend splits into services, where code lives and who owns it, and the shapes that hold a service together: Core's models, errors, repositories, ports and use cases; the provider adapters; the composition roots and configuration; security between processes; the shared `<project>-core` and `<project>-protos` packages; building a feature the established way; and how things are named and placed.
+- `architecture` decides how a Swift backend splits into services, where code lives and who owns it, and the shapes that hold a service together: Core's models, errors, repositories, ports and use cases; the provider adapters; the composition roots and configuration; the shared `<project>-core` and `<project>-protos` packages; building a feature the established way; and how things are named and placed.
 - `code-style` decides how the Swift reads, in any server package or library, and nothing else.
 - `persistence` decides how a service keeps its data in Postgres and Valkey: roles, row-level security and tenants, repositories and statements, pages, pools, migrations and short-lived values.
 - `grpc` decides a service's gRPC surface: contracts, the services it implements, handlers and conversions, pages, status codes, interceptors, clients and transports.
@@ -16,12 +16,13 @@ Ten skills, each owning one topic:
 - `temporal` decides how durable work runs on Temporal: workflows, activities, starting and reaching runs, changing a workflow, schedules and the worker.
 - `hummingbird` decides the public HTTP API, on Hummingbird: the gateway's OpenAPI document, request contexts and tiers, controllers, errors, versions and upstream clients.
 - `testing` decides how each package is tested: its test targets, what each proves and over what, and its mocks.
+- `security` decides what each hop between processes proves and how: the trust model, mutual TLS, certificates and their reloading, internal callers and secrets as files.
 - `delivery` decides how each package is tested in CI, released, built into an image and deployed.
 - `authentication` decides how users are known and admitted: accounts, sessions, tokens and their signing keys, the JWK Set, passwords, reset codes, attempt limits and authorization in layers.
 
 What all of them state:
 
-- Architecture, shapes, rules and the code style, with small examples, and the short details their own choices force, such as `@concurrent` on a library's `next` under `NonisolatedNonsendingByDefault`, or the keys swift-temporal-sdk's readers require. How one app's feature behaves, recovers or is operated, such as a sweep, a runbook, an alert or a retention purge, is that app's and stays out, and so does a library's API detail no choice depends on, which the library's documentation and source hold.
+- Architecture, shapes, rules and the code style, with small examples, and the short details their own choices force, such as `@concurrent` on a library's `next` under `NonisolatedNonsendingByDefault`, or the keys swift-temporal-sdk's readers require. How one app's feature behaves, recovers or is operated, such as a sweep, a runbook, an alert, a retention purge or a provider's webhooks, is that app's and stays out, and so does a library's API detail no choice depends on, which the library's documentation and source hold.
 - No skill names, invokes, installs or reads a skill outside this plugin.
 - Out of scope until decided: setting up the deployment platform and its servers, compose files, networks and VPNs, the edge proxy, certificate issuance and renewal, observability backends, backups and point-in-time recovery, object storage, client SDKs and frontends.
 
@@ -45,6 +46,7 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
 
 - Each skill has a folder in `skills/`, named for it and listed in the marketplace entry's `skills`. Its folder holds only what agents read and run: `SKILL.md`, `references/`, `scripts/` for deterministic checks, and `agents/openai.yaml`, Codex's display name for the skill. Everything for people, such as the README, this file, `PLAN.md`, `.github/` and the license, stays outside the skills.
 - `SKILL.md` holds what every task needs, the most important first, since compaction keeps the start. Its sections are: Purpose, Examples, the skill's own topic sections (in `architecture`: the shape, a service's package with its hard rules, who owns what), Troubleshooting (the gotchas), Prerequisites, Available Scripts (a table of `| Script | Purpose | Arguments |`), Limitations, References and Instructions (each task's checklist, under its own `###` heading). Purpose, Examples, Troubleshooting, Prerequisites, Available Scripts, Limitations and Instructions are the headings SkillEvaluator's quality check looks for. A skill with no checklist of its own says in its Instructions which sibling's checklists name it. Every `SKILL.md` stays under 5,000 tokens, so compaction keeps its checklists whole.
+- A skill whose technology opens connections keeps them in `references/transport.md`: how its clients and servers are built from configuration, what each presents, pools and timeouts, its keys and lifecycle. What every connection shares, the trust model, mutual TLS, certificates and secrets, is the `security` skill's, which each `transport.md` names.
 - What every task of a skill needs lives in its `SKILL.md`; detail that only some tasks need lives in `references/`, one topic per file, named for its topic and never for the skill (`dokploy.md`, `postgres.md`, not `delivery.md`). Every reference is in its `SKILL.md`'s References table, saying when to read it, so none is reachable only through another: references stay one level deep.
 - A script in `scripts/` is run, never read: `SKILL.md` gives its command and arguments, and only its output enters the context. It runs on macOS's bash 3.2 and on Linux, takes no interactive input, prints each failure under the rule it breaks, and a change to one is tried on a package that passes and one that fails.
 - A one-off command a skill gives an agent pins a released version, such as `npx skills@1.9.0 add`, as the specification's [guide to scripts](https://agentskills.io/skill-creation/using-scripts) asks; SkillSpector reports an unpinned one as a rug-pull risk.
@@ -75,7 +77,6 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
   - a use case that reaches a run: `ExtendLoan`, which signals `LoanWorkflow`
   - the gateway: `BookshelfAPI`, `LoanController`, the request contexts, `ErrorMiddleware`
   - an internal service: Catalog's `BookInternalService`; paged lists: `ListAllLoans` by key, `ListLoans` by page number
-  - a provider's webhook: Resend's notice events to Loans, `ResendWebhookController`, `NoticeEventVerifier`
   - access tokens and their key files: Identity's `jwt.privateKeyPath`, every verifier's `jwt.publicKeyPath`, `JWTIssuer(privateKey:)`, `JWTAuthenticator(publicKeys:)`
   - CI/CD: `bookshelf-core` for a library's CI workflows, Loans for a service's
   - a schedule's names: Loans' `loans-send-due-reminders`, `SendDueRemindersWorkflow`
@@ -89,13 +90,13 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
 - CI/CD guidance states what a repository declares (its files, inputs, secrets and settings) and what its code must pass (the flags, checks and toolchains the CI pipelines apply, so an agent can reproduce them). How swift-microservices/ci implements them is that repository's documentation, not the skills'.
 - The code style is `code-style`'s; every example in every skill follows it, and a change never weakens it.
 - Describe the current design only, with no dates, old names, renames, migrations of the skills or history. A library's version appears only in `Package.swift` lower bounds and the stack reference.
-- One term per concept, from this list, with no synonyms: service, `<project>-core`, capability, area, use case, system use case, repository, command, port, scope, database role, tenant database, tenant table, organization tenant, audience, contract, `XService`, `XInternalService`, adapter target, composition root, the gateway, tier, workflow, activity, activity container, worker, event (a fact on Kafka; a provider's webhook delivers its own events), topic, outbox, relay, event handler, page (by page number or by key), webhook, mock, package kind (public library, system library, service), CI workflow, CI pipeline (`library.yml`, `service.yml`), the gate (the checks every change passes), image, platform (where an environment runs a service's image, such as Dokploy), the deployment contract.
+- One term per concept, from this list, with no synonyms: service, `<project>-core`, capability, area, use case, system use case, repository, command, port, scope, database role, tenant database, tenant table, organization tenant, audience, contract, `XService`, `XInternalService`, adapter target, composition root, the gateway, tier, workflow, activity, activity container, worker, event (a fact on Kafka), topic, outbox, relay, event handler, page (by page number or by key), mock, package kind (public library, system library, service), CI workflow, CI pipeline (`library.yml`, `service.yml`), the gate (the checks every change passes), image, platform (where an environment runs a service's image, such as Dokploy), the deployment contract.
 - A new rule mustn't contradict an existing one in any skill. When it replaces one, change every place the old rule appears.
 - Voice: a rule is a plain declarative sentence in the present tense ("A use case maps every error to one of its own cases before it leaves Core"); a checklist line or a step is an instruction ("Map every error the use case catches to one of its cases"). Lists over paragraphs, no "you", no all-caps emphasis, no hedging.
 
 ## Making a change
 
-1. Decide whether it belongs, and in which skill: architecture, ownership or a shape goes to `architecture`, how code reads to `code-style`, Postgres and Valkey to `persistence`, contracts and handlers to `grpc`, Kafka to `events`, workflows to `temporal`, the public HTTP API to `hummingbird`, tests and mocks to `testing`, shipping to `delivery`, users and their tokens to `authentication`; one system's detail stays out.
+1. Decide whether it belongs, and in which skill: architecture, ownership or a shape goes to `architecture`, how code reads to `code-style`, Postgres and Valkey to `persistence`, contracts and handlers to `grpc`, Kafka to `events`, workflows to `temporal`, the public HTTP API to `hummingbird`, tests and mocks to `testing`, TLS, certificates and secrets to `security`, shipping to `delivery`, users and their tokens to `authentication`; one system's detail stays out.
 2. Find every place the rule or name appears: `grep -rn "<term>" README.md CLAUDE.md .claude-plugin .codex-plugin .agents skills .github/scripts`.
 3. Edit the rule's home first, then its line in its skill's `SKILL.md`, then that skill's `conventions.md`, then `README.md` when what a skill covers changes. A skill's description lives only in its `SKILL.md`. Keep the plugin's description, version, author, license and keywords identical in the marketplace's entry in `.claude-plugin/marketplace.json` and in `.codex-plugin/plugin.json`.
 4. Run [the checks](#after-every-change).

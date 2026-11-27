@@ -150,7 +150,7 @@ package enum CatalogClientError: Error, Equatable {
 | Port | Example | Implemented in |
 |---|---|---|
 | Another service | `CatalogClient` | XGRPC |
-| A provider | `NoticeSender`, `PasswordHasher`, `NoticeEventVerifier` | `X<Provider>` |
+| A provider | `NoticeSender`, `PasswordHasher` | `X<Provider>` |
 | A store outside the database | `ResetCodeRepository` | XValkey |
 | Kafka, for the outbox's relay | `LoanEventPublisher` | XKafka |
 

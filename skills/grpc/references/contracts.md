@@ -73,16 +73,8 @@ message ListAllLoansResponse {
   string next_page_token = 2;
 }
 
-message ReceiveNoticeEventRequest {
-  bytes payload = 1;
-  map<string, string> signature_headers = 2;
-}
-
 // Loans for people, through the gateway.
 service LoanService {
-  // Anyone: Resend's delivery events for overdue notices, proved by their signature.
-  rpc ReceiveNoticeEvent(ReceiveNoticeEventRequest) returns (google.protobuf.Empty);
-
   // The caller's own: the token names the member, so no request names one.
   rpc BorrowBook(BorrowBookRequest) returns (Loan);
   rpc ReturnBook(ReturnBookRequest) returns (Loan);
@@ -98,7 +90,6 @@ service LoanService {
 - Fields are snake_case. An enum's values carry its name as a prefix, and value 0 is `…_UNSPECIFIED`, which a receiver refuses.
 - Ids are lowercase UUID strings, instants `google.protobuf.Timestamp`, nothing `google.protobuf.Empty`. A scalar the domain may lack is `optional` (`optional string email`), read with its `has…` property; an empty string never stands for absence. Only a closed set is a proto enum; an open set, such as `UserRole`, is its raw `string`.
 - A list that can grow large pages from its first version, by key or by page number ([lists and pages](#lists-and-pages)).
-- A provider's webhook is an anyone RPC taking the body unparsed as `bytes payload` and the headers the provider signs with as `signature_headers`, keyed by lowercased name (the **architecture** skill's webhooks).
 - A field number is never reused or renumbered; a removed field's number and name are `reserved`. An incompatible change is a new `v2` package beside `v1` until no caller uses `v1`. Before a contract's first deploy it changes in place, with no `v2`, as a major release of `<project>-protos`.
 - Contracts release before the services that implement or call them (the **architecture** skill's project's core package). A service that serves a new RPC or field deploys before any caller or gateway route that uses it, and never removes an RPC a deployed caller still uses.
 
@@ -120,7 +111,6 @@ package import SwiftProtobuf
 /// The bearer interceptor identifies the caller when a token is present, and the settings
 /// interceptor binds the tenant; each handler requires what its group needs.
 package struct LoanService: Bookshelf_Loans_V1_LoanService.SimpleServiceProtocol {
-    private let receiveNoticeEventUseCase: any ReceiveNoticeEventUseCaseProtocol
     private let borrowBookUseCase: any BorrowBookUseCaseProtocol
     private let returnBookUseCase: any ReturnBookUseCaseProtocol
     private let listLoansUseCase: any ListLoansUseCaseProtocol
@@ -129,10 +119,6 @@ package struct LoanService: Bookshelf_Loans_V1_LoanService.SimpleServiceProtocol
     package init(…) {
         …
     }
-
-    // MARK: - Anyone
-
-    package func receiveNoticeEvent(…) async throws -> Google_Protobuf_Empty { … }
 
     // MARK: - The caller's own
 
@@ -197,7 +183,7 @@ package struct BookInternalService: Bookshelf_Catalog_V1_BookInternalService.Sim
 }
 ```
 
-- A handler requires no caller; `InternalCallerInterceptor` admits the plan's callers of each RPC, and no bearer or settings interceptor runs on its descriptor ([interceptors](transports.md#interceptors)).
+- A handler requires no caller; `InternalCallerInterceptor` admits the plan's callers of each RPC, and no bearer or settings interceptor runs on its descriptor ([interceptors](transport.md#interceptors)).
 - Its use cases take no `subject:`. One that acts for a user takes the user's id in its input, as Identity's `GetMember` takes `user_id` (the **architecture** skill's authorization).
 - The server registers it beside `XService`: `services: [bookService, bookInternalService, healthService]`.
 
@@ -241,7 +227,7 @@ extension Bookshelf_Loans_V1_ListAllLoansResponse {
 | The use case's case | Status |
 |---|---|
 | Malformed or invalid input (`invalidIdempotencyKey`) | `invalidArgument` |
-| The request's own proof fails (`signatureRejected`, `credentialsRejected`) | `unauthenticated` |
+| The request's own proof fails (`credentialsRejected`) | `unauthenticated` |
 | What the request names doesn't exist (`…NotFound`) | `notFound` |
 | What the request creates, or asks for a second time, exists (`duplicate…`, `alreadyBorrowed`) | `alreadyExists` |
 | The resource changed since the caller read it (`versionConflict`) | `aborted` |
