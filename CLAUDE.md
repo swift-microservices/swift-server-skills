@@ -1,6 +1,6 @@
 # swift-server-skills
 
-This repository is the `swift-server-skills` plugin and its marketplace. Agents read each skill's `skills/<name>/SKILL.md` and its `references/`; people read `README.md`. The plugin is the whole repository, and its only Claude Code manifest is its entry in `.claude-plugin/marketplace.json` (`"source": "./"`, `"strict": false`, with a `skills` list), so there is no `plugin.json`. It ships for Claude Code, for Codex (`.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json`) and through the skills CLI. `PLAN.md` is the plan the repository is built by; its Decision log records why each choice below was made.
+This repository is the `swift-server-skills` plugin and its marketplace. Agents read each skill's `skills/<name>/SKILL.md` and its `references/`; people read `README.md`. The plugin is the whole repository, and its only Claude Code manifest is its entry in `.claude-plugin/marketplace.json` (`"source": "./"`, `"strict": false`, with a `skills` list), so there is no `plugin.json`. It ships for Claude Code, for Codex (`.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json`) and through the skills CLI.
 
 Every change to a skill ends with [the checks](#after-every-change), repeated until they pass.
 
@@ -47,7 +47,7 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
 
 **Structure**
 
-- Each skill has a folder in `skills/`, named for it and listed in the marketplace entry's `skills`. Its folder holds only what agents read and run: `SKILL.md`, `references/`, `scripts/` for deterministic checks, and `agents/openai.yaml`, Codex's display name for the skill. Everything for people, such as the README, this file, `PLAN.md`, `.github/` and the license, stays outside the skills.
+- Each skill has a folder in `skills/`, named for it and listed in the marketplace entry's `skills`. Its folder holds only what agents read and run: `SKILL.md`, `references/`, `scripts/` for deterministic checks, and `agents/openai.yaml`, Codex's display name for the skill. Everything for people, such as the README, this file, `.github/` and the license, stays outside the skills.
 - `SKILL.md` holds what every task needs, the most important first, since compaction keeps the start. Its sections are: Purpose, Examples, the skill's own topic sections (in `architecture`: the shape, a service's package with its hard rules, who owns what), Troubleshooting (the gotchas), Prerequisites, Available Scripts (a table of `| Script | Purpose | Arguments |`), Limitations, References and Instructions (each task's checklist, under its own `###` heading). Purpose, Examples, Troubleshooting, Prerequisites, Available Scripts, Limitations and Instructions are the headings SkillEvaluator's quality check looks for. Every skill has a checklist for the task it's invoked for alone, and its Instructions say which siblings' checklists name it too. Every `SKILL.md` stays under 5,000 tokens, so compaction keeps its checklists whole.
 - A skill whose technology opens connections keeps them in `references/transport.md`: how its clients and servers are built from configuration, what each presents, pools and timeouts, its keys and lifecycle. What every connection shares, the trust model, mutual TLS, certificates and secrets, is the `security` skill's, which each `transport.md` names.
 - What every task of a skill needs lives in its `SKILL.md`; detail that only some tasks need lives in `references/`, one topic per file, named for its topic and never for the skill (`dokploy.md`, `postgres.md`, not `delivery.md`). Every reference is in its `SKILL.md`'s References table, saying when to read it, so none is reachable only through another: references stay one level deep.
@@ -172,7 +172,7 @@ A new reference file gets a lowercase name for its topic, never its skill's own 
   | `⚠️ semver/major` | A rule or shape changes so that code following a skill no longer conforms, such as a renamed target or a reversed rule |
   | `🆕 semver/minor` | New guidance that contradicts none: a skill, a shape, a rule, a gotcha, a reference |
   | `🔨 semver/patch` | A correction, clearer wording or a better example, with no rule changed |
-  | `semver/none` | Nothing a skill says changes: the README, this file, `PLAN.md`, CI, `.github/scripts` |
+  | `semver/none` | Nothing a skill says changes: the README, this file, CI, `.github/scripts` |
 
 - The Validate workflow runs `.github/scripts/check_skill.py` on every pull request and push to `main`, with skill-creator's `quick_validate.py` and Claude Code installed.
 - Dependabot checks the workflows' pinned actions weekly and opens a pull request labeled `semver/none` for each update. The Claude Code version the workflows install, and the commit of `quick_validate.py` they download, are shell commands Dependabot doesn't read, so they're raised by hand.

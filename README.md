@@ -70,7 +70,6 @@ skills/
 └── authentication/    SKILL.md, agents/openai.yaml, references/ (tokens.md, sessions.md, credentials.md)
 evals/                              end-to-end cases in the layout `claude plugin eval` reads
 CLAUDE.md                           the rules for changing the skills
-PLAN.md                             the plan this repository is built by
 ```
 
 ## License
