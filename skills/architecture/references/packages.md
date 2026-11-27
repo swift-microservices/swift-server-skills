@@ -224,7 +224,7 @@ bookshelf-protos/
 
 ## Checking the boundaries
 
-SPM checks that a target can reach what it imports, but not what a declaration should be. Two scripts check the rest, and each prints the rule it checks above its violations and exits non-zero if there is any, so they're run rather than read:
+SPM checks that a target can reach what it imports, but not what a declaration should be. `scripts/check_boundaries.sh` checks the rest, printing the rule it checks above its violations and exiting non-zero if there is any, so it's run rather than read:
 
 - `scripts/check_boundaries.sh <X> <Project>`, from a service's root (`check_boundaries.sh Loans Bookshelf`) or the gateway's (`check_boundaries.sh Gateway Bookshelf`): the hard rules in `SKILL.md`, Core's links, ports, repositories and use case protocols, the conditional Foundation import, unstructured tasks and the main actor. It also lists each use of unchecked concurrency for review, without failing: every one is in an adapter target with its reason on the line above, as the **code-style** skill's concurrency allows.
-- `scripts/check_style.sh`, from any package's root with no arguments: the style rules a script can see, from build, then call to sentinels, `try?`, force unwraps, a handler's `default`, the unknown-error log line and where configuration is read. It also lists for review, without failing: each Core repository method with two parameters or more that isn't named for what it returns and takes no command or page size, since a write that takes more than an id takes a command ([repositories](use-cases.md#repositories-and-commands)); and each test file named for no type in `Sources/` (the **testing** skill's test targets).
+- The style rules a script can see are the **code-style** skill's `scripts/check_style.sh`.

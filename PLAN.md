@@ -41,6 +41,7 @@ swift-server-skills/                         the repository, the marketplace and
 - [Phase 1: Split the architect skill](#phase-1-split-the-architect-skill)
 - [Phase 1b: Split architecture further](#phase-1b-split-architecture-further)
 - [Phase 1c: One skill per topic](#phase-1c-one-skill-per-topic)
+- [Phase 1d: Architecture down to structure](#phase-1d-architecture-down-to-structure)
 - [Phase 2: The modular monolith](#phase-2-the-modular-monolith)
 - [Phase 3: The authentication skill](#phase-3-the-authentication-skill)
 - [Phase 4: First release](#phase-4-first-release)
@@ -473,6 +474,37 @@ Decided: `grpc`, with `contracts.md`, `handlers.md` and `transports.md`.
 #### C4 · The descriptions
 
 Decided: the drafts for `grpc`, `events` and `testing`, and the changed ones for `hummingbird`, `persistence` (with Valkey) and `architecture` (without Kafka events and tests).
+
+## Phase 1d: Architecture down to structure
+
+**Goal:** Zaid's request of 2026-11-27: `architecture` mirrored the old all-in-one skill's architecture references, so it is cut down to the architecture and the project's hierarchy, and what is a technology or a capability becomes a skill of its own, so the plugin still writes code end to end as the old skill did. Zaid asked for the work to be done overnight and reviewed as one pull request, so these decisions were made without cards; each lists what was weighed, for him to reverse in review.
+
+#### F1 · Core's shapes
+
+Decided: a `use-cases` skill. Models, errors, repositories and commands, ports, a use case's files and body, system use cases, transactions, authorization and a use case's logging leave `architecture`'s `use-cases.md`. `SKILL.md` holds what every use case needs (its files, its body, authorization, logging); `models.md`, `transactions.md` and `system-use-cases.md` hold the rest. Weighed: keeping them in `architecture` as the application layer of the architecture; rejected because every adapter skill already pointed at them as a topic of their own ("the architecture skill's authorization", "transactions", "errors"), and `architecture` was 3,500 tokens before its references.
+
+```swift
+// The use-cases skill owns this shape; architecture only places its five files in UseCases/<Name>/.
+package protocol BorrowBookUseCaseProtocol: Sendable {
+    func callAsFunction(subject: UserIdentity, input: BorrowBookUseCaseInput) async throws(BorrowBookUseCaseError) -> Loan
+}
+```
+
+#### F2 · The executable
+
+Decided: three skills from `composition.md`. `lifecycle` (commands, composition roots and their sections, the `ServiceGroup`, graceful shutdown; `roots.md` holds Serve's, Migrate's and the worker's roots), `configuration` (providers, defaults, readers and keys), and `observability` (logging setup, metrics and tracing, health). The gateway's root moves to `hummingbird`'s `transport.md`, beside the upstream clients it builds, and the worker's graceful shutdown rule to `temporal`'s `transport.md`. Weighed: one `executable` skill holding all of `composition.md` (one load, 420 lines); rejected because each is a technology users ask about by name (swift-configuration, swift-otel, swift-service-lifecycle), and most tasks need only one of them.
+
+#### F3 · Verify, the build script and Prepare for production
+
+Decided: they move to `delivery`. Verify runs the gate locally, which `delivery` defines, so `scripts/swift_ci.sh` moves with it; Verify still runs `architecture`'s `check_boundaries.sh` and `code-style`'s Verify. Prepare for production is a delivery step, so `delivery`'s description now claims it. This reverses S2 (the script stayed in `architecture`) and S3's delivery description. Weighed: leaving Verify in `architecture`, which saves loading `delivery` at the end of a task; rejected because it kept a CI concern in the architecture skill.
+
+#### F4 · Names
+
+Decided: each skill names what it owns, in a Naming section: `use-cases` (in `models.md`), `grpc`, `persistence`, `temporal`, `events`, `hummingbird`, `configuration` (Keys) and `observability` (labels and metadata keys); `testing`, `security` and `delivery` each take their one name as a bullet. `architecture`'s `conventions.md` keeps the names of services, packages, targets, products and conversion files, and the folders of a service's targets.
+
+#### F5 · Descriptions
+
+Decided: the four new descriptions as written in each `SKILL.md`; `architecture`'s drops use cases, repositories, configuration and graceful shutdown and claims adding an operation across packages and placing files; `delivery`'s adds verifying a change and preparing for production.
 
 ---
 
@@ -913,6 +945,11 @@ The agent fills this in as Zaid answers. Never edit a row he has answered unless
 | C8 | Transport settings | `transport.md` in grpc, temporal, hummingbird, persistence and events; a new `security` skill for the trust model, mutual TLS, certificates, internal callers and secrets | 2026-11-27 | Zaid: "Each skill, which has transport configuration, should have a unified … transport.md … communicate with a new skill called security" |
 | C9 | Webhooks | Removed from every skill | 2026-11-27 | "Webhooks are app-specific stuff and part of the app or the developer's decision, so they should simply go away." |
 | C10 | security's description and checklists | The draft; no checklist of its own; architecture and hummingbird drop webhooks and mTLS from theirs | 2026-11-27 | |
+| F1 | Core's shapes | A `use-cases` skill, with `models.md`, `transactions.md`, `system-use-cases.md` | 2026-11-27 | Made overnight at Zaid's request, for review in the pull request |
+| F2 | The executable | `lifecycle`, `configuration` and `observability` skills; the gateway's root to `hummingbird` | 2026-11-27 | Made overnight, for review |
+| F3 | Verify, the build script, Prepare for production | All three to `delivery`; reverses S2 | 2026-11-27 | Made overnight, for review |
+| F4 | Names | Each skill names what it owns; `architecture` keeps services, packages, targets, products and folders | 2026-11-27 | Made overnight, for review |
+| F5 | Descriptions | As written in each `SKILL.md` | 2026-11-27 | Made overnight, for review |
 | M1 | What a module is | | | |
 | M2 | A module's public API; target names | | | |
 | M3 | Packaging: supported layouts; the proposed one | | | |

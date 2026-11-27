@@ -61,6 +61,8 @@ Each module has a test target, except `<Project>Testing`, `<project>-protos`' ta
 
 `<Project>Testing` has no test target: the tests that use it prove the mocks, and every service's startup proves `<Project>Transport`'s readers.
 
+A test target holds `Mocks/`, `Support/` for a harness or fixtures several suites share, then a file per tested type, never one per group of them:
+
 ```
 Tests/
 ├── LoansCoreTests/         Mocks/, BorrowBookUseCaseTests.swift, …
@@ -69,7 +71,7 @@ Tests/
 
 ## Mocks
 
-- A mock conforms to the protocol it stands in for (the **architecture** skill's naming).
+- A mock is named `Mock` + the protocol's name, without `Protocol` (`MockCatalogClient`, `MockBorrowBookUseCase`, `MockDatabase`), and conforms to the protocol it stands in for.
 - It's hand-written: it returns, or throws, what its initializer was given. One that records its calls is a `final class` keeping them in a `Mutex`, so it stays `Sendable` without `@unchecked`. There's no mocking framework.
 - A mock every service would write alike comes from a shared package's testing product instead. `<Project>Testing` holds `MockDatabase<Scope>`, which runs a transaction's closure on the scope a test gives it, and `MockAuthenticator`, which maps tokens to identities. A library whose protocols services depend on may ship such a product too.
 
@@ -80,11 +82,11 @@ Tests/
 ## Prerequisites
 
 - For `XPostgresTests` and `XValkeyTests`, Postgres 18 and Valkey 9 or later, through `POSTGRES_*` and `VALKEY_*` (the **delivery** skill's tests).
-- The **architecture** skill, whose shapes, composition roots, stack and Verify this skill builds on, and the **code-style** skill, which every Swift file follows.
+- The **architecture** skill, whose module map the test targets follow; the **use-cases** skill, whose protocols the mocks conform to; the **delivery** skill, whose `scripts/swift_ci.sh` runs the tests; and the **code-style** skill, which every Swift file follows.
 
 ## Available Scripts
 
-None of its own: the **architecture** skill's `scripts/swift_ci.sh test` runs the tests with the flags CI applies.
+None of its own: the **delivery** skill's `scripts/swift_ci.sh test` runs the tests with the flags CI applies.
 
 ## Limitations
 
@@ -92,4 +94,4 @@ None of its own: the **architecture** skill's `scripts/swift_ci.sh test` runs th
 
 ## Instructions
 
-This skill has no checklist of its own. The **architecture** skill's Add a service and Add an operation, and the **temporal**, **events** and **hummingbird** skills' checklists, name it at their test lines: read [test targets](#test-targets) and [mocks](#mocks) there, and finish with the **architecture** skill's Verify.
+This skill has no checklist of its own. The **architecture** skill's Add a service and Add an operation, and the **temporal**, **events** and **hummingbird** skills' checklists, name it at their test lines: read [test targets](#test-targets) and [mocks](#mocks) there, and finish with the **delivery** skill's Verify.

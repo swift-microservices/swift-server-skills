@@ -13,6 +13,16 @@ Decides a service's gRPC surface: its contracts in the protos package, the proto
 
 Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' `LoanService`, Catalog's `BookInternalService`, the paged lists `ListAllLoans` by key and `ListLoans` by page number, and `GRPCCatalogClient` for Loans' `CatalogClient` port.
 
+## Naming
+
+| Kind | Name | Example |
+|---|---|---|
+| Proto package and file | `<project>.<x>.v1`; `<project>/<x>/v1/<x>.proto`, in the target `XProtos` | `bookshelf.loans.v1`, `bookshelf/loans/v1/loans.proto` |
+| Proto services | `<Resource>Service` and `<Resource>InternalService`; the service's name when its RPCs aren't about one resource | `LoanService`, `BookInternalService`, `IdentityService` |
+| RPCs | The standard methods' verbs (`Get`, `List`, `Create`, `Update`, `Delete`, `BatchGet` for several by id), or a domain verb and noun; an administrators' list of everyone's is `ListAll…`; an internal read whose key differs from the public RPC of the same name adds its key (`GetMemberByEmail`) | `GetBook`, `ListLoans`, `ListAllLoans`, `BorrowBook` |
+| Paging | Requests carry `page_size` and `page`, or `page_token`; responses `page_info` (`page`, `page_size`, `total_count`, `total_pages`) or `next_page_token`. Core has `Page<Item>` and `KeyedPage<Item>` (`nextCursor`) and reads `page:pageSize:` or `startingAfter:pageSize:`. A client-chosen order is `order_by`, a field and an optional ` desc`. Over HTTP the same names in camelCase | `loans(userID:page:pageSize:)`, `loans(startingAfter:pageSize:)`, `LoansByUserIDStatement`, `CountLoansByUserIDStatement` |
+| gRPC service types | The proto service's name | `LoanService`, `BookInternalService` |
+
 ## Troubleshooting
 
 - A field number reused or renumbered decodes old messages into the wrong field, with no error ([contracts](references/contracts.md#contracts-in-the-protos-package)).
@@ -20,11 +30,11 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Prerequisites
 
-- The **architecture** skill, whose shapes, composition roots, stack and Verify this skill builds on, and the **code-style** skill, which every Swift file follows.
+- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose use cases its handlers hold and whose ports its clients implement; the **lifecycle** skill, whose composition roots build its servers and clients; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every Swift file follows.
 
 ## Available Scripts
 
-None of its own: the **architecture** skill's `scripts/swift_ci.sh` and `scripts/check_boundaries.sh` check what this skill's code must pass.
+None of its own: the **delivery** skill's Verify, with the **architecture** skill's `scripts/check_boundaries.sh`, checks what this skill's code must pass.
 
 ## Limitations
 
@@ -42,4 +52,4 @@ Read a reference only when the task reaches its row.
 
 ## Instructions
 
-This skill has no checklist of its own. The **architecture** skill's Add a service and Add an operation name it at their contract and XGRPC lines: read the reference the line reaches there, and finish with the **architecture** skill's Verify.
+This skill has no checklist of its own. The **architecture** skill's Add a service and Add an operation name it at their contract and XGRPC lines: read the reference the line reaches there, and finish with the **delivery** skill's Verify.

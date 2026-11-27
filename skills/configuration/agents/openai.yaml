@@ -1,0 +1,3 @@
+interface:
+  display_name: "Configuration"
+  short_description: "Configure Swift server processes with swift-configuration"

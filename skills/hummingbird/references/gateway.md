@@ -129,7 +129,7 @@ package struct AdministratorRequestContext: ChildRequestContext {
 
 - A child context's throwing initializer is the check: a handler that takes `AdministratorRequestContext` never re-tests the role.
 - The administrator check happens at the verb, in the context, never by a path prefix.
-- Only administrators have a context of their own. A route for another role, such as a librarian's, is in the caller tier, and the use case behind it refuses the wrong role as `403` (the **architecture** skill's authorization): a context per role would copy the domain's rules into the gateway.
+- Only administrators have a context of their own. A route for another role, such as a librarian's, is in the caller tier, and the use case behind it refuses the wrong role as `403` (the **use-cases** skill's authorization): a context per role would copy the domain's rules into the gateway.
 - A route whose bearer token isn't an access token, such as the refresh token a refresh, sign-out or change of organization presents, stays in the no-caller tier: `BearerAuthenticationMiddleware` refuses any bearer token it can't verify. Sign-in, with Basic credentials or a body, is in the no-caller tier too, since there is no caller yet.
 
 ## The router
@@ -235,7 +235,7 @@ package struct LoanController: Sendable {
 - A handler makes one upstream call. An answer that needs another service's data is the owning service's to assemble, through its port and a batch read for a list (the **grpc** skill's clients for Core's ports), so the gateway never joins two services' answers.
 - A route belongs to the controller of the resource it answers with, whatever its path: `books/:id/loans` is `LoanController`'s, registered by the router under `books`.
 - A create reads its key from the IETF `Idempotency-Key` header, never a body field, with `requireIdempotencyKey()`, an extension on `HTTPFields` in `Schemas/Shared/` that answers `400` for a request without it.
-- A read of a resource that people edit answers its `etag` as the `ETag` header too, and an update reads it from `If-Match` with `requireIfMatch()`, beside `requireIdempotencyKey()`, which answers `400` without it (the **architecture** skill's transactions).
+- A read of a resource that people edit answers its `etag` as the `ETag` header too, and an update reads it from `If-Match` with `requireIfMatch()`, beside `requireIdempotencyKey()`, which answers `400` without it (the **use-cases** skill's transactions).
 - A query value that is present and malformed answers `400`, like a malformed body; only an absent one takes the service's default.
 - The caller's own routes send no user id upstream: the forwarded token names the caller.
 - A route's path and method come from the feature's research (the **architecture** skill's building the established way).
@@ -272,7 +272,7 @@ extension Bookshelf_Loans_V1_BorrowBookRequest {
 - An upstream's unset `optional` field becomes an absent property, read with its `has…` property, never by testing for an empty string.
 - A shape several contracts declare, such as `PageInfo`, is one file in `Schemas/Shared/` with an initializer per contract.
 - A body field the client omits reaches the service as the proto default; the service's conversion decides what an empty value means.
-- A paged route reads `pageSize` and `pageToken` or `page` from the query, answers the items with `pageInfo` or `nextPageToken`, and passes each through unchanged; the service applies the **grpc** skill's paging rules.
+- A paged route reads `pageSize` and `pageToken` or `page` from the query, answers the items with `pageInfo` or `nextPageToken`, and passes each through unchanged; the service applies the **grpc** skill's lists and pages.
 
 ## Errors
 
@@ -333,7 +333,7 @@ package struct Problem: HTTPResponseError {
 - An upstream's server error answers its status alone, since a transport's message can name internal hosts. It's logged with its cause, as is anything that isn't an HTTP or RPC error, which answers `500`.
 - Hummingbird's other `HTTPResponseError`s keep their status, such as `413` for a body over its limit. Router middleware also wraps the not-found responder, so an unmatched path's `404` is a problem too.
 - `RPCError` gets no retroactive `HTTPResponseError` conformance: the middleware is the one place it becomes a status.
-- A problem's `instance` is the request's id, `urn:bookshelf:request:<context.id>`. It's the `hb.request.id` on every log line the request writes, beside its trace id (the **architecture** skill's observability), so a client that reports a problem names the trace to read.
+- A problem's `instance` is the request's id, `urn:bookshelf:request:<context.id>`. It's the `hb.request.id` on every log line the request writes, beside its trace id (the **observability** skill's tracing), so a client that reports a problem names the trace to read.
 - `openapi.yaml` declares the `Problem` schema once and references it from every error response a route documents.
 
 `HTTPResponse.Status.init(_ code: RPCError.Code)`, a `switch` with a `default`, maps the codes:

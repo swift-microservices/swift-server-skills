@@ -85,7 +85,7 @@ service LoanService {
 }
 ```
 
-- The file and package are named as the **architecture** skill's naming gives them. Generated types take the package as a prefix: `Bookshelf_Loans_V1_Loan`, `Bookshelf_Loans_V1_LoanService`.
+- The file and package are named as [naming](../SKILL.md#naming) gives them. Generated types take the package as a prefix: `Bookshelf_Loans_V1_Loan`, `Bookshelf_Loans_V1_LoanService`.
 - Comments in the contract say who calls each group of RPCs and what a request may name.
 - Fields are snake_case. An enum's values carry its name as a prefix, and value 0 is `…_UNSPECIFIED`, which a receiver refuses.
 - Ids are lowercase UUID strings, instants `google.protobuf.Timestamp`, nothing `google.protobuf.Empty`. A scalar the domain may lack is `optional` (`optional string email`), read with its `has…` property; an empty string never stands for absence. Only a closed set is a proto enum; an open set, such as `UserRole`, is its raw `string`.
@@ -147,7 +147,7 @@ package struct LoanService: Bookshelf_Loans_V1_LoanService.SimpleServiceProtocol
 - `SimpleServiceProtocol` gives each handler its messages; `ServiceProtocol` is only for a handler that reads request metadata or sets response metadata. A response-streaming handler runs after the interceptors have returned, so nothing they bound is visible in it: an RPC that needs the caller or the tenant answers with one message.
 - `XService` and `XInternalService` are separate structs ([an internal service](#an-internal-service)).
 - The service holds use cases only: no repositories, ports, databases or rules.
-- A role's RPCs get a `// MARK: -` of their own, as the contract groups them (`// MARK: - Librarians`); the role itself is the use case's to check (the **architecture** skill's authorization).
+- A role's RPCs get a `// MARK: -` of their own, as the contract groups them (`// MARK: - Librarians`); the role itself is the use case's to check (the **use-cases** skill's authorization).
 
 ## An internal service
 
@@ -184,7 +184,7 @@ package struct BookInternalService: Bookshelf_Catalog_V1_BookInternalService.Sim
 ```
 
 - A handler requires no caller; `InternalCallerInterceptor` admits the plan's callers of each RPC, and no bearer or settings interceptor runs on its descriptor ([interceptors](transport.md#interceptors)).
-- Its use cases take no `subject:`. One that acts for a user takes the user's id in its input, as Identity's `GetMember` takes `user_id` (the **architecture** skill's authorization).
+- Its use cases take no `subject:`. One that acts for a user takes the user's id in its input, as Identity's `GetMember` takes `user_id` (the **use-cases** skill's authorization).
 - The server registers it beside `XService`: `services: [bookService, bookInternalService, healthService]`.
 
 ## Lists and pages

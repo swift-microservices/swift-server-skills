@@ -79,7 +79,7 @@ package struct LoanWorkflow {
 - A workflow takes a nested `Input` and returns a nested `Output`, or nothing, each with an explicit initializer, so a field added later is optional and old runs still decode.
 - Every payload is `Codable, Sendable`, and so is every type it holds: a workflow's input and output, a signal's, query's or update's, and an activity's. The SDK requires only `Sendable` and checks `Codable` when it converts the value, so a missing conformance compiles, then fails on every attempt. A domain enum a payload needs is mirrored as a nested enum, or, when two workflows share it, as a type directly in `Workflows/`.
 - `run` is `mutating` when it or a handler changes the workflow's state.
-- A workflow's id derives from the business id it's about, named as the **architecture** skill's naming gives it, and is declared once, on the workflow, so a retried request reaches the same run instead of starting a second:
+- A workflow's id derives from the business id it's about, named as [naming](../SKILL.md#naming) gives it, and is declared once, on the workflow, so a retried request reaches the same run instead of starting a second:
 
 ```swift
 extension LoanWorkflow {
@@ -150,13 +150,13 @@ State that handlers change is the workflow's private stored properties. The macr
 
 ## Starting a run from a use case
 
-A use case that starts a workflow holds the concrete `TemporalClient` and the task queue as a `String`, both from the composition root (the **architecture** skill), and calls `startWorkflow(type:options:input:)` itself; the **architecture** skill's `BorrowBook` shows it.
+A use case that starts a workflow holds the concrete `TemporalClient` and the task queue as a `String`, both from the composition root (the **lifecycle** skill), and calls `startWorkflow(type:options:input:)` itself; the **use-cases** skill's `BorrowBook` body shows it.
 
 - `idConflictPolicy: .useExisting` joins a run in flight. `idReusePolicy` decides a start once the id's run has closed:
   - `.allowDuplicateFailedOnly` starts a failed run's work again on a new trigger, such as a retried request. `WorkflowAlreadyStartedError` then means the run completed, and the use case answers as if the start had succeeded.
   - `.rejectDuplicate` keeps a failed run from running again without a person. The error then propagates, since catching it would report unfinished work as done.
 - `catch is WorkflowAlreadyStartedError` joins the use case's one `do` when its answer needs nothing the `do` built, such as an event handler's. One that returns what the path built, as `BorrowBook` returns its loan, wraps the start in an inner `do` that ends the path.
-- The use case starts the workflow after its transaction commits; the **architecture** skill's transactions say how a lost start is recovered.
+- The use case starts the workflow after its transaction commits; the **use-cases** skill's transactions say how a lost start is recovered.
 - A start doesn't wait for the result.
 
 A workflow an event starts (the **events** skill's consumers) takes ids, not the event's body, since events arrive more than once and out of order, and its id names the event. Started with the same two policies, a redelivery joins the run in flight, or runs again after a failure.
@@ -260,4 +260,4 @@ A deploy replaces the code under every run in flight, and `LoanWorkflow`'s runs 
 Work on a calendar is a workflow a Temporal Schedule starts: never a timer loop in serve, a cron container, or a workflow that sleeps forever.
 
 - A service declares its schedules once, in `XCore/Workflows/XSchedules.swift`: each one's id, calendar, workflow and input, with `overlap: .skip`, so a run that outlasts its interval isn't joined by a second.
-- `worker run` applies them before its `ServiceGroup` starts, creating or updating each by its id, so every replica converges on the declared schedules (the **architecture** skill's worker's root).
+- `worker run` applies them before its `ServiceGroup` starts, creating or updating each by its id, so every replica converges on the declared schedules (the **lifecycle** skill's worker's root).

@@ -55,7 +55,7 @@ Each service publishes one proto package, `<project>.<x>.v1`, with one `XService
 
 - Inside `XService`, RPCs are grouped by audience. Anyone's RPCs carry their own proof when they need one (a password, a refresh token). The caller's own RPCs name no user: the service takes the account from the token. Administrators' RPCs name the users they act on.
 - A service with no process calling in has no internal service. An RPC that would answer anyone's question about someone else (an account by email) is internal only.
-- Proto services and RPCs are named as [naming](conventions.md#naming) gives them.
+- Proto services and RPCs are named as the **grpc** skill's naming gives them.
 - Each contract owns its messages; no message is shared between contracts.
 - A create that a client may retry carries an `idempotency_key`; the owner deduplicates on it. A request that opens a record is a create whatever its verb: `BorrowBook` opens a loan.
 
@@ -77,7 +77,7 @@ Message rules and the package layout: the **grpc** skill's contracts in the prot
 ## Data placement
 
 - A service that stores data has its own Postgres instance, holding its database (`bookshelf_loans`). A service that stores nothing has none, and one whose state is all short-lived has Valkey alone.
-- A plan may instead put every service's database on one instance per environment, recorded under Decisions. Databases, roles and policies stay as they are, since each role's name carries its service's name ([naming](conventions.md#naming)); each database admits only its own roles (the **persistence** skill's Postgres logins), and every service's pools together stay within that instance's connections.
+- A plan may instead put every service's database on one instance per environment, recorded under Decisions. Databases, roles and policies stay as they are, since each role's name carries its service's name (the **persistence** skill's naming); each database admits only its own roles (the **persistence** skill's Postgres logins), and every service's pools together stay within that instance's connections.
 - Its processes connect as the owner for migrations, then a role per audience, `<x>_service`, `<x>_internal` and `<x>_worker`, each with its own policy and none with `BYPASSRLS` (the **persistence** skill's database roles). A service with no tenant table has one role; a plan that joins `<x>_internal` and `<x>_worker` records it under Decisions ([the plan](#the-plan)).
 - How the roles log in, the TLS mode and the rest of the instance's setup are the user's answers (the **persistence** skill's Postgres logins).
 - A table whose rows belong to a user, or to an organization its callers act for, is a tenant table under row-level security (the **persistence** skill).

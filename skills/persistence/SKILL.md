@@ -13,6 +13,19 @@ Decides how a service keeps its data in Postgres: the Postgres target, database 
 
 Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' tenant table, its `loans_service` and `loans_internal` roles and `PostgresLoanRepository`; a branch's librarians and `ListBranchLoans` for an organization tenant; Identity's reset codes in Valkey.
 
+## Naming
+
+| Kind | Name | Example |
+|---|---|---|
+| Postgres scopes | `Postgres<X>Scope`, `Postgres<X>InternalScope`, `Postgres<X>WorkerScope` | `PostgresLoansScope` |
+| Statement | What it does + `Statement` | `CreateLoanStatement`, `ActiveLoansByUserIDStatement` |
+| Migration | What it changes; the ordered list `<Service>Migrations` | `CreateLoansTable`, `CreateLoansRLSPolicy`, `CreateServiceRole` |
+| Database, roles, policies | `<project>_<x>`; `<x>_owner`, `<x>_service`, `<x>_internal`, `<x>_worker`; `tenant_isolation`, `organization_isolation`, `everyone_read`, `<role>_all` | `bookshelf_loans`, `loans_service`, `internal_all` |
+| Columns | The snake_case of the Swift property; a stored date is a noun, never `…At` | `creation_date` for `creationDate`, `due_date`; not `created_at` |
+| Indexes unique while active | `<table>_active_<columns>_key` | `loans_active_user_id_book_id_key` |
+| Tenant settings | `app.caller_user_id`; `app.caller_organization_id` for an organization tenant | |
+| Valkey keys, ACL user | `<x>:<purpose>:<id>`; `<x>` | `identity:reset-code:<user id>`; `identity` |
+
 ## Troubleshooting
 
 - The database owner bypasses row-level security: only `migrate` and `build-indexes` connect as it ([migrations](references/postgres.md#migrations)).
@@ -20,11 +33,11 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Prerequisites
 
-- The **architecture** skill, whose shapes, composition roots, stack and Verify this skill builds on, and the **code-style** skill, which every Swift file follows.
+- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose repositories and scopes its adapters implement; the **lifecycle** skill, whose composition roots build its clients; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every Swift file follows.
 
 ## Available Scripts
 
-None of its own: the **architecture** skill's `scripts/swift_ci.sh` and `scripts/check_boundaries.sh` check what this skill's code must pass.
+None of its own: the **delivery** skill's Verify, with the **architecture** skill's `scripts/check_boundaries.sh`, checks what this skill's code must pass.
 
 ## Limitations
 
@@ -42,4 +55,4 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-This skill has no checklist of its own. The **architecture** skill's Add a service and Add an operation name it at their XPostgres and XValkey lines: read [postgres.md](references/postgres.md) or [valkey.md](references/valkey.md) there, and finish with the **architecture** skill's Verify.
+This skill has no checklist of its own. The **architecture** skill's Add a service and Add an operation name it at their XPostgres and XValkey lines: read [postgres.md](references/postgres.md) or [valkey.md](references/valkey.md) there, and finish with the **delivery** skill's Verify.

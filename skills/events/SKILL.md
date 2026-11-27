@@ -72,7 +72,7 @@ enum LoanEventKind {
 - A service's events are messages in its own proto package, in `events.proto`, one `<Resource>Event` per resource, under the contract's message and change rules (the **grpc** skill's contracts in the protos package). An incompatible change is a `v2` message on a `v2` topic, published beside `v1` until its last consumer has moved.
 - An event stays in its publisher's package however many services consume it: neither `<project>-core` nor a contract target of its own holds one, so its one owner decides what it means and when it changes.
 - A message's value is the event's plain protobuf encoding, with no schema registry's prefix. A consumer outside the project's Swift packages, such as a warehouse connector, decodes it with the descriptors `buf build` makes from `<project>-protos`.
-- One topic per resource, named as the **architecture** skill's naming gives it and keyed by the resource's id, so a resource's events share a partition. The deployment creates each topic with the partitions and retention the plan records; nothing relies on the broker creating one.
+- One topic per resource, named as [naming](#naming) gives it and keyed by the resource's id, so a resource's events share a partition. The deployment creates each topic with the partitions and retention the plan records; nothing relies on the broker creating one.
 - A kind is a fact in the past tense (`BORROWED`), never a request (`SEND_NOTICE`) or an instruction to a consumer.
 - An event carries its own `id`, the resource's id, and only the fields its consumers need. It carries ids, never personal data: a topic keeps its messages for its retention, where no deletion of the person's rows reaches them. A consumer that needs a member's name asks Identity.
 
@@ -182,7 +182,7 @@ package struct LoanEventHandler: EventHandler {
 
 ## The worker
 
-A service's events run in its worker process (the **architecture** skill's commands): the relay when it publishes, and an `EventConsumer` per topic it consumes. Catalog has no workflows, so its worker builds no Temporal worker. Loans' worker root adds:
+A service's events run in its worker process (the **lifecycle** skill's commands): the relay when it publishes, and an `EventConsumer` per topic it consumes. Catalog has no workflows, so its worker builds no Temporal worker. Loans' worker root adds:
 
 ```swift
 // MARK: - Events
@@ -219,9 +219,18 @@ let loanEvents = EventConsumer(
 )
 ```
 
-- A producer comes before its relay, and a `KafkaConsumer` before its `EventConsumer`, both after the database clients they use, so the relay stops before its producer flushes, and the handler before its consumer leaves the group (the **architecture** skill's lifecycle).
+- A producer comes before its relay, and a `KafkaConsumer` before its `EventConsumer`, both after the database clients they use, so the relay stops before its producer flushes, and the handler before its consumer leaves the group (the **lifecycle** skill's ServiceGroup).
 - `<Project>Events`' readers set what the project fixes for every client ([transport](references/transport.md)).
 - The worker serves nothing: swift-kafka-client's `consumer.lag` metric shows whether a consumer keeps up.
+
+## Naming
+
+| Kind | Name | Example |
+|---|---|---|
+| Event, its kinds | `<Resource>Event` in `<project>/<x>/v1/events.proto`, and a Core model of the same name; `<Resource>EventKind`, whose cases are facts in the past tense | `LoanEvent`, `LOAN_EVENT_KIND_BORROWED`, `LoanEventKind.borrowed` |
+| Topic, its configuration key | `<project>.<x>.v1.<resource>-events`; `kafka.topics.<resource>Events` | `bookshelf.loans.v1.loan-events`; `kafka.topics.loanEvents` |
+| Outbox and relay | Table `<resource>_event_outbox`; repository `<Resource>EventRepository`, its command `Record<Resource>EventCommand`; `Publish<Resource>EventsUseCase` over the port `<Resource>EventPublisher`, implemented by `Kafka<Resource>EventPublisher` | `loan_event_outbox`, `PublishLoanEventsUseCase`, `KafkaLoanEventPublisher` |
+| Event handler, consumer group, Kafka user | `<Resource>EventHandler`, in the consuming service's XKafka; group and user `<x>` | `LoanEventHandler` in `CatalogKafka`; `catalog` |
 
 ## Troubleshooting
 
@@ -229,12 +238,12 @@ let loanEvents = EventConsumer(
 
 ## Prerequisites
 
-- The **architecture** skill, whose shapes, composition roots, stack and Verify this skill builds on, and the **code-style** skill, which every Swift file follows.
+- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose system use cases its handlers run; the **lifecycle** skill, whose worker root runs the relay and the consumers; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every Swift file follows.
 - The **grpc** skill, whose contract rules every event's message follows.
 
 ## Available Scripts
 
-None of its own: the **architecture** skill's `scripts/swift_ci.sh` and `scripts/check_boundaries.sh` check what this skill's code must pass.
+None of its own: the **delivery** skill's Verify, with the **architecture** skill's `scripts/check_boundaries.sh`, checks what this skill's code must pass.
 
 ## Limitations
 
@@ -250,7 +259,7 @@ Read a reference only when the task reaches its row.
 
 ## Instructions
 
-Copy the checklist below into the response, with the **architecture** skill's Verify lines in place of its final item, and tick each item as it's done. A line naming a sibling skill loads it there.
+Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. A line naming a sibling skill loads it there.
 
 ### Add an event
 
@@ -261,5 +270,5 @@ A fact other services react to.
 - [ ] Publisher: its contract, outbox and relay (the outbox)
 - [ ] Each consumer: a system use case safe to run twice, its handler (consumers)
 - [ ] Worker roots (the worker); tests over mocks
-- [ ] The architecture skill's Verify
+- [ ] The delivery skill's Verify
 ```

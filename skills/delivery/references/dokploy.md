@@ -4,7 +4,7 @@ How a service meets [the deployment contract](../SKILL.md#the-deployment-contrac
 
 ## Applications
 
-An environment runs a service's image as one Dokploy application per command (the **architecture** skill's commands): `loans migrate`, `loans serve` and `loans worker run`, and one application for the gateway.
+An environment runs a service's image as one Dokploy application per command (the **lifecycle** skill's commands): `loans migrate`, `loans serve` and `loans worker run`, and one application for the gateway.
 
 - `deploy_dokploy.yml` deploys them in `application_ids`' order. `run_to_completion_application_ids` lists `loans migrate`, so it deploys serve only once migrate's container of the new image exits 0.
 - The migrate application has no health check, and its Swarm settings in Dokploy give it a restart policy whose condition is `none` and an update config whose failure action is `continue`, as `swift-microservices/ci` requires of an application that runs to completion.

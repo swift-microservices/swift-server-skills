@@ -1,0 +1,3 @@
+interface:
+  display_name: "Lifecycle"
+  short_description: "Wire, run and shut down a Swift server's executable"

@@ -9,7 +9,7 @@ How a user stays signed in: the session policy and its starting values, refresh 
 
 ## The session policy
 
-Identity holds its session and password rules in policy types, read from configuration with these starting values, which the plan records and may change (the **architecture** skill's configuration):
+Identity holds its session and password rules in policy types, read from configuration with these starting values, which the plan records and may change (the **configuration** skill):
 
 ```swift
 /// How long Identity's tokens live, and how many failed sign-ins it allows.

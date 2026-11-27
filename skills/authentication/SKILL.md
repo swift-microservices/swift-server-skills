@@ -21,7 +21,7 @@ Each layer refuses what it can see; the use case decides.
 |---|---|
 | The gateway's tier | A valid token where the route needs a caller; the role where it needs an administrator, and no other role |
 | The handler | `requireUser()` where the RPC acts for a caller, before converting the request |
-| The use case | The rule: the role, the resource's ownership and state (the **architecture** skill's authorization) |
+| The use case | The rule: the role, the resource's ownership and state (the **use-cases** skill's authorization) |
 | Row-level security | The tenant: a caller's transaction sees only the caller's rows (the **persistence** skill's row-level security) |
 
 - Every layer but the use case is defense in depth. A rule that exists only in the gateway or only in a policy is missing from the domain.
@@ -36,11 +36,11 @@ Each layer refuses what it can see; the use case decides.
 ## Prerequisites
 
 - swift-authentication, swift-authentication-jwt, swift-authentication-grpc and swift-authentication-hummingbird, at the versions the **architecture** skill's stack gives.
-- The **architecture** skill, whose shapes, composition roots and Verify this skill builds on; **persistence**, for Identity's tables and Valkey; **hummingbird**, for the tiers; **grpc**, for the interceptors and status codes; and **code-style**, which every Swift file follows.
+- The **architecture** and **use-cases** skills, whose shapes this skill builds on; **lifecycle**, whose roots build the issuer and the verifiers; **delivery**, whose Verify ends every change; **persistence**, for Identity's tables and Valkey; **hummingbird**, for the tiers; **grpc**, for the interceptors and status codes; and **code-style**, which every Swift file follows.
 
 ## Available Scripts
 
-None of its own: the **architecture** skill's `scripts/swift_ci.sh` and `scripts/check_boundaries.sh` check what this skill's code must pass.
+None of its own: the **delivery** skill's Verify, with the **architecture** skill's `scripts/check_boundaries.sh`, checks what this skill's code must pass.
 
 ## Limitations
 
@@ -59,7 +59,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist below into the response, with the **architecture** skill's Verify lines in place of its final item, and tick each item as it's done. A line naming a sibling skill loads it there. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. A line naming a sibling skill loads it there. The `.md` files a checklist names are in `references/`.
 
 ### Add Identity
 
@@ -72,7 +72,7 @@ A new backend's token issuer, before the services that verify its tokens.
 - [ ] Key files: Identity's jwt.privateKeyPath, every verifier's jwt.publicKeyPath (tokens.md#signing-keys)
 - [ ] SessionPolicy and PasswordPolicy with their starting values, from configuration (sessions.md#the-session-policy)
 - [ ] Only if other APIs verify the tokens: GET /.well-known/jwks.json on the gateway (tokens.md#the-jwk-set)
-- [ ] The architecture skill's Verify
+- [ ] The delivery skill's Verify
 ```
 
 ### Add sign-in
@@ -87,7 +87,7 @@ Sign-in, and each of refresh, sign-out and password reset.
 - [ ] Password reset: a code kept as its digest in Valkey, redeemed under its attempt limit, the same answer for an unknown address (credentials.md#reset-codes, credentials.md#answers-that-reveal-nothing)
 - [ ] Routes in the no-caller tier (sessions.md#routes-without-a-caller); every case's status (the grpc skill's status codes)
 - [ ] Tests (the testing skill)
-- [ ] The architecture skill's Verify
+- [ ] The delivery skill's Verify
 ```
 
 ### Protect a route or an RPC
@@ -97,10 +97,10 @@ A route or RPC that needs a caller, a role or a tenant.
 ```
 - [ ] The route's tier (the hummingbird skill's request contexts and tiers)
 - [ ] The handler's requireUser() before converting the request (Authorization in layers, above)
-- [ ] The use case's rule: the role, the resource's ownership and state (the architecture skill's authorization)
+- [ ] The use case's rule: the role, the resource's ownership and state (the use-cases skill's authorization)
 - [ ] Row-level security under the tenant's rows (the persistence skill's row-level security)
 - [ ] Another user's resource answers as a missing one does
-- [ ] The architecture skill's Verify
+- [ ] The delivery skill's Verify
 ```
 
 ### Rotate a signing key
@@ -127,5 +127,5 @@ Reviewing a backend's authentication.
 - [ ] Anonymous answers reveal nothing (credentials.md#answers-that-reveal-nothing)
 - [ ] The JWK Set served only if the plan says other APIs verify the tokens (tokens.md#the-jwk-set)
 - [ ] Findings, each with a file and line or an empty grep, the rule and the fix; change code only when asked
-- [ ] The architecture skill's Verify's build and tests; report each result
+- [ ] The delivery skill's Verify's build and tests; report each result
 ```

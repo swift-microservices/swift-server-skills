@@ -4,7 +4,7 @@ Interceptors, the gRPC clients that implement Core's ports, and the transports b
 
 ## Interceptors
 
-`InternalCallerInterceptor` comes first on every server, applied to every service (`.all`), so it refuses an unlisted caller of an internal RPC before anything runs (the **security** skill's mutual TLS). `ServerOTelTracingInterceptor` follows on every `XService` and `XInternalService` descriptor, and `ClientOTelTracingInterceptor` comes first in every client (the **architecture** skill's observability). The others apply to the person-facing descriptors only, as the **architecture** skill's composition root wires them:
+`InternalCallerInterceptor` comes first on every server, applied to every service (`.all`), so it refuses an unlisted caller of an internal RPC before anything runs (the **security** skill's mutual TLS). `ServerOTelTracingInterceptor` follows on every `XService` and `XInternalService` descriptor, and `ClientOTelTracingInterceptor` comes first in every client (the **observability** skill's tracing). The others apply to the person-facing descriptors only, as the **lifecycle** skill's composition root wires them:
 
 - `BearerAuthenticationInterceptor` proves a bearer token if there is one and binds the principal; an invalid token ends the call as `unauthenticated` before the handler runs, and a missing one continues unbound.
 - `UserSettingsInterceptor` follows it in a service with tenant tables (the **persistence** skill's binding the tenant).
@@ -47,9 +47,9 @@ package struct GRPCCatalogClient<Transport: ClientTransport>: CatalogClient {
 
 ## Transports
 
-The executable builds the server's and each client's transport from `<Project>Transport`'s readers (the **security** skill's mutual TLS), as the **architecture** skill's composition root shows:
+The executable builds the server's and each client's transport from `<Project>Transport`'s readers (the **security** skill's mutual TLS), as the **lifecycle** skill's composition root shows:
 
 - Each call chain has one owner of retries: Temporal for activities, and the app calling the public API, with an idempotency key, for public creates. A client neither retries nor hedges, and a port call inside an activity never retries on its own.
 - A client's host resolves to every replica of the upstream, never to one virtual address in front of them, as the platform's reference names it (the **delivery** skill), and the upstream's certificate names it. Its `ServiceConfig` balances `.roundRobin` across those addresses and waits for a ready connection within the call's deadline.
-- Every call has a deadline, from the client's `ServiceConfig`, or from `CallOptions` with its own `timeout` for a method that needs a tighter bound, and the server bounds each connection's age and concurrent calls, all read from the scope's configuration (the **architecture** skill's configuration).
+- Every call has a deadline, from the client's `ServiceConfig`, or from `CallOptions` with its own `timeout` for a method that needs a tighter bound, and the server bounds each connection's age and concurrent calls, all read from the scope's configuration (the **configuration** skill).
 - One long-lived `GRPCClient` per upstream process, shared by every port and handler that calls it, runs in the `ServiceGroup`. `GRPCServiceLifecycle` makes `GRPCServer` and `GRPCClient` services.
