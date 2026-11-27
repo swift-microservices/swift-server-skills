@@ -40,7 +40,7 @@ package protocol BorrowBookUseCaseScope: Sendable {
 
 with its error ([errors](references/models.md#errors)) and the implementation below.
 
-- A use case is `<Operation>UseCase`, its RPC's verb and noun, with `…UseCaseProtocol`, `…UseCaseInput`, `…UseCaseError` and `…UseCaseScope` beside it; a system use case is its step's verb and noun (`MarkLoanOverdueUseCase`). Two use cases that share steps each spell them out; what they share in storage is one repository method.
+- A use case is `<Operation>UseCase`, its RPC's verb and noun, with `…UseCaseProtocol`, `…UseCaseInput`, `…UseCaseError` and `…UseCaseScope` beside it; a system use case is its step's verb and noun (`MarkLoanOverdueUseCase`), and the same effect for administrators adds `ByAdministrator` (`MarkLoanOverdueByAdministratorUseCase`). Two use cases that share steps each spell them out; what they share in storage is one repository method.
 - `callAsFunction` takes `subject: UserIdentity` first when its RPC requires a caller ([authorization](#authorization)), then `input:` when the request carries values. A use case that needs neither takes neither.
 - It returns a domain model, an array of them, a page of them, or nothing. A result that combines values is a domain type named for what it is (`Session`), never `XUseCaseOutput`.
 - The input is a plain value of what the request carries, with an optional for a value the request may leave out. Wire validity, such as an id that isn't a UUID, is the conversion's to refuse (the **grpc** skill's conversions); business validity is the use case's, as an error case.
@@ -224,7 +224,7 @@ package func callAsFunction(
 
 ## Prerequisites
 
-- The **architecture** skill, which places Core among a service's targets and sets what it may import, and the **code-style** skill, which every Swift file follows.
+- The **architecture** skill, which places Core among a service's targets and sets what it may import, and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 

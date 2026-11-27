@@ -52,7 +52,7 @@ A root lists its long-lived components in one `ServiceGroup` and nothing else: n
 
 ## Prerequisites
 
-- The **configuration** skill, which builds the values a root reads; the **observability** skill, which the Logging and Observability sections bootstrap; and the **code-style** skill, which every Swift file follows.
+- The **configuration** skill, which builds the values a root reads; the **observability** skill, which the Logging and Observability sections bootstrap; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 

@@ -20,7 +20,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 | Proto package and file | `<project>.<x>.v1`; `<project>/<x>/v1/<x>.proto`, in the target `XProtos` | `bookshelf.loans.v1`, `bookshelf/loans/v1/loans.proto` |
 | Proto services | `<Resource>Service` and `<Resource>InternalService`; the service's name when its RPCs aren't about one resource | `LoanService`, `BookInternalService`, `IdentityService` |
 | RPCs | The standard methods' verbs (`Get`, `List`, `Create`, `Update`, `Delete`, `BatchGet` for several by id), or a domain verb and noun; an administrators' list of everyone's is `ListAll…`; an internal read whose key differs from the public RPC of the same name adds its key (`GetMemberByEmail`) | `GetBook`, `ListLoans`, `ListAllLoans`, `BorrowBook` |
-| Paging | Requests carry `page_size` and `page`, or `page_token`; responses `page_info` (`page`, `page_size`, `total_count`, `total_pages`) or `next_page_token`. Core has `Page<Item>` and `KeyedPage<Item>` (`nextCursor`) and reads `page:pageSize:` or `startingAfter:pageSize:`. A client-chosen order is `order_by`, a field and an optional ` desc`. Over HTTP the same names in camelCase | `loans(userID:page:pageSize:)`, `loans(startingAfter:pageSize:)`, `LoansByUserIDStatement`, `CountLoansByUserIDStatement` |
+| Paging | Requests carry `page_size` and `page`, or `page_token`; responses `page_info` (`page`, `page_size`, `total_count`, `total_pages`) or `next_page_token`. A client-chosen order is `order_by`, a field and an optional ` desc`. Over HTTP the same names in camelCase | `ListLoansRequest.page_size`, `ListAllLoansResponse.next_page_token` |
 | gRPC service types | The proto service's name | `LoanService`, `BookInternalService` |
 
 ## Troubleshooting
@@ -30,7 +30,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Prerequisites
 
-- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose use cases its handlers hold and whose ports its clients implement; the **lifecycle** skill, whose composition roots build its servers and clients; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every Swift file follows.
+- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose use cases its handlers hold and whose ports its clients implement; the **lifecycle** skill, whose composition roots build its servers and clients; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 

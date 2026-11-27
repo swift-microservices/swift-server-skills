@@ -70,7 +70,7 @@ Message rules and the package layout: the **grpc** skill's contracts in the prot
 | Work that must happen eventually, waits for time or a signal, retries, or touches several services | A Temporal workflow in Core, started by a use case (the **temporal** skill's workflows) |
 | A fact about a service's data that other services react to, each on its own | An event on Kafka, recorded in the transaction that makes the change (the **events** skill's events) |
 
-- Work that must be seen through is a workflow, never a message on a queue or a topic: Temporal holds the retries, the timers and the history. The **events** skill's choosing a mechanism sets workflows and events apart.
+- The **events** skill's choosing a mechanism decides between a call, a workflow and an event.
 - Calls between services form no cycle. Break one by moving ownership, extracting a third capability, or making one direction a workflow or an event.
 - What each hop proves, and where a user's token may travel: the **security** skill's trust model.
 
@@ -95,7 +95,7 @@ Besides the swift-microservices libraries ([stack](stack.md)), every service and
 | `<Project>Persistence` | `PostgresSettings.user(_:)`, `UserSettingsInterceptor`, `PostgresClient.Configuration(config:role:)`, shaped by the plan's answer on how roles log in |
 | `<Project>Transport` | The configuration readers every executable shares: mTLS transport security, the certificate reloader's configuration, HTTP/2 transport tuning, `ServiceConfig`, the token authenticator; `InternalCallerInterceptor` |
 | `<Project>Events` | The Kafka readers, `OutboxRelay`, `EventHandler`, `EventRejection` and `EventConsumer`, for a service with events (the **events** skill) |
-| `<Project>Testing` | The mocks every service would write alike: `MockDatabase<Scope>`, `MockAuthenticator` (the **testing** skill's testing) |
+| `<Project>Testing` | The mocks every service would write alike: `MockDatabase<Scope>`, `MockAuthenticator` (the **testing** skill's mocks) |
 
 It holds none of these: a service's models, repositories, scopes or migrations; contracts; deployment defaults such as mount paths, ports and role names, which stay in each executable's `InMemoryProvider` defaults; generic abstractions, which belong to the swift-microservices libraries; a process identity or service token, since certificates prove processes.
 
@@ -124,6 +124,8 @@ Then:
 ## The plan
 
 Planning a backend, or a change that adds or splits a service, produces this document before any code is written. It's the `README.md` of its own repository, `<project>-plan`, since every package is a repository of its own and none holds the whole system. Work in a package reads it from the checkout beside that package's, or asks the user where it is.
+
+Each requirement lands in a shape the skills name: a step between processes is a call, a workflow or an event (the **events** skill's choosing a mechanism); a failure is an error case, a workflow's retry or the outbox; volume is a page, an index, a pool or a topic's partitions.
 
 The plan stays current: each Build order line is ticked once its checklist is done, and a departure from a default joins Decisions in the change that makes it.
 
@@ -164,7 +166,7 @@ The plan stays current: each Build order line is ticked once its checklist is do
 ## Operations
 - The platform each environment deploys to, its servers' CPU architectures, the image registry and the CI host: the user's answers, with no default (the **delivery** skill)
 - Each service's Postgres instance: how its roles log in, its TLS mode and the rest of its setup: the user's answers (the **persistence** skill's Postgres logins)
-- How each process connects to Temporal, each service's namespace and its retention: the user's answers (the **temporal** skill's worker)
+- How each process connects to Temporal, each service's namespace and its retention: the user's answers (the **temporal** skill's connecting, and its namespaces and task queues)
 - Backups and point-in-time recovery of Postgres and Temporal's store, and whether Temporal's authorizer confines each identity to its namespace: the user's answers
 - Each environment's certificate authority, a developer's machine included, and how a developer runs Postgres, Valkey and Temporal: the user's answers
 - Each topic's partitions and retention, for a service with events (the **events** skill's events)

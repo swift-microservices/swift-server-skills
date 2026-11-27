@@ -122,8 +122,8 @@ struct Serve: AsyncParsableCommand {
 
         // MARK: - Composition
         // The caller's own loans run on the tenant database, where the policy confines each
-        // transaction to the caller; administrators' reads, and Resend's events, which bind no
-        // caller, run on the internal one.
+        // transaction to the caller; administrators' reads, which bind no caller, run on the
+        // internal one.
         let database = PostgresDatabase<PostgresLoansScope>(client: postgresClient, logger: logger)
         let internalDatabase = PostgresDatabase<PostgresLoansInternalScope>(
             client: internalPostgresClient,

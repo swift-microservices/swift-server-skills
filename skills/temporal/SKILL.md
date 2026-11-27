@@ -7,7 +7,7 @@ description: Runs durable work on Temporal in a Swift server. Use when adding a 
 
 ## Purpose
 
-Decides how durable work runs on Temporal: when work is a workflow, how workflows and activities read, how a use case starts and reaches a run, retries and heartbeats, cancellation, long-lived runs, changing a workflow, recurring work, and how the client and the worker connect. Where Temporal sits in a service's targets, and the worker's composition root, are the **architecture** skill's.
+Decides how durable work runs on Temporal: when work is a workflow, how workflows and activities read, how a use case starts and reaches a run, retries and heartbeats, cancellation, long-lived runs, changing a workflow, recurring work, and how the client and the worker connect. Where Temporal sits in a service's targets is the **architecture** skill's, and the worker's composition root the **lifecycle** skill's.
 
 ## Examples
 
@@ -35,7 +35,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 ## Prerequisites
 
 - Network access for an XCore with workflows: its build fetches Temporal's sdk-core and its tests the test server (the **architecture** skill's Core's links).
-- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose use cases start and reach runs and whose system use cases activities run; the **lifecycle** skill, whose composition roots build the client and the worker; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every Swift file follows.
+- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose use cases start and reach runs and whose system use cases activities run; the **lifecycle** skill, whose composition roots build the client and the worker; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 
@@ -71,6 +71,6 @@ Work that waits, retries or spans services.
 - [ ] XCore/Workflows/<WorkflowName>/: the workflow, its activity container over use case and port protocols, named ActivityOptions (workflows.md, activities.md)
 - [ ] The use case that starts it, holding TemporalClient and the task queue, after its transaction commits, by a deterministic id
 - [ ] Executable: TemporalClient and the task queue into Serve's use cases; the worker group and its Run root (transport.md)
-- [ ] Tests: the workflow and the starting use case on the test server, its activities over mocks
+- [ ] Tests: the workflow and the starting use case on the test server, its activities over mocks (the testing skill)
 - [ ] The delivery skill's Verify
 ```

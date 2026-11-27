@@ -44,7 +44,7 @@ Each serve process reports its health over gRPC, and the gateway over HTTP, so t
 
 ## Prerequisites
 
-- The **lifecycle** skill, whose composition roots bootstrap logging and observability, and the **code-style** skill, which every Swift file follows.
+- The **lifecycle** skill, whose composition roots bootstrap logging and observability, and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 
@@ -56,7 +56,7 @@ None of its own: the **delivery** skill's Verify builds and tests what this skil
 
 ## Instructions
 
-Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. The **lifecycle** skill's composition roots and the **delivery** skill's Prepare for production name it.
+Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. The **architecture** skill's Add a service and the **delivery** skill's Prepare for production name it.
 
 ### Instrument a process
 

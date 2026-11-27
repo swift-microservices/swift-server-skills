@@ -36,7 +36,7 @@ Each layer refuses what it can see; the use case decides.
 ## Prerequisites
 
 - swift-authentication, swift-authentication-jwt, swift-authentication-grpc and swift-authentication-hummingbird, at the versions the **architecture** skill's stack gives.
-- The **architecture** and **use-cases** skills, whose shapes this skill builds on; **lifecycle**, whose roots build the issuer and the verifiers; **delivery**, whose Verify ends every change; **persistence**, for Identity's tables and Valkey; **hummingbird**, for the tiers; **grpc**, for the interceptors and status codes; and **code-style**, which every Swift file follows.
+- The **architecture** and **use-cases** skills, whose shapes this skill builds on; **lifecycle**, whose roots build the issuer and the verifiers; **delivery**, whose Verify ends every change; **persistence**, for Identity's tables and Valkey; **hummingbird**, for the tiers; **grpc**, for the interceptors and status codes; and **code-style**, which every file in `Sources/` follows.
 
 ## Available Scripts
 

@@ -109,11 +109,11 @@ extension LoanPolicy {
 
 ## Prerequisites
 
-- The **lifecycle** skill, whose composition roots are the only code that reads configuration, and the **code-style** skill, which every Swift file follows.
+- The **lifecycle** skill, whose composition roots are the only code that reads configuration, and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 
-None of its own: the **code-style** skill's `scripts/check_style.sh` reports configuration read outside an executable, and the **delivery** skill's Verify builds and tests.
+None of its own: the **architecture** skill's `scripts/check_boundaries.sh` reports configuration imported outside the executable, the **code-style** skill's `scripts/check_style.sh` configuration read outside a reader, and the **delivery** skill's Verify builds and tests.
 
 ## Limitations
 

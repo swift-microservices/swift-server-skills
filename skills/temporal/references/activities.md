@@ -72,7 +72,7 @@ package struct LoanActivities {
 ```
 
 - A container is injected only with use case protocols (`any MarkLoanOverdueUseCaseProtocol`) and port protocols (`any CatalogClient`), plus a `Logger` if needed. It never receives a repository, a database or scope, a concrete adapter type, `TemporalClient` or configuration.
-- An activity runs a system use case (the **architecture** skill) when the step reads or writes this service's data, on the worker's database, and calls a port when the step is one effect another system owns; a use case that would only forward to the port adds nothing.
+- An activity runs a system use case (the **use-cases** skill's system use cases) when the step reads or writes this service's data, on the worker's database, and calls a port when the step is one effect another system owns; a use case that would only forward to the port adds nothing.
 - It makes no business decision: the use case decides, and the activity reports what it decided, never discarding what the use case returned, since the workflow's next step depends on that answer.
 - Activities are registered by name, the method's name capitalized (`MarkOverdue`). Every activity is a regular one: a local activity skips the task queue and loses its durability between steps, which no step here needs.
 

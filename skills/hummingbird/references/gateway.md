@@ -48,7 +48,7 @@ namingStrategy: idiomatic
 ```
 
 - The routes are Hummingbird's, so request contexts and middleware stay native; the generated `Components.Schemas` types are the request and response bodies.
-- `openapi.yaml` is the contract clients code against: it changes before the routes do, and a handler answers only the statuses its operation documents. Every operation documents `500`, `503` and `504` besides its own, through shared `Problem` responses; the statuses any route can answer before its handler runs or from the edge (`413`, `429`, `499`, `501`) are documented once, in the document's description:
+- `openapi.yaml` is the contract clients code against: it changes before the routes do, and a handler answers only the statuses its operation documents. Every operation documents `500`, `503` and `504` besides its own, through shared `Problem` responses; the statuses any route can answer before its handler runs or from the edge (`413`, `429`, `499`, `501`) are documented once, in the document's description, and an operation whose use case refuses with `resourceExhausted`, such as an attempt limit, documents `429` too:
 
 ```yaml
 paths:

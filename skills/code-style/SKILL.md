@@ -55,7 +55,7 @@ Each is in this skill's `scripts/`, runs from the package's root and exits non-z
 
 | Script | Purpose | Arguments |
 |---|---|---|
-| `scripts/check_style.sh` | The style rules a script can see in the sources | None |
+| `scripts/check_style.sh` | The style rules a script can see in the sources; each `REVIEW` line it prints is a finding to check by hand, which never fails the run | None |
 
 ## Limitations
 

@@ -37,7 +37,7 @@ In Bookshelf:
 | Whether a book exists when a member borrows it | `GetBook` on Catalog's internal service | A consumer's copy lags its owner, so a decision that must see the owner's current state asks the owner |
 
 - Kafka is never a work queue. A message that one consumer must see through with retries, backoff or waits is a workflow: a consumer retries only in place, holding its partition behind the one message, and has no timers.
-- Temporal is never an event bus. A workflow never starts or signals runs in another service's namespace (the **temporal** skill's worker), and a stream of facts would grow a run's history without bound.
+- Temporal is never an event bus. A workflow never starts or signals runs in another service's namespace (the **temporal** skill's namespaces and task queues), and a stream of facts would grow a run's history without bound.
 - They meet at a service's boundary: an event crosses between services, and a consumer whose reaction waits, retries a remote call or spans services starts a workflow of its own from the event ([consumers](#consumers)).
 - A step inside one service is never an event: it's a use case's transaction, or a workflow's activity.
 
@@ -238,7 +238,7 @@ let loanEvents = EventConsumer(
 
 ## Prerequisites
 
-- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose system use cases its handlers run; the **lifecycle** skill, whose worker root runs the relay and the consumers; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every Swift file follows.
+- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose system use cases its handlers run; the **lifecycle** skill, whose worker root runs the relay and the consumers; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
 - The **grpc** skill, whose contract rules every event's message follows.
 
 ## Available Scripts
@@ -268,7 +268,7 @@ A fact other services react to.
 ```
 - [ ] An event, not a workflow or RPC (choosing a mechanism), in the plan's Events
 - [ ] Publisher: its contract, outbox and relay (the outbox)
-- [ ] Each consumer: a system use case safe to run twice, its handler (consumers)
-- [ ] Worker roots (the worker); tests over mocks
+- [ ] Each consumer: a system use case safe to run twice (the use-cases skill's system use cases), its handler (consumers)
+- [ ] Worker roots (the worker); tests over mocks (the testing skill)
 - [ ] The delivery skill's Verify
 ```

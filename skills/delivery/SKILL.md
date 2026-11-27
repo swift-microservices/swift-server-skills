@@ -79,9 +79,10 @@ What every platform's deploy does, whatever runs it:
 - `migrate` runs to completion: serve and the worker deploy only once migrate's container of the new image exits 0, and a failed migration stops the deploy with serve and the worker on the previous image (the **persistence** skill's migrations). Nothing restarts a migrate that exited.
 - Each other process waits for the one before it to run, and to pass its health check where it has one (the **observability** skill's health).
 - Staging deploys each push to `main`; production deploys by hand, promoting the image staging ran for a commit, so it runs only what staging ran.
+- A rollback redeploys the previous image by its digest on the current schema; it never reverts a migration (the **persistence** skill's migrations).
 - Deployments to one environment run one at a time and are never cancelled midway; who may approve production is the user's answer.
 - The stop timeout exceeds the worker's shutdown period (the **temporal** skill's worker).
-- A client's host resolves to every replica of its upstream (the **grpc** skill's transports); the platform's reference names it.
+- Each client's host is the one the **grpc** skill's transports require; the platform's reference names it.
 - Certificates, keys and secrets are files mounted read-only at configured paths (the **security** skill's mutual TLS and secrets).
 - The image runs its product directly as an unprivileged numeric user and writes only to standard output and standard error, so the platform may mount its root filesystem read-only.
 
@@ -120,7 +121,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist below into the response and tick each item as it's done. A line naming a sibling skill, such as **architecture**, loads it there. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist below into the response, with Verify's lines in place of its final `Verify` item, and tick each item as it's done. A line naming a sibling skill, such as **architecture**, loads it there. The `.md` files a checklist names are in `references/`.
 
 ### Verify
 
@@ -129,6 +130,7 @@ Last, in every task of any skill that changes code; a review runs its build and 
 ```
 - [ ] scripts/swift_ci.sh build and test, with --library for a library and POSTGRES_* and VALKEY_* set for a service (SKILL.md#tests); report any suite that can't run
 - [ ] The architecture skill's check_boundaries.sh from a service's or the gateway's root, and the code-style skill's Verify
+- [ ] Each skill the task's checklist names was loaded with the Skill tool, or reported as skipped
 - [ ] Fix and repeat until all pass; a concurrency diagnostic is never silenced
 - [ ] A check that couldn't run here, such as a missing toolchain, Postgres or swift-format, stays unticked, and the response says why
 ```
@@ -142,7 +144,7 @@ A package's CI, release and deploy.
 - [ ] Its CI on the plan's CI host, holding every change to the gate (SKILL.md#the-gate): on GitHub, swift-microservices/ci's CI workflows as its README gives them, each pinned to a release's commit
 - [ ] .swift-format (the code-style skill's formatting), and the license header files Soundness checks
 - [ ] A service: its image and its platform's deploy, meeting the deployment contract (SKILL.md#the-deployment-contract)
-- [ ] Each release's checks and rollback triggers
+- [ ] Each release's checks, and its rollback to the previous image (SKILL.md#the-deployment-contract)
 - [ ] Verify
 ```
 

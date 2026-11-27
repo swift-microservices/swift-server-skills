@@ -134,7 +134,7 @@ bookshelf-loans/
 └── Sources/
     ├── LoansCore/
     │   ├── Loans/
-    │   │   ├── Loan.swift, LoanStatus.swift, LoanPolicy.swift, LoanEvent.swift, LoanEventKind.swift, NoticeEvent.swift
+    │   │   ├── Loan.swift, LoanStatus.swift, LoanPolicy.swift, LoanEvent.swift, LoanEventKind.swift
     │   │   ├── Repository/         LoanRepository.swift, LoanRepositoryError.swift, LoanEventRepository.swift,
     │   │   │                       LoanEventRepositoryError.swift, Commands/CreateLoanCommand.swift
     │   │   └── UseCases/           BorrowBook/, ReturnBook/, ListLoans/, ListAllLoans/, MarkLoanOverdue/,

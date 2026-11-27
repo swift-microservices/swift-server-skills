@@ -70,7 +70,7 @@ A service has only the targets it needs, each importing only what [its row](refe
 
 ## Code style
 
-Every Swift file follows the **code-style** skill. Load it before writing or reviewing Swift; this skill doesn't restate it.
+Every Swift file in `Sources/` follows the **code-style** skill. Load it before writing or reviewing Swift; this skill doesn't restate it.
 
 ## Troubleshooting
 
@@ -79,7 +79,7 @@ Every Swift file follows the **code-style** skill. Load it before writing or rev
 
 ## Prerequisites
 
-- The sibling skills **code-style**, which every Swift file follows; **use-cases**, for Core's models, ports and use cases; **persistence**, for Postgres and Valkey; **grpc**, for contracts and handlers; **events**, for Kafka; **temporal**, for workflows; **hummingbird**, for the gateway; **lifecycle**, **configuration** and **observability**, for the executable; **testing**, for test targets and mocks; **authentication**, for users and their tokens; **security**, for TLS, certificates and secrets; and **delivery**, for Verify and each package's CI, releases and deploys.
+- The sibling skills **code-style**, which every file in `Sources/` follows; **use-cases**, for Core's models, ports and use cases; **persistence**, for Postgres and Valkey; **grpc**, for contracts and handlers; **events**, for Kafka; **temporal**, for workflows; **hummingbird**, for the gateway; **lifecycle**, **configuration** and **observability**, for the executable; **testing**, for test targets and mocks; **authentication**, for users and their tokens; **security**, for TLS, certificates and secrets; and **delivery**, for Verify and each package's CI, releases and deploys.
 
 ## Available Scripts
 
@@ -130,7 +130,8 @@ The shared packages, before the first service.
 - [ ] The plan's answers on certificate authorities, Postgres, Temporal and local runs (the security skill)
 - [ ] <project>-core: the plan's products, tested (packages.md#the-projects-core-package)
 - [ ] <project>-protos: a target per contract (packages.md#the-contracts-package)
-- [ ] The delivery skill's Set up CI/CD for each, and tag its first release; the code-style skill's Verify
+- [ ] The delivery skill's Set up CI/CD for each, and tag its first release
+- [ ] Verify
 ```
 
 ### Add a service
@@ -139,13 +140,13 @@ A new service.
 
 ```
 - [ ] When the feature has a standard or an open choice, search online (system.md#building-the-established-way), then design it
-- [ ] <project>-protos: XProtos with XService, and XInternalService if processes call in, released and tagged before the service depends on it
+- [ ] <project>-protos: XProtos with XService, and XInternalService if processes call in, released and tagged before the service depends on it (the grpc skill's contracts in the protos package)
 - [ ] Package <project>-x from packages.md#packageswift-template, with only the targets the plan names
 - [ ] XCore: models, errors, repositories, ports, a use case per RPC (the use-cases skill)
 - [ ] XPostgres: roles, tables, row-level security, statements, a scope per role (the persistence skill)
 - [ ] XGRPC: proto services over the use cases, conversions, clients for ports (the grpc skill)
-- [ ] XCore's Workflows/ (the temporal skill), XValkey (the persistence skill), XKafka (the events skill), X<Provider> as the plan needs
-- [ ] X: commands, Migrations over XPostgres' lists, Migrate, Serve with grpc.health.v1, BuildIndexes, and Run with a worker (the lifecycle skill); its defaults and readers (the configuration skill)
+- [ ] XCore's Workflows/ (the temporal skill), XValkey (the persistence skill), XKafka (the events skill), X<Provider> behind its port (the use-cases skill's ports), as the plan needs
+- [ ] X: commands, Migrations over XPostgres' lists, Migrate, Serve with grpc.health.v1, BuildIndexes, and Run with a worker (the lifecycle skill); its defaults and readers (the configuration skill); logging, tracing and health (the observability skill); each internal RPC's callers (the security skill's mutual TLS)
 - [ ] Gateway, once built: routes for the public RPCs (the hummingbird skill)
 - [ ] A test target per module the testing skill lists, over mocks, a file per tested type
 - [ ] The delivery skill's Set up CI/CD, as a service
@@ -162,9 +163,9 @@ An RPC, endpoint or use case.
 - [ ] <project>-protos released and tagged; the service and the gateway raise their requirement (packages.md#the-projects-core-package)
 - [ ] XCore: the use case's files; its scope lists only what it touches (the use-cases skill); an event it records (the events skill's outbox)
 - [ ] A workflow run it affects, reached from the use case (the temporal skill's reaching a run)
-- [ ] XPostgres: the scopes of the roles it may run as adopt its scope protocol; its statements (the persistence skill)
+- [ ] XPostgres: the scopes of the roles it may run as adopt its scope protocol; its statements, and any migration or index (the persistence skill)
 - [ ] XGRPC: the handler and the input's conversion, every error case mapped (the grpc skill)
-- [ ] Executable: the use case on its role's database, passed to the service (the lifecycle skill's composition root)
+- [ ] Executable: the use case on its role's database, passed to the service (the lifecycle skill's composition root); a new setting (the configuration skill); an internal RPC's callers (the security skill's mutual TLS)
 - [ ] Gateway, if public, with the hummingbird skill: openapi.yaml first, then the route in its tier; it deploys after the service (the grpc skill's contracts in the protos package)
 - [ ] Tests: the use case's outcomes and the handler's statuses, over mocks (the testing skill)
 - [ ] Verify

@@ -28,12 +28,12 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Troubleshooting
 
-- The database owner bypasses row-level security: only `migrate` and `build-indexes` connect as it ([migrations](references/postgres.md#migrations)).
+- The database owner bypasses row-level security: only `migrate` and `build-indexes` connect as it ([Postgres logins](references/transport.md#postgres-logins)).
 - Policies combine with `OR`, so a session acting for a branch also sees the branch's rows in the caller's own queries: a caller's own read names the user in its `WHERE`, and a branch's read names the branch ([tenants](references/postgres.md#organization-tenants)).
 
 ## Prerequisites
 
-- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose repositories and scopes its adapters implement; the **lifecycle** skill, whose composition roots build its clients; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every Swift file follows.
+- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose repositories and scopes its adapters implement; the **lifecycle** skill, whose composition roots build its clients; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 
@@ -49,10 +49,10 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
-| [postgres.md](references/postgres.md) | A scope, statement, migration, policy or tenant table; pools |
+| [postgres.md](references/postgres.md) | A scope, statement, migration, index, policy or tenant table |
 | [valkey.md](references/valkey.md) | A repository for short-lived values in Valkey |
 | [transport.md](references/transport.md) | How a role logs in, pools and timeouts, Valkey's client, TLS and user |
 
 ## Instructions
 
-This skill has no checklist of its own. The **architecture** skill's Add a service and Add an operation name it at their XPostgres and XValkey lines: read [postgres.md](references/postgres.md) or [valkey.md](references/valkey.md) there, and finish with the **delivery** skill's Verify.
+This skill has no checklist of its own. The **architecture** skill's Add a service names it at its XPostgres and XValkey lines, and Add an operation at its XPostgres line: read [postgres.md](references/postgres.md) or [valkey.md](references/valkey.md) there, and finish with the **delivery** skill's Verify.

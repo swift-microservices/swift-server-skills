@@ -82,7 +82,7 @@ Tests/
 ## Prerequisites
 
 - For `XPostgresTests` and `XValkeyTests`, Postgres 18 and Valkey 9 or later, through `POSTGRES_*` and `VALKEY_*` (the **delivery** skill's tests).
-- The **architecture** skill, whose module map the test targets follow; the **use-cases** skill, whose protocols the mocks conform to; the **delivery** skill, whose `scripts/swift_ci.sh` runs the tests; and the **code-style** skill, which every Swift file follows.
+- The **architecture** skill, whose module map the test targets follow; the **use-cases** skill, whose protocols the mocks conform to; the **delivery** skill, whose `scripts/swift_ci.sh` runs the tests; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 
