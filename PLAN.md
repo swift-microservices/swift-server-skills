@@ -1,6 +1,6 @@
 # Plan: swift-server-skills
 
-**Status:** Phases 0 to 1b are merged; Phase 1c's restructure is in review (2026-11-27), with temporal and authentication next. Phase 2, the monolith, is left for later.
+**Status:** Phases 0 to 1c are merged, and Phase 3's authentication skill is in review (2026-11-27). Phase 2, the monolith, is left for later.
 **Replaces:** `PLAN-skills-repository.md` (2026-11-26), which is no longer on disk. Nothing in it was approved.
 
 ## In short
@@ -920,14 +920,14 @@ The agent fills this in as Zaid answers. Never edit a row he has answered unless
 | M8 | Composition; Temporal namespaces | | | |
 | M9 | Moving a module out | | | |
 | M10 | Where it goes in the skill | | | |
-| A1 | Authentication's scope | | | |
-| A2 | What comes back from 1.10.0 | | | |
-| A3 | Policy values | | | |
-| A4 | Password hashing | | | |
-| A5 | Identity in each shape | | | |
-| A6 | Client SDKs | | | |
-| A7 | Checklists | | | |
-| A8 | Description | | | |
+| A1 | Authentication's scope | Users only; processes, logins and webhooks stay in architecture | 2026-11-27 |  |
+| A2 | What comes back from 1.10.0 | Everything 1.10.0 removed about users; erasing a person's data stays out | 2026-11-27 |  |
+| A3 | Policy values | Starting values the plan records: 15-minute access tokens, 5 failures in 15 minutes, bcrypt cost 12 | 2026-11-27 |  |
+| A4 | Password hashing | bcrypt, through HummingbirdBcrypt, with the 72-byte limit | 2026-11-27 |  |
+| A5 | Identity in each shape | Microservices only for now; the monolith is left for later | 2026-11-27 |  |
+| A6 | Client SDKs | Server only | 2026-11-27 |  |
+| A7 | Checklists | Add Identity (asking first whether other APIs verify the tokens), Add sign-in, Protect a route or an RPC, Rotate a signing key, Review authentication | 2026-11-27 | Zaid: the skill "should ask the user whether the api is going to be used by other apis so JWKS stuff is implemented" |
+| A8 | Description | The draft, with "a JWK Set for other APIs"; architecture's drops "JWT auth" | 2026-11-27 |  |
 | R1 | First version | | | |
 | R2 | The old repository | | | |
 | R3 | README order | | | |

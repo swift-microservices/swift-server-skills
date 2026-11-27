@@ -36,6 +36,7 @@
       "category": "development",
       "skills": [
         "./skills/architecture",
+        "./skills/authentication",
         "./skills/code-style",
         "./skills/delivery",
         "./skills/events",

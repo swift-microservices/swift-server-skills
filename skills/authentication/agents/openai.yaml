@@ -1,0 +1,3 @@
+interface:
+  display_name: "Authentication"
+  short_description: "Authenticate users of Swift server backends with JWTs"

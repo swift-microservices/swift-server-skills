@@ -124,7 +124,7 @@ CREATE POLICY organization_isolation ON loans FOR SELECT
     USING (branch_id = (SELECT NULLIF(current_setting('app.caller_organization_id', true), '')::uuid));
 ```
 
-- The token names the organization its session acts for in `org`, an optional `organizationID` on `UserIdentity`; a session that acts for none carries none (the **architecture** skill's user tokens). Acting for another organization takes a new token from Identity, proved by the refresh token.
+- The token names the organization its session acts for in `org`, an optional `organizationID` on `UserIdentity`; a session that acts for none carries none (the **authentication** skill's payload). Acting for another organization takes a new token from Identity, proved by the refresh token.
 - `PostgresSettings.user(_:)` binds `app.caller_organization_id` beside `app.caller_user_id`, only when the identity names an organization.
 - The table's policy is `organization_isolation`, the tenant policy's predicate over the column that names the organization (`branch_id`). A table that users and organizations both own rows of, as `loans` is a member's and a branch's, carries both policies.
 - A policy may reach its tenant through the table that links them, with the state that makes the link one: `USING (EXISTS (SELECT 1 FROM memberships WHERE … AND status = 'active'))`. It still reads no role.
