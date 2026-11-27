@@ -129,7 +129,7 @@ package struct AdministratorRequestContext: ChildRequestContext {
 
 - A child context's throwing initializer is the check: a handler that takes `AdministratorRequestContext` never re-tests the role.
 - The administrator check happens at the verb, in the context, never by a path prefix.
-- Only administrators have a context of their own. A route for another role, such as a librarian's, is in the caller tier, and the use case behind it refuses the wrong role as `403` (the **use-cases** skill's authorization): a context per role would copy the domain's rules into the gateway.
+- Only administrators have a context of their own. A route for another role, such as a librarian's, is in the caller tier, and the use case behind it refuses the wrong role as `403` (the **architecture** skill's authorization): a context per role would copy the domain's rules into the gateway.
 - A route whose bearer token isn't an access token, such as the refresh token a refresh, sign-out or change of organization presents, stays in the no-caller tier: `BearerAuthenticationMiddleware` refuses any bearer token it can't verify. Sign-in, with Basic credentials or a body, is in the no-caller tier too, since there is no caller yet.
 
 ## The router
@@ -235,7 +235,7 @@ package struct LoanController: Sendable {
 - A handler makes one upstream call. An answer that needs another service's data is the owning service's to assemble, through its port and a batch read for a list (the **grpc** skill's clients for Core's ports), so the gateway never joins two services' answers.
 - A route belongs to the controller of the resource it answers with, whatever its path: `books/:id/loans` is `LoanController`'s, registered by the router under `books`.
 - A create reads its key from the IETF `Idempotency-Key` header, never a body field, with `requireIdempotencyKey()`, an extension on `HTTPFields` in `Schemas/Shared/` that answers `400` for a request without it.
-- A read of a resource that people edit answers its `etag` as the `ETag` header too, and an update reads it from `If-Match` with `requireIfMatch()`, beside `requireIdempotencyKey()`, which answers `400` without it (the **use-cases** skill's transactions).
+- A read of a resource that people edit answers its `etag` as the `ETag` header too, and an update reads it from `If-Match` with `requireIfMatch()`, beside `requireIdempotencyKey()`, which answers `400` without it (the **architecture** skill's transactions).
 - A query value that is present and malformed answers `400`, like a malformed body; only an absent one takes the service's default.
 - The caller's own routes send no user id upstream: the forwarded token names the caller.
 - A route's path and method come from the feature's research (the **architecture** skill's building the established way).

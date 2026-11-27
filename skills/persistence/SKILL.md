@@ -33,7 +33,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Prerequisites
 
-- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose repositories and scopes its adapters implement; the **lifecycle** skill, whose composition roots build its clients; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
+- The **architecture** skill, whose targets and stack this skill builds on and whose repositories and scopes its adapters implement; the **executable** skill, whose composition roots build its clients; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 

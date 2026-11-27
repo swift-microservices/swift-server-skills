@@ -7,7 +7,7 @@ description: Makes Swift server processes observable. Use when setting up loggin
 
 ## Purpose
 
-Decides what a process reports about itself: its logging system and what a log line may hold, its metrics and traces and how each hop continues its caller's trace, and the health its probes read. How a use case logs its outcomes is the **use-cases** skill's; the section of each root that bootstraps these is the **lifecycle** skill's.
+Decides what a process reports about itself: its logging system and what a log line may hold, its metrics and traces and how each hop continues its caller's trace, and the health its probes read. How a use case logs its outcomes is the **architecture** skill's; the section of each root that bootstraps these is the **executable** skill's.
 
 ## Examples
 
@@ -32,7 +32,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 Each serve process reports its health over gRPC, and the gateway over HTTP, so the deployment sends traffic only to a process that's up:
 
-- Serve registers grpc-swift-extras' `HealthService` (`grpc.health.v1`) beside its services and marks the server serving as it builds it (the **lifecycle** skill's composition root). No interceptor but `InternalCallerInterceptor`, which passes it, applies to its descriptor, so a probe needs no token.
+- Serve registers grpc-swift-extras' `HealthService` (`grpc.health.v1`) beside its services and marks the server serving as it builds it (the **executable** skill's composition root). No interceptor but `InternalCallerInterceptor`, which passes it, applies to its descriptor, so a probe needs no token.
 - The gateway answers `GET /health` with `200 OK`, outside `/v1` and every tier, on a route registered before the router's middleware, which applies only to the routes added after it (the **hummingbird** skill's gateway's root).
 - Health reports the process, never its dependencies: a status that followed Postgres or an upstream would mark every replica unhealthy when one dependency fails, and the platform would restart them all at once.
 - The worker serves nothing and has no health check; Temporal shows whether it polls, and a consumer's lag whether it consumes (the **events** skill's worker).
@@ -44,7 +44,7 @@ Each serve process reports its health over gRPC, and the gateway over HTTP, so t
 
 ## Prerequisites
 
-- The **lifecycle** skill, whose composition roots bootstrap logging and observability, and the **code-style** skill, which every file in `Sources/` follows.
+- The **executable** skill, whose composition roots bootstrap logging and observability, and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 

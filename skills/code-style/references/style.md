@@ -23,7 +23,7 @@ The bar is the sample code in Apple's WWDC sessions: small types named for their
 - No workarounds: no `Result` juggling, flags that steer control flow, `try?` that hides a failure, nested `do` inside a `catch`, force unwraps or `as!`.
 - `guard` for refusals and unwrapping, with the `else` doing one thing. `switch` over every case of an enum outcome; `if case` only when one case matters.
 - Names say what a value is: `activeLoans`, `isMarkedOverdue`, `catalogConfig`; never `result`, `data`, `flag` or a type's name.
-- Numbers are named where they belong (the **use-cases** skill's domain models), never an inline literal in a workflow or use case: `ActivityOptions.notification`, `LoanPolicy.maximumActiveLoans`, `EmailAddress.maximumLength`.
+- Numbers are named where they belong (the **architecture** skill's domain models), never an inline literal in a workflow or use case: `ActivityOptions.notification`, `LoanPolicy.maximumActiveLoans`, `EmailAddress.maximumLength`.
 - `// MARK: -` names the sections of a composition root and the groups inside a type: a service's RPCs by audience, a router builder's tiers, an activity container's steps.
 - Code that a reader would otherwise check twice gets a one-line comment with the reason: a business rule, an ordering constraint, a safety property. A comment never narrates the next line.
 
@@ -43,7 +43,7 @@ let rows = try await connection.execute(statement, logger: logger)
 ## Errors
 
 - A use case declares its error with typed throws: `async throws(BorrowBookUseCaseError) -> Loan`. Repositories, ports, clients and handlers use untyped `throws`: a driver throws errors the domain doesn't name, and a repository's `XRepositoryError` carries the few it does.
-- A use case maps the errors of its repositories and ports with `do` and one `catch` per case: `catch CatalogClientError.unavailable { throw .catalogUnavailable }`. The order and the final `catch` are in the **use-cases** skill's body of a use case.
+- A use case maps the errors of its repositories and ports with `do` and one `catch` per case: `catch CatalogClientError.unavailable { throw .catalogUnavailable }`. The order and the final `catch` are in the **architecture** skill's body of a use case.
 - An adapter that calls a use case, a handler, an activity or an event handler, maps the use case's typed error with one `do` and one `catch` whose `switch error` covers every case, with no `default`, so a case added to the error fails its build (the **grpc** skill's handler). Swift 6.4 infers the `do`'s thrown type from the use case's call; spelling it, `do throws(XUseCaseError)`, is allowed and never required.
 - In a use case, a handler and an activity, the `do` holds the whole path, from the first step of the work through its `return`. Only refusals come before it: requiring the caller, converting the request, checking input that needs no data.
 - There, each `catch` ends its own path, by throwing or by returning what its case means (`nil` for `notFound`). Nothing is declared before the `do` for a `catch` to fill in, and no code follows the `do`.

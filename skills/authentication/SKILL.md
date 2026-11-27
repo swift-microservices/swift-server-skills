@@ -21,7 +21,7 @@ Each layer refuses what it can see; the use case decides.
 |---|---|
 | The gateway's tier | A valid token where the route needs a caller; the role where it needs an administrator, and no other role |
 | The handler | `requireUser()` where the RPC acts for a caller, before converting the request |
-| The use case | The rule: the role, the resource's ownership and state (the **use-cases** skill's authorization) |
+| The use case | The rule: the role, the resource's ownership and state (the **architecture** skill's authorization) |
 | Row-level security | The tenant: a caller's transaction sees only the caller's rows (the **persistence** skill's row-level security) |
 
 - Every layer but the use case is defense in depth. A rule that exists only in the gateway or only in a policy is missing from the domain.
@@ -36,7 +36,7 @@ Each layer refuses what it can see; the use case decides.
 ## Prerequisites
 
 - swift-authentication, swift-authentication-jwt, swift-authentication-grpc and swift-authentication-hummingbird, at the versions the **architecture** skill's stack gives.
-- The **architecture** and **use-cases** skills, whose shapes this skill builds on; **lifecycle**, whose roots build the issuer and the verifiers; **delivery**, whose Verify ends every change; **persistence**, for Identity's tables and Valkey; **hummingbird**, for the tiers; **grpc**, for the interceptors and status codes; and **code-style**, which every file in `Sources/` follows.
+- The **architecture** skill, whose shapes this skill builds on; **executable**, whose roots build the issuer and the verifiers; **delivery**, whose Verify ends every change; **persistence**, for Identity's tables and Valkey; **hummingbird**, for the tiers; **grpc**, for the interceptors and status codes; and **code-style**, which every file in `Sources/` follows.
 
 ## Available Scripts
 
@@ -97,7 +97,7 @@ A route or RPC that needs a caller, a role or a tenant.
 ```
 - [ ] The route's tier (the hummingbird skill's request contexts and tiers)
 - [ ] The handler's requireUser() before converting the request (Authorization in layers, above)
-- [ ] The use case's rule: the role, the resource's ownership and state (the use-cases skill's authorization)
+- [ ] The use case's rule: the role, the resource's ownership and state (the architecture skill's authorization)
 - [ ] Row-level security under the tenant's rows (the persistence skill's row-level security)
 - [ ] Another user's resource answers as a missing one does
 - [ ] The delivery skill's Verify

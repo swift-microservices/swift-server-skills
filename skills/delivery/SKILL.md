@@ -75,7 +75,7 @@ Both CI pipelines build every product, library and executable, and fail when one
 What every platform's deploy does, whatever runs it:
 
 - CI publishes each commit's image once, by its commit, and every environment deploys it by its digest.
-- Each command runs as its own process (the **lifecycle** skill's commands): `loans migrate` at one replica, alone holding the owner's login (the **persistence** skill's Postgres logins), then `loans serve` and `loans worker run`.
+- Each command runs as its own process (the **executable** skill's commands): `loans migrate` at one replica, alone holding the owner's login (the **persistence** skill's Postgres logins), then `loans serve` and `loans worker run`.
 - `migrate` runs to completion: serve and the worker deploy only once migrate's container of the new image exits 0, and a failed migration stops the deploy with serve and the worker on the previous image (the **persistence** skill's migrations). Nothing restarts a migrate that exited.
 - Each other process waits for the one before it to run, and to pass its health check where it has one (the **observability** skill's health).
 - Staging deploys each push to `main`; production deploys by hand, promoting the image staging ran for a commit, so it runs only what staging ran.

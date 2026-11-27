@@ -1,21 +1,18 @@
----
-name: use-cases
-description: Writes a Swift service's use cases. Use when adding or changing a use case, a domain model or error, a repository protocol or write command, a port to another service or provider, a transaction, or a rule on who may run an operation. Builds on swift-persistence's Database with typed throws, a scope per use case and ports as protocols, so Core tests over mocks. Not for app view models or SwiftUI state. Applies even when the user only says business logic or domain.
----
+# Use cases
 
-# Use Cases
+How a service's Core decides: a use case's files, its body, who may run it, and what it logs. What it works with is in [models.md](models.md), its transactions in [transactions.md](transactions.md), and the steps the system runs in [system-use-cases.md](system-use-cases.md). The stores, transports and workflows behind its protocols are the **persistence**, **grpc**, **events** and **temporal** skills'.
 
-## Purpose
+Examples are Loans' `BorrowBookUseCase` for a use case's files and body, the administrators' `ListAllLoans`, the system use case `MarkLoanOverdue`, and the `CatalogClient` port.
 
-Decides how a service's Core reads: what it knows (domain models), what it decides (use cases), and what it needs from outside (repositories and ports), with no knowledge of how any of them is reached, and the transactions and authorization of each use case. Where Core sits among a service's targets, what it may import and its folders are the **architecture** skill's; the stores, transports and workflows behind its protocols are the **persistence**, **grpc**, **events** and **temporal** skills'.
-
-## Examples
-
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' `BorrowBookUseCase` for a use case's files and body, the administrators' `ListAllLoans`, the system use case `MarkLoanOverdue`, and the `CatalogClient` port.
+## Contents
+- A use case
+- The body of a use case
+- Authorization
+- Logging
 
 ## A use case
 
-There is one use case per operation: one per RPC, and one per database step an activity or an event handler runs (`MarkLoanOverdue`, `RecordBookBorrow`). A read that `XService` offers anyone and `XInternalService` offers other processes, with the same input and answer, is one use case both services hold, such as Catalog's `GetBook`. Its five files, four when it takes no input, are these (the **architecture** skill's files):
+There is one use case per operation: one per RPC, and one per database step an activity or an event handler runs (`MarkLoanOverdue`, `RecordBookBorrow`). A read that `XService` offers anyone and `XInternalService` offers other processes, with the same input and answer, is one use case both services hold, such as Catalog's `GetBook`. Its five files, four when it takes no input, are these ([files](conventions.md#files)):
 
 ```swift
 package protocol BorrowBookUseCaseProtocol: Sendable {
@@ -38,7 +35,7 @@ package protocol BorrowBookUseCaseScope: Sendable {
 }
 ```
 
-with its error ([errors](references/models.md#errors)) and the implementation below.
+with its error ([errors](models.md#errors)) and the implementation below.
 
 - A use case is `<Operation>UseCase`, its RPC's verb and noun, with `…UseCaseProtocol`, `…UseCaseInput`, `…UseCaseError` and `…UseCaseScope` beside it; a system use case is its step's verb and noun (`MarkLoanOverdueUseCase`), and the same effect for administrators adds `ByAdministrator` (`MarkLoanOverdueByAdministratorUseCase`). Two use cases that share steps each spell them out; what they share in storage is one repository method.
 - `callAsFunction` takes `subject: UserIdentity` first when its RPC requires a caller ([authorization](#authorization)), then `input:` when the request carries values. A use case that needs neither takes neither.
@@ -184,7 +181,7 @@ The body reads in the order the requirement states it: refuse what needs no data
 - **A role.** Where a role other than administrator may act, such as a librarian, the use case checks `subject.role` before anything else and throws `forbidden`, as an administrators' does. A role held at an organization unwraps it in the same `guard`, as `ListBranchLoans` begins: `guard subject.role == .librarian, let branchID = subject.organizationID else { … }`. It runs on the tenant database when the rows it touches are its tenant's (the **persistence** skill's organization tenants), and on the internal database otherwise.
 - **Administrators.** The use case checks the role before anything else, then runs on the internal database in a service with tenant tables. The gateway's `AdministratorRequestContext` refuses earlier; the use case's check is the rule.
 - **Internal callers.** The use case takes the user it acts for in its input; `InternalCallerInterceptor` admitted the calling process by its certificate.
-- **The system.** A [system use case](references/system-use-cases.md) acts for no caller and runs on the worker's database, or on the internal database when a short-lived command runs it (the **lifecycle** skill's commands), whose scope then adopts its scope protocol too.
+- **The system.** A [system use case](system-use-cases.md) acts for no caller and runs on the worker's database, or on the internal database when a short-lived command runs it (the **executable** skill's commands), whose scope then adopts its scope protocol too.
 
 ```swift
 package func callAsFunction(
@@ -216,34 +213,3 @@ package func callAsFunction(
 - A refusal is logged where it's thrown, inside the transaction's closure included, so no `catch` exists only to log one. `info` follows the transaction's return: inside the closure the change can still roll back.
 - Messages are short sentences: `Book borrowed`, `Borrowing refused: no such book`, `Borrowing failed: unknown error`.
 - `error` holds the error's description (the **code-style** skill's errors).
-
-## Troubleshooting
-
-- A remote call inside `withTransaction` holds a pooled connection for as long as the call waits, so a slow upstream drains the pool and every request stalls ([transactions](references/transactions.md)).
-- A rule over a count, such as the loan limit, without the lock lets two concurrent requests both pass: `SELECT … FOR UPDATE` locks only rows that already exist ([transactions](references/transactions.md)).
-
-## Prerequisites
-
-- The **architecture** skill, which places Core among a service's targets and sets what it may import, and the **code-style** skill, which every file in `Sources/` follows.
-
-## Available Scripts
-
-None of its own: the **architecture** skill's `scripts/check_boundaries.sh` checks Core's imports, ports and use case protocols, and the **delivery** skill's Verify builds and tests.
-
-## Limitations
-
-- A use case's tests and mocks are the **testing** skill's; the statements behind a repository the **persistence** skill's.
-
-## References
-
-Read a reference only when the task reaches its row.
-
-| Reference | Read when |
-|---|---|
-| [models.md](references/models.md) | A domain model, an error, a repository or its command, a page type, or a port |
-| [transactions.md](references/transactions.md) | A transaction: locks, conditional writes, versions, idempotent creates, work after the commit |
-| [system-use-cases.md](references/system-use-cases.md) | A step an activity or an event handler runs, or one effect for both a person and the system |
-
-## Instructions
-
-This skill has no checklist of its own. The **architecture** skill's Add a service and Add an operation name it at their XCore lines, and the **temporal** and **events** skills' checklists at their system use cases: read the reference the line reaches there, and finish with the **delivery** skill's Verify.

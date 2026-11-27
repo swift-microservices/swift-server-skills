@@ -27,7 +27,7 @@ Each service's database has an owner and a role per purpose (the **architecture*
 | Owner | `migrate` and `build-indexes`, for migrations and indexes only ([Postgres logins](transport.md#postgres-logins)) | Everything; bypasses row-level security | none |
 | `<x>_service` | `serve`, for anyone's and the caller's own RPCs | Tenant tables narrowed to the bound caller; untenanted tables whole | `Postgres<X>Scope` |
 | `<x>_internal` | `serve`, for administrators' and internal RPCs, anyone's that reach tenant rows with no caller bound, and a caller's that must reach rows outside the caller's tenant, such as adding someone who isn't a member yet | Every row, through its own policy | `Postgres<X>InternalScope` |
-| `<x>_worker` | `worker run`, for system use cases (the **use-cases** skill) | Every row, through its own policy | `Postgres<X>WorkerScope` |
+| `<x>_worker` | `worker run`, for system use cases (the **architecture** skill's) | Every row, through its own policy | `Postgres<X>WorkerScope` |
 
 `internal` in a role's name says no single tenant is bound: the use case confines the work, where a policy can't. It isn't the `Internal` of `XInternalService`, which says who calls; an administrators' RPC runs on the internal role too.
 
@@ -122,7 +122,7 @@ CREATE POLICY organization_isolation ON loans FOR SELECT
 - A policy may reach its tenant through the table that links them, with the state that makes the link one: `USING (EXISTS (SELECT 1 FROM memberships WHERE … AND status = 'active'))`. It still reads no role.
 - `USING` alone also checks what a statement writes, so a tenant writes only its own rows. A policy that only lets a tenant read is `FOR SELECT`. A table every caller reads and one organization writes carries `everyone_read FOR SELECT USING (true)` beside its tenant policy.
 - Policies combine with `OR`: a role's `USING (true)` widens only that role, and a session acting for an organization reaches the organization's rows through the caller's own use cases too. A caller's own list names the user in its `WHERE` (`LoansByUserIDStatement`), and where the organization's policy lets it write, so does each of the caller's own writes.
-- The use case reads the organization from `subject`, never from its input (the **use-cases** skill's authorization).
+- The use case reads the organization from `subject`, never from its input (the **architecture** skill's authorization).
 
 ## Repositories and statements
 
@@ -177,7 +177,7 @@ struct CreateLoanStatement: PostgresPreparedStatement {
 - A state transition is one statement whose `WHERE` names the states the row may leave: `UPDATE loans SET status = 'returned' WHERE id = $1 AND status <> 'returned' RETURNING …`. No row back means the row isn't in a state it may leave, such as a loan another transaction returned first, and the repository returns `nil` (`markReturned(id:) -> Loan?`). The method or command names only the destination; a read, a decision in Swift and an unconditional write never stand in for it.
 - The `WHERE` names the source states, never the destination, so a repeat of the same transition finds no row. A transition that a stored value guards names that value too: `markOverdue(id:)` runs `UPDATE loans SET status = 'overdue' WHERE id = $1 AND status = 'active' AND due_date <= now() RETURNING …`, so a loan extended after its run woke stays active.
 - A transition that also writes other columns, or that returns the row to a state it may leave again, keeps each of those writes repeat-safe on its own: it sets a value, never adds to one.
-- A write that returns its row takes the first of `RETURNING`'s rows. A stored value its type refuses to decode throws the decoding error, which propagates like a driver's (the **use-cases** skill's errors).
+- A write that returns its row takes the first of `RETURNING`'s rows. A stored value its type refuses to decode throws the decoding error, which propagates like a driver's (the **architecture** skill's errors).
 - A delete is conditional like any transition: its `WHERE` names the row and, on a role that sees every row, its tenant, and it returns the deleted row or `nil`. A read, an ownership check in Swift and a delete by id never stand in for it.
 - Ids default in the database (`uuidv7()` on Postgres 18 and later), as do creation and update dates; commands carry neither.
 
@@ -267,7 +267,7 @@ package enum LoansMigrations {
 ```
 
 - The executable's `Database/Migrations.swift` reads the names from configuration, adds the list with `add(contentsOf:)` and applies it with `options: .ignoreUnknownMigrations`, so a rolled-back image starts on a schema holding migrations its list lacks instead of refusing to start. The list is append-only: postgres-migrations refuses a reordered list, and an applied migration is never edited or renamed.
-- `migrate` applies them over a short-lived client, `PostgresClient.withClient(configuration:logger:operation:)` (the **lifecycle** skill's commands).
-- Every pending migration applies in one transaction, which holds each lock it takes until the last migration commits. An index on a table that already holds many rows is built with `CREATE INDEX CONCURRENTLY`, which can't run in a transaction and doesn't block writes: XPostgres lists those in `Migrations/LoansIndexes.swift`, and `loans build-indexes` runs each as `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, first dropping one that an interrupted build left invalid (the **lifecycle** skill's commands).
-- A backfill of existing rows is never a migration: it's a short-lived command on the internal role (the **lifecycle** skill's commands) that updates in batches by id, each batch its own transaction, between the deploy that adds the column and the one that relies on it.
+- `migrate` applies them over a short-lived client, `PostgresClient.withClient(configuration:logger:operation:)` (the **executable** skill's commands).
+- Every pending migration applies in one transaction, which holds each lock it takes until the last migration commits. An index on a table that already holds many rows is built with `CREATE INDEX CONCURRENTLY`, which can't run in a transaction and doesn't block writes: XPostgres lists those in `Migrations/LoansIndexes.swift`, and `loans build-indexes` runs each as `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, first dropping one that an interrupted build left invalid (the **executable** skill's commands).
+- A backfill of existing rows is never a migration: it's a short-lived command on the internal role (the **executable** skill's commands) that updates in batches by id, each batch its own transaction, between the deploy that adds the column and the one that relies on it.
 - One process migrates, before serve and the worker start: postgres-migrations takes no lock, so processes that apply at once race and all but one fail (the **delivery** skill's deployment contract).

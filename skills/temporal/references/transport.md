@@ -1,6 +1,6 @@
 # Transport
 
-How each process reaches Temporal: the client that serve's use cases and the worker hold, the worker, how both connect as the plan answers, namespaces and task queues, the keys the SDK's readers require, and both in the `ServiceGroup`. Where the client and the worker are built is the **lifecycle** skill's composition roots.
+How each process reaches Temporal: the client that serve's use cases and the worker hold, the worker, how both connect as the plan answers, namespaces and task queues, the keys the SDK's readers require, and both in the `ServiceGroup`. Where the client and the worker are built is the **executable** skill's composition roots.
 
 ## Contents
 - The client
@@ -18,7 +18,7 @@ How each process reaches Temporal: the client that serve's use cases and the wor
 
 ## The worker
 
-`x worker run` builds the worker in its own root (the **lifecycle** skill's worker's root):
+`x worker run` builds the worker in its own root (the **executable** skill's worker's root):
 - It registers every workflow of the service, and every activity of their containers: `LoanActivities(…).allActivities`.
 - It connects to Postgres as the worker role (the **persistence** skill's database roles).
 - The SDK's reader leaves `gracefulShutdownPeriod` at zero, which cancels in-flight activities at every deploy and retries them, repeating their effects. The root sets it from `temporal.worker.gracefulShutdownPeriodSeconds`, defaulting to the longest activity's `startToCloseTimeout` (30), and the deployment's stop timeout exceeds it.
@@ -72,5 +72,5 @@ A release of the SDK may require another key, which reading its readers' source 
 
 ## Lifecycle
 
-- `TemporalClient` and `TemporalWorker` are each a `Service`: each runs in its root's one `ServiceGroup`, after the certificate reloaders and database clients it depends on (the **lifecycle** skill's ServiceGroup).
+- `TemporalClient` and `TemporalWorker` are each a `Service`: each runs in its root's one `ServiceGroup`, after the certificate reloaders and database clients it depends on (the **executable** skill's ServiceGroup).
 - The worker applies the service's schedules before its group runs ([recurring work](workflows.md#recurring-work)).

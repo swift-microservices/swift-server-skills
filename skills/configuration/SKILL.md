@@ -7,7 +7,7 @@ description: Configures Swift server processes. Use when adding a setting, an en
 
 ## Purpose
 
-Decides how a process reads its configuration: the one `ConfigReader` each composition root builds, its providers, the defaults a deployment overrides, the readers that turn keys into typed values, and the keys' names. Which roots read it, and in which section, are the **lifecycle** skill's; how a secret reaches the process is the **security** skill's.
+Decides how a process reads its configuration: the one `ConfigReader` each composition root builds, its providers, the defaults a deployment overrides, the readers that turn keys into typed values, and the keys' names. Which roots read it, and in which section, are the **executable** skill's; how a secret reaches the process is the **security** skill's.
 
 ## Examples
 
@@ -77,7 +77,7 @@ extension LoanPolicy {
 }
 ```
 
-- A reader maps keys to values and nothing else: it takes no `Logger` and no callback. The root sets those on the value the reader returns, as Serve does (the **lifecycle** skill's composition root): `var certificateReloaderConfiguration = try TimedCertificateReloader.Configuration(config: tlsConfig)`, then its `logger` and `onCertificateLoadFailed`.
+- A reader maps keys to values and nothing else: it takes no `Logger` and no callback. The root sets those on the value the reader returns, as Serve does (the **executable** skill's composition root): `var certificateReloaderConfiguration = try TimedCertificateReloader.Configuration(config: tlsConfig)`, then its `logger` and `onCertificateLoadFailed`.
 - A read with a default also returns the default when the supplied value is malformed. A setting that governs security or a business rule (`LoanPolicy`) uses a throwing read, with its standard value in the defaults, so a bad override fails startup.
 - A reader's doc comment lists its keys, their types and defaults, and which name a secret's file.
 - Readers every executable shares are `<Project>Transport`'s and `<Project>Persistence`'s, under these keys, relative to the scopes the roots give them, each with its tuning keys defaulted:
@@ -109,7 +109,7 @@ extension LoanPolicy {
 
 ## Prerequisites
 
-- The **lifecycle** skill, whose composition roots are the only code that reads configuration, and the **code-style** skill, which every file in `Sources/` follows.
+- The **executable** skill, whose composition roots are the only code that reads configuration, and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 
@@ -132,6 +132,6 @@ A value an operator or a deployment sets.
 - [ ] Its reader: the library's own, read from its source for the resolved release, or Type+ConfigReader.swift with its keys in its doc comment (Readers)
 - [ ] A deployment's layout or a tuning value in InMemoryProvider.applicationDefaults; a host of another system or a secret left required (Defaults)
 - [ ] A secret as a file whose path is the key (the security skill's secrets)
-- [ ] The value built in the root's section for its type, and passed down as a typed value (the lifecycle skill's composition root)
+- [ ] The value built in the root's section for its type, and passed down as a typed value (the executable skill's composition root)
 - [ ] The delivery skill's Verify
 ```

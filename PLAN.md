@@ -481,18 +481,11 @@ Decided: the drafts for `grpc`, `events` and `testing`, and the changed ones for
 
 #### F1 · Core's shapes
 
-Decided: a `use-cases` skill. Models, errors, repositories and commands, ports, a use case's files and body, system use cases, transactions, authorization and a use case's logging leave `architecture`'s `use-cases.md`. `SKILL.md` holds what every use case needs (its files, its body, authorization, logging); `models.md`, `transactions.md` and `system-use-cases.md` hold the rest. Weighed: keeping them in `architecture` as the application layer of the architecture; rejected because every adapter skill already pointed at them as a topic of their own ("the architecture skill's authorization", "transactions", "errors"), and `architecture` was 3,500 tokens before its references.
-
-```swift
-// The use-cases skill owns this shape; architecture only places its five files in UseCases/<Name>/.
-package protocol BorrowBookUseCaseProtocol: Sendable {
-    func callAsFunction(subject: UserIdentity, input: BorrowBookUseCaseInput) async throws(BorrowBookUseCaseError) -> Loan
-}
-```
+Decided in review: use case design stays in `architecture`. Zaid: "use case design should be part of architecture skill". `architecture`'s references hold it in four files: `use-cases.md` (a use case's files, its body, authorization, logging), `models.md` (domain models, errors, repositories and commands, ports, and their names), `transactions.md` and `system-use-cases.md`; its Troubleshooting takes the two transaction gotchas. The overnight draft had made them a `use-cases` skill, because the adapter skills pointed at them as a topic of their own.
 
 #### F2 · The executable
 
-Decided: three skills from `composition.md`. `lifecycle` (commands, composition roots and their sections, the `ServiceGroup`, graceful shutdown; `roots.md` holds Serve's, Migrate's and the worker's roots), `configuration` (providers, defaults, readers and keys), and `observability` (logging setup, metrics and tracing, health). The gateway's root moves to `hummingbird`'s `transport.md`, beside the upstream clients it builds, and the worker's graceful shutdown rule to `temporal`'s `transport.md`. Weighed: one `executable` skill holding all of `composition.md` (one load, 420 lines); rejected because each is a technology users ask about by name (swift-configuration, swift-otel, swift-service-lifecycle), and most tasks need only one of them.
+Decided: three skills from `composition.md`. `executable` (commands, composition roots and their sections, the `ServiceGroup`, graceful shutdown; `roots.md` holds Serve's, Migrate's and the worker's roots), `configuration` (providers, defaults, readers and keys), and `observability` (logging setup, metrics and tracing, health). The gateway's root moves to `hummingbird`'s `transport.md`, beside the upstream clients it builds, and the worker's graceful shutdown rule to `temporal`'s `transport.md`. Weighed: one `executable` skill holding all of `composition.md` (one load, 420 lines); rejected because each is a technology users ask about by name (swift-configuration, swift-otel, swift-service-lifecycle), and most tasks need only one of them.
 
 #### F3 · Verify, the build script and Prepare for production
 
@@ -500,11 +493,11 @@ Decided: they move to `delivery`. Verify runs the gate locally, which `delivery`
 
 #### F4 · Names
 
-Decided: each skill names what it owns, in a Naming section: `use-cases` (in `models.md`), `grpc`, `persistence`, `temporal`, `events`, `hummingbird`, `configuration` (Keys) and `observability` (labels and metadata keys); `testing`, `security` and `delivery` each take their one name as a bullet. `architecture`'s `conventions.md` keeps the names of services, packages, targets, products and conversion files, and the folders of a service's targets.
+Decided: each skill names what it owns, in a Naming section: `architecture`'s `models.md` (a use case and its models), `grpc`, `persistence`, `temporal`, `events`, `hummingbird`, `configuration` (Keys) and `observability` (labels and metadata keys); `testing`, `security` and `delivery` each take their one name as a bullet. `architecture`'s `conventions.md` keeps the names of services, packages, targets, products and conversion files, and the folders of a service's targets.
 
 #### F5 · Descriptions
 
-Decided: the four new descriptions as written in each `SKILL.md`; `architecture`'s drops use cases, repositories, configuration and graceful shutdown and claims adding an operation across packages and placing files; `delivery`'s adds verifying a change and preparing for production.
+Decided: the three new descriptions as written in each `SKILL.md`; `architecture`'s drops configuration and graceful shutdown and claims adding an operation across packages, placing files, and writing a use case, domain model, error, repository or port; `delivery`'s adds verifying a change and preparing for production.
 
 ---
 
@@ -945,11 +938,11 @@ The agent fills this in as Zaid answers. Never edit a row he has answered unless
 | C8 | Transport settings | `transport.md` in grpc, temporal, hummingbird, persistence and events; a new `security` skill for the trust model, mutual TLS, certificates, internal callers and secrets | 2026-11-27 | Zaid: "Each skill, which has transport configuration, should have a unified … transport.md … communicate with a new skill called security" |
 | C9 | Webhooks | Removed from every skill | 2026-11-27 | "Webhooks are app-specific stuff and part of the app or the developer's decision, so they should simply go away." |
 | C10 | security's description and checklists | The draft; no checklist of its own; architecture and hummingbird drop webhooks and mTLS from theirs | 2026-11-27 | |
-| F1 | Core's shapes | A `use-cases` skill, with `models.md`, `transactions.md`, `system-use-cases.md` | 2026-11-27 | Made overnight at Zaid's request, for review in the pull request |
-| F2 | The executable | `lifecycle`, `configuration` and `observability` skills; the gateway's root to `hummingbird` | 2026-11-27 | Made overnight, for review |
-| F3 | Verify, the build script, Prepare for production | All three to `delivery`; reverses S2 | 2026-11-27 | Made overnight, for review |
-| F4 | Names | Each skill names what it owns; `architecture` keeps services, packages, targets, products and folders | 2026-11-27 | Made overnight, for review |
-| F5 | Descriptions | As written in each `SKILL.md` | 2026-11-27 | Made overnight, for review |
+| F1 | Core's shapes | In `architecture`: `use-cases.md`, `models.md`, `transactions.md`, `system-use-cases.md` | 2026-11-27 | Zaid, in review: "use case design should be part of architecture skill" |
+| F2 | The executable | `executable`, `configuration` and `observability` skills; the gateway's root to `hummingbird` | 2026-11-27 | Approved in review: "Okay good"; the drafted `lifecycle` renamed `executable` by card, for the target it writes |
+| F3 | Verify, the build script, Prepare for production | All three to `delivery`; reverses S2 | 2026-11-27 | Approved in review: "Okay good." |
+| F4 | Names | Each skill names what it owns; `architecture` keeps services, packages, targets, products and folders | 2026-11-27 | Approved in review: "Okay good" |
+| F5 | Descriptions | As written in each `SKILL.md` | 2026-11-27 | Approved in review: "Good enough" |
 | M1 | What a module is | | | |
 | M2 | A module's public API; target names | | | |
 | M3 | Packaging: supported layouts; the proposed one | | | |

@@ -1,3 +1,0 @@
-interface:
-  display_name: "Use Cases"
-  short_description: "Write a Swift service's use cases, models and ports"

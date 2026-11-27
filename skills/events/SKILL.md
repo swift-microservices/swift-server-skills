@@ -182,7 +182,7 @@ package struct LoanEventHandler: EventHandler {
 
 ## The worker
 
-A service's events run in its worker process (the **lifecycle** skill's commands): the relay when it publishes, and an `EventConsumer` per topic it consumes. Catalog has no workflows, so its worker builds no Temporal worker. Loans' worker root adds:
+A service's events run in its worker process (the **executable** skill's commands): the relay when it publishes, and an `EventConsumer` per topic it consumes. Catalog has no workflows, so its worker builds no Temporal worker. Loans' worker root adds:
 
 ```swift
 // MARK: - Events
@@ -219,7 +219,7 @@ let loanEvents = EventConsumer(
 )
 ```
 
-- A producer comes before its relay, and a `KafkaConsumer` before its `EventConsumer`, both after the database clients they use, so the relay stops before its producer flushes, and the handler before its consumer leaves the group (the **lifecycle** skill's ServiceGroup).
+- A producer comes before its relay, and a `KafkaConsumer` before its `EventConsumer`, both after the database clients they use, so the relay stops before its producer flushes, and the handler before its consumer leaves the group (the **executable** skill's ServiceGroup).
 - `<Project>Events`' readers set what the project fixes for every client ([transport](references/transport.md)).
 - The worker serves nothing: swift-kafka-client's `consumer.lag` metric shows whether a consumer keeps up.
 
@@ -238,7 +238,7 @@ let loanEvents = EventConsumer(
 
 ## Prerequisites
 
-- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose system use cases its handlers run; the **lifecycle** skill, whose worker root runs the relay and the consumers; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
+- The **architecture** skill, whose targets and stack this skill builds on and whose system use cases its handlers run; the **executable** skill, whose worker root runs the relay and the consumers; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
 - The **grpc** skill, whose contract rules every event's message follows.
 
 ## Available Scripts
@@ -268,7 +268,7 @@ A fact other services react to.
 ```
 - [ ] An event, not a workflow or RPC (choosing a mechanism), in the plan's Events
 - [ ] Publisher: its contract, outbox and relay (the outbox)
-- [ ] Each consumer: a system use case safe to run twice (the use-cases skill's system use cases), its handler (consumers)
+- [ ] Each consumer: a system use case safe to run twice (the architecture skill's system use cases), its handler (consumers)
 - [ ] Worker roots (the worker); tests over mocks (the testing skill)
 - [ ] The delivery skill's Verify
 ```

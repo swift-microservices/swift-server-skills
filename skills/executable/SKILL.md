@@ -1,9 +1,9 @@
 ---
-name: lifecycle
+name: executable
 description: Wires and runs a Swift server's executable. Use when adding a command or subcommand, a composition root, a serve process or worker, a short-lived command such as a migration, repair or backfill, graceful shutdown, or a long-running component of the service's own. Builds on swift-argument-parser and swift-service-lifecycle, with every long-lived component in one ServiceGroup per process. Not for app launch or scene lifecycles. Applies even when the user only says main, entry point or shutdown.
 ---
 
-# Lifecycle
+# Executable
 
 ## Purpose
 
@@ -80,7 +80,7 @@ A short-lived operation an operator runs, such as a repair, a backfill or a one-
 
 ```
 - [ ] A subcommand of the executable, never an administrators' RPC, in Sources/X/<Command>/<Command>.swift (Commands)
-- [ ] The system use case it runs (the use-cases skill), on the internal database, whose scope adopts the use case's scope
+- [ ] The system use case it runs (the architecture skill's system use cases), on the internal database, whose scope adopts the use case's scope
 - [ ] Its operands as @Options, passed into the use case's input; a secret read from the file its configuration names
 - [ ] run(): Configuration, Logging, Infrastructure and Composition, its client opened with PostgresClient.withClient (roots.md#a-short-lived-command)
 - [ ] Its result in its log line and exit status; standard output only for a value the operator must read

@@ -7,7 +7,7 @@ description: Runs durable work on Temporal in a Swift server. Use when adding a 
 
 ## Purpose
 
-Decides how durable work runs on Temporal: when work is a workflow, how workflows and activities read, how a use case starts and reaches a run, retries and heartbeats, cancellation, long-lived runs, changing a workflow, recurring work, and how the client and the worker connect. Where Temporal sits in a service's targets is the **architecture** skill's, and the worker's composition root the **lifecycle** skill's.
+Decides how durable work runs on Temporal: when work is a workflow, how workflows and activities read, how a use case starts and reaches a run, retries and heartbeats, cancellation, long-lived runs, changing a workflow, recurring work, and how the client and the worker connect. Where Temporal sits in a service's targets is the **architecture** skill's, and the worker's composition root the **executable** skill's.
 
 ## Examples
 
@@ -35,7 +35,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 ## Prerequisites
 
 - Network access for an XCore with workflows: its build fetches Temporal's sdk-core and its tests the test server (the **architecture** skill's Core's links).
-- The **architecture** skill, whose targets and stack this skill builds on; the **use-cases** skill, whose use cases start and reach runs and whose system use cases activities run; the **lifecycle** skill, whose composition roots build the client and the worker; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
+- The **architecture** skill, whose targets and stack this skill builds on, whose use cases start and reach runs, and whose system use cases activities run; the **executable** skill, whose composition roots build the client and the worker; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 
@@ -43,7 +43,7 @@ None of its own: the **delivery** skill's Verify, with the **architecture** skil
 
 ## Limitations
 
-- A workflow start or signal lost after its commit is recovered only by the client's retry (the **use-cases** skill's transactions).
+- A workflow start or signal lost after its commit is recovered only by the client's retry (the **architecture** skill's transactions).
 
 ## References
 
@@ -67,7 +67,7 @@ Work that waits, retries or spans services.
 - [ ] When the feature has a standard or an open choice, search online (the architecture skill's building the established way), then design it
 - [ ] Design the workflow: waiting, handlers, compensation, versioning (workflows.md#changing-a-workflow)
 - [ ] Each person's change: its use case writes it, then signals the run, or sends an update if only the run decides (workflows.md#reaching-a-run)
-- [ ] XCore: the system use cases its activities run, adopted by the worker scope (the use-cases skill's system use cases)
+- [ ] XCore: the system use cases its activities run, adopted by the worker scope (the architecture skill's system use cases)
 - [ ] XCore/Workflows/<WorkflowName>/: the workflow, its activity container over use case and port protocols, named ActivityOptions (workflows.md, activities.md)
 - [ ] The use case that starts it, holding TemporalClient and the task queue, after its transaction commits, by a deterministic id
 - [ ] Executable: TemporalClient and the task queue into Serve's use cases; the worker group and its Run root (transport.md)

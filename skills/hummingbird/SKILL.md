@@ -25,7 +25,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Prerequisites
 
-- The **architecture** skill, whose packages and stack this skill builds on; the **lifecycle** skill, whose command and root sections the gateway's root follows; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
+- The **architecture** skill, whose packages and stack this skill builds on; the **executable** skill, whose command and root sections the gateway's root follows; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 

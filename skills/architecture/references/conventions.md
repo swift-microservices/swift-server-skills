@@ -1,6 +1,6 @@
 # Conventions
 
-The names of a system's services, packages, targets and products, and the folder each file goes in. Each sibling names what it owns in its own Naming section: the **use-cases** skill a use case and its models, the **grpc** skill a contract's services and RPCs, the **persistence** skill roles, tables and keys, the **temporal** skill workflows, the **events** skill topics, the **hummingbird** skill the gateway's types, and the **configuration** skill keys.
+The names of a system's services, packages, targets and products, and the folder each file goes in. A use case and its models are named in [models.md](models.md#naming), and each sibling names what it owns in its own Naming section: the **grpc** skill a contract's services and RPCs, the **persistence** skill roles, tables and keys, the **temporal** skill workflows, the **events** skill topics, the **hummingbird** skill the gateway's types, and the **configuration** skill keys.
 
 ## Contents
 - Naming

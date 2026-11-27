@@ -67,4 +67,4 @@ let application = Application(router: router, configuration: applicationConfigur
 // observability, certificateReloader, every upstream client, application
 ```
 
-The gateway's root has the same Configuration, Logging and Observability sections as a service's (the **lifecycle** skill's composition root). Its defaults hold `http.server.host` and `http.server.port`; Hummingbird's configuration reader comes from its `ConfigurationSupport` trait.
+The gateway's root has the same Configuration, Logging and Observability sections as a service's (the **executable** skill's composition root). Its defaults hold `http.server.host` and `http.server.port`; Hummingbird's configuration reader comes from its `ConfigurationSupport` trait.

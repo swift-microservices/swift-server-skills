@@ -6,17 +6,16 @@ Every change to a skill ends with [the checks](#after-every-change), repeated un
 
 ## What the skills are for
 
-Fifteen skills, each owning one topic:
+Fourteen skills, each owning one topic:
 
-- `architecture` decides how a Swift backend splits into services and where each piece lives: the plan, the shared `<project>-core` and `<project>-protos` packages, each package's targets and what each may import, who owns what, building a feature the established way, and the names and folders of services, packages, targets and products.
-- `use-cases` decides how Core reads: domain models, errors, repositories and their commands, ports, use cases and system use cases, transactions, authorization and how a use case logs.
+- `architecture` decides how a Swift backend splits into services and where each piece lives: the plan, the shared `<project>-core` and `<project>-protos` packages, each package's targets and what each may import, who owns what, building a feature the established way, the names and folders of services, packages, targets and products, and how Core reads: domain models, errors, repositories and their commands, ports, use cases and system use cases, transactions, authorization and how a use case logs.
 - `code-style` decides how the Swift reads, in any server package or library, and nothing else.
 - `persistence` decides how a service keeps its data in Postgres and Valkey: roles, row-level security and tenants, repositories and statements, pages, pools, migrations and short-lived values.
 - `grpc` decides a service's gRPC surface: contracts, the services it implements, handlers and conversions, pages, status codes, interceptors, clients and transports.
 - `events` decides the facts services publish to Kafka and react to: choosing an event, its contract, the outbox, consumers and the worker.
 - `temporal` decides how durable work runs on Temporal: workflows, activities, starting and reaching runs, changing a workflow, schedules and the worker.
 - `hummingbird` decides the public HTTP API, on Hummingbird: the gateway's OpenAPI document, request contexts and tiers, controllers, errors, versions and upstream clients.
-- `lifecycle` decides how the executable runs: its commands, the composition root each runs and its sections, the `ServiceGroup` and graceful shutdown.
+- `executable` decides how the executable runs: its commands, the composition root each runs and its sections, the `ServiceGroup` and graceful shutdown.
 - `configuration` decides how a process reads its configuration: providers, the defaults a deployment overrides, readers and keys.
 - `observability` decides what a process reports about itself: logging, metrics and traces across every hop, and health.
 - `testing` decides how each package is tested: its test targets, what each proves and over what, and its mocks.
@@ -100,7 +99,7 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
 
 ## Making a change
 
-1. Decide whether it belongs, and in which skill: the split into services, packages, targets, ownership and placement go to `architecture`, Core's models, ports and use cases to `use-cases`, how code reads to `code-style`, Postgres and Valkey to `persistence`, contracts and handlers to `grpc`, Kafka to `events`, workflows to `temporal`, the public HTTP API to `hummingbird`, the executable's commands, roots and `ServiceGroup` to `lifecycle`, configuration to `configuration`, logging, tracing and health to `observability`, tests and mocks to `testing`, TLS, certificates and secrets to `security`, shipping to `delivery`, users and their tokens to `authentication`; one system's detail stays out.
+1. Decide whether it belongs, and in which skill: the split into services, packages, targets, ownership, placement and Core's models, ports and use cases go to `architecture`, how code reads to `code-style`, Postgres and Valkey to `persistence`, contracts and handlers to `grpc`, Kafka to `events`, workflows to `temporal`, the public HTTP API to `hummingbird`, the executable's commands, roots and `ServiceGroup` to `executable`, configuration to `configuration`, logging, tracing and health to `observability`, tests and mocks to `testing`, TLS, certificates and secrets to `security`, shipping to `delivery`, users and their tokens to `authentication`; one system's detail stays out.
 2. Find every place the rule or name appears: `grep -rn "<term>" README.md CLAUDE.md .claude-plugin .codex-plugin .agents skills .github/scripts`.
 3. Edit the rule's home first, then its line in its skill's `SKILL.md`, then that skill's `conventions.md`, then `README.md` when what a skill covers changes. A skill's description lives only in its `SKILL.md`. Keep the plugin's description, version, author, license and keywords identical in the marketplace's entry in `.claude-plugin/marketplace.json` and in `.codex-plugin/plugin.json`.
 4. Run [the checks](#after-every-change).
@@ -151,7 +150,7 @@ A new reference file gets a lowercase name for its topic, never its skill's own 
 
 ## Evals
 
-`evals/` holds the plugin's behavioural tests, in the layout `claude plugin eval` reads: three end-to-end cases, the same three the single skill this plugin replaces was tested with, so the two compare on one set. Planning a clinic booking backend reaches `architecture`; adding a paged list for a branch's librarians crosses `architecture`, `use-cases`, `grpc`, `persistence`, `hummingbird`, `testing` and `delivery`; reviewing a seeded Loans package crosses `architecture`, `code-style`, `use-cases`, `lifecycle` and `security`. Each case's `llm` graders state the rules a good answer follows, and its `tool_used` graders check that the task loads each skill it hands over to.
+`evals/` holds the plugin's behavioural tests, in the layout `claude plugin eval` reads: three end-to-end cases, the same three the single skill this plugin replaces was tested with, so the two compare on one set. Planning a clinic booking backend reaches `architecture`; adding a paged list for a branch's librarians crosses `architecture`, `grpc`, `persistence`, `hummingbird`, `testing` and `delivery`; reviewing a seeded Loans package crosses `architecture`, `code-style`, `executable` and `security`. Each case's `llm` graders state the rules a good answer follows, and its `tool_used` graders check that the task loads each skill it hands over to.
 
 - The suite stays small: a new case replaces one, and needs a gap a run without the plugin shows.
 - Runs are paid, so they run only when asked, once per case, on Sonnet at high effort, with no baseline arm.

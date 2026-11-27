@@ -1,13 +1,13 @@
 ---
 name: architecture
-description: Architects and checks Swift server backends. Use when planning a Swift backend or splitting it into services, adding a service or an operation across its packages, drawing a Swift server's module boundaries, laying out its packages and targets or writing its Package.swift, placing and naming its files, or reviewing a Swift server's architecture. Builds them as gRPC microservices behind a Hummingbird gateway, one Swift package per service, with Postgres row-level security, Valkey and Temporal. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
+description: Architects and checks Swift server backends. Use when planning a Swift backend or splitting it into services, adding a service or an operation across its packages, writing a use case, domain model, error, repository or port, drawing a Swift server's module boundaries, laying out its packages and targets or writing its Package.swift, placing and naming its files, or reviewing a Swift server's architecture. Builds them as gRPC microservices behind a Hummingbird gateway, one Swift package per service, with Postgres row-level security, Valkey and Temporal. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
 ---
 
 # Architecture
 
 ## Purpose
 
-Decides how a Swift backend splits into services and modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, and the folders and names that place every file. What goes inside a target is a sibling's: Core's use cases the **use-cases** skill's, each adapter its technology's skill, the executable the **lifecycle** skill's. A backend built another way, such as a Vapor app or a monolith, keeps its framework, transports and module layout: it takes only the **use-cases** skill's shapes and the **code-style** skill's style, and gRPC, the gateway, Temporal or Kafka only when the user asks to adopt this architecture.
+Decides how a Swift backend splits into services and modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, the folders and names that place every file, and Core's use cases, models and ports. What goes inside the other targets is a sibling's: each adapter its technology's skill, the executable the **executable** skill's. A backend built another way, such as a Vapor app or a monolith, keeps its framework, transports and module layout: it takes only this skill's [use cases](references/use-cases.md) and [models](references/models.md) and the **code-style** skill's style, and gRPC, the gateway, Temporal or Kafka only when the user asks to adopt this architecture.
 
 ## Examples
 
@@ -57,7 +57,7 @@ A service has only the targets it needs, each importing only what [its row](refe
 
 | Concern | Owner |
 |---|---|
-| Business rules, authorization decisions, what an error means | The use case, in XCore (the **use-cases** skill); adapters only convert and delegate |
+| Business rules, authorization decisions, what an error means | The use case, in XCore ([use cases](references/use-cases.md)); adapters only convert and delegate |
 | What a service knows about another's data | A model in an XCore folder named for the owning service (`LoansCore/Catalog/`), never in `Ports/` |
 | Protobuf ↔ domain, HTTP ↔ protobuf | `Protobuf/` in XGRPC and XKafka; the gateway's `Schemas/` |
 | Messages between processes; the public API | `<project>-protos`; the gateway's OpenAPI document |
@@ -76,10 +76,12 @@ Every Swift file in `Sources/` follows the **code-style** skill. Load it before 
 
 - A target that imports a module it reaches only through another dependency, such as `GRPCCore` through `LoansCore`, builds until that dependency drops it, then fails ([Package.swift template](references/packages.md#packageswift-template)).
 - A Foundation trait left on in one package's declaration of a dependency turns it on for the whole graph, since traits unify, and links full Foundation into every binary ([traits and Foundation](references/packages.md#traits-and-foundation)).
+- A remote call inside `withTransaction` holds a pooled connection for as long as the call waits, so a slow upstream drains the pool and every request stalls ([transactions](references/transactions.md)).
+- A rule over a count, such as the loan limit, without the lock lets two concurrent requests both pass: `SELECT … FOR UPDATE` locks only rows that already exist ([transactions](references/transactions.md)).
 
 ## Prerequisites
 
-- The sibling skills **code-style**, which every file in `Sources/` follows; **use-cases**, for Core's models, ports and use cases; **persistence**, for Postgres and Valkey; **grpc**, for contracts and handlers; **events**, for Kafka; **temporal**, for workflows; **hummingbird**, for the gateway; **lifecycle**, **configuration** and **observability**, for the executable; **testing**, for test targets and mocks; **authentication**, for users and their tokens; **security**, for TLS, certificates and secrets; and **delivery**, for Verify and each package's CI, releases and deploys.
+- The sibling skills **code-style**, which every file in `Sources/` follows; **persistence**, for Postgres and Valkey; **grpc**, for contracts and handlers; **events**, for Kafka; **temporal**, for workflows; **hummingbird**, for the gateway; **executable**, for commands, composition roots and shutdown; **configuration**, for settings; **observability**, for logs, metrics, traces and health; **testing**, for test targets and mocks; **authentication**, for users and their tokens; **security**, for TLS, certificates and secrets; and **delivery**, for Verify and each package's CI, releases and deploys.
 
 ## Available Scripts
 
@@ -103,10 +105,14 @@ Read a reference only when the task reaches its row or a checklist names it.
 | [packages.md](references/packages.md) | A package, a target's dependencies, what Core may link |
 | [stack.md](references/stack.md) | A library or version, or whether one links full Foundation |
 | [conventions.md](references/conventions.md) | Naming a service, a package, a target or a product, or placing a file |
+| [use-cases.md](references/use-cases.md) | A use case: its files, its body, its authorization, its logging |
+| [models.md](references/models.md) | A domain model, an error, a repository or its command, a page type, or a port, and their names |
+| [transactions.md](references/transactions.md) | A transaction: locks, conditional writes, versions, idempotent creates, work after the commit |
+| [system-use-cases.md](references/system-use-cases.md) | A step an activity or an event handler runs, or one effect for both a person and the system |
 
 ## Instructions
 
-Copy the task's checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, such as **use-cases** or **delivery**, since its rules aren't in this skill and a line only names it; Add a durable process is the **temporal** skill's checklist, Add an event the **events** skill's, Add the gateway the **hummingbird** skill's, and Prepare for production the **delivery** skill's. A new backend runs Plan a backend, then each Build order line's checklist ([the plan](references/system.md#the-plan)); with no task, propose the next unticked line. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, such as **persistence** or **delivery**, since its rules aren't in this skill and a line only names it; Add a durable process is the **temporal** skill's checklist, Add an event the **events** skill's, Add the gateway the **hummingbird** skill's, and Prepare for production the **delivery** skill's. A new backend runs Plan a backend, then each Build order line's checklist ([the plan](references/system.md#the-plan)); with no task, propose the next unticked line. The `.md` files a checklist names are in `references/`.
 
 ### Plan a backend
 
@@ -142,11 +148,11 @@ A new service.
 - [ ] When the feature has a standard or an open choice, search online (system.md#building-the-established-way), then design it
 - [ ] <project>-protos: XProtos with XService, and XInternalService if processes call in, released and tagged before the service depends on it (the grpc skill's contracts in the protos package)
 - [ ] Package <project>-x from packages.md#packageswift-template, with only the targets the plan names
-- [ ] XCore: models, errors, repositories, ports, a use case per RPC (the use-cases skill)
+- [ ] XCore: models, errors, repositories, ports (models.md), a use case per RPC (use-cases.md)
 - [ ] XPostgres: roles, tables, row-level security, statements, a scope per role (the persistence skill)
 - [ ] XGRPC: proto services over the use cases, conversions, clients for ports (the grpc skill)
-- [ ] XCore's Workflows/ (the temporal skill), XValkey (the persistence skill), XKafka (the events skill), X<Provider> behind its port (the use-cases skill's ports), as the plan needs
-- [ ] X: commands, Migrations over XPostgres' lists, Migrate, Serve with grpc.health.v1, BuildIndexes, and Run with a worker (the lifecycle skill); its defaults and readers (the configuration skill); logging, tracing and health (the observability skill); each internal RPC's callers (the security skill's mutual TLS)
+- [ ] XCore's Workflows/ (the temporal skill), XValkey (the persistence skill), XKafka (the events skill), X<Provider> behind its port (models.md#ports), as the plan needs
+- [ ] X: commands, Migrations over XPostgres' lists, Migrate, Serve with grpc.health.v1, BuildIndexes, and Run with a worker (the executable skill); its defaults and readers (the configuration skill); logging, tracing and health (the observability skill); each internal RPC's callers (the security skill's mutual TLS)
 - [ ] Gateway, once built: routes for the public RPCs (the hummingbird skill)
 - [ ] A test target per module the testing skill lists, over mocks, a file per tested type
 - [ ] The delivery skill's Set up CI/CD, as a service
@@ -161,11 +167,11 @@ An RPC, endpoint or use case.
 - [ ] When the feature has a standard or an open choice, search online (system.md#building-the-established-way), then design it
 - [ ] Contract: the RPC under its audience in XService, or in XInternalService (the grpc skill)
 - [ ] <project>-protos released and tagged; the service and the gateway raise their requirement (packages.md#the-projects-core-package)
-- [ ] XCore: the use case's files; its scope lists only what it touches (the use-cases skill); an event it records (the events skill's outbox)
+- [ ] XCore: the use case's files; its scope lists only what it touches (use-cases.md); its transaction (transactions.md); an event it records (the events skill's outbox)
 - [ ] A workflow run it affects, reached from the use case (the temporal skill's reaching a run)
 - [ ] XPostgres: the scopes of the roles it may run as adopt its scope protocol; its statements, and any migration or index (the persistence skill)
 - [ ] XGRPC: the handler and the input's conversion, every error case mapped (the grpc skill)
-- [ ] Executable: the use case on its role's database, passed to the service (the lifecycle skill's composition root); a new setting (the configuration skill); an internal RPC's callers (the security skill's mutual TLS)
+- [ ] Executable: the use case on its role's database, passed to the service (the executable skill's composition root); a new setting (the configuration skill); an internal RPC's callers (the security skill's mutual TLS)
 - [ ] Gateway, if public, with the hummingbird skill: openapi.yaml first, then the route in its tier; it deploys after the service (the grpc skill's contracts in the protos package)
 - [ ] Tests: the use case's outcomes and the handler's statuses, over mocks (the testing skill)
 - [ ] The delivery skill's Verify
@@ -177,9 +183,9 @@ Reviewing a backend's architecture.
 
 ```
 - [ ] scripts/check_boundaries.sh from each service's and the gateway's root, and the code-style skill's Review code style
-- [ ] Each use case: its files, its authorization and the right database role (the use-cases skill)
+- [ ] Each use case: its files, its authorization and the right database role (use-cases.md)
 - [ ] Each adapter only converts and delegates; every error case is mapped
-- [ ] Each root: configuration read only there, every component in the ServiceGroup in dependency order (the lifecycle skill)
+- [ ] Each root: configuration read only there, every component in the ServiceGroup in dependency order (the executable skill)
 - [ ] Workflows (the temporal skill) and tests (the testing skill)
 - [ ] Swift settings, each target listing every module it imports (packages.md#packageswift-template), naming (conventions.md)
 - [ ] Security (the security and authentication skills), performance and correctness; hand-rolled schemes (system.md#building-the-established-way)

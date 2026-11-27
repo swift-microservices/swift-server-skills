@@ -1,6 +1,6 @@
 # Models
 
-What a use case works with: domain models, errors, repositories and the commands their writes take, page types, and ports. Their folders are the **architecture** skill's folders.
+What a use case works with: domain models, errors, repositories and the commands their writes take, page types, and ports. Their folders are in [conventions.md](conventions.md#folders).
 
 ## Contents
 - Domain models
@@ -126,7 +126,7 @@ package struct KeyedPage<Item: Sendable>: Sendable {
 
 ## Ports
 
-A port is what Core needs from outside the service's database: another service, a provider, or a store outside the transaction. Temporal is no port: Core uses it directly (the **architecture** skill's what Core may link).
+A port is what Core needs from outside the service's database: another service, a provider, or a store outside the transaction. Temporal is no port: Core uses it directly ([what Core may link](packages.md#what-core-may-link)).
 
 ```swift
 /// What Loans needs from Catalog: a book by id, in Loans' terms.
@@ -159,7 +159,7 @@ Names follow the [Swift API Design Guidelines](https://www.swift.org/documentati
 
 | Kind | Name | Example |
 |---|---|---|
-| Domain model | A plain noun in the service's language, clashing with no type every file sees (the **architecture** skill's naming a service); never `DTO`, `Row`, `Entity`, `Response` or `Detail` | `Loan`, `LoanStatus` |
+| Domain model | A plain noun in the service's language, clashing with no type every file sees ([naming a service](system.md#naming-a-service)); never `DTO`, `Row`, `Entity`, `Response` or `Detail` | `Loan`, `LoanStatus` |
 | Another service's data, as this service knows it | A noun in this service's words, in a folder named for the owning service | `Catalog/Book.swift`, `Identity/Member.swift` |
 | Tunable rules | `<Resource>Policy` | `LoanPolicy` |
 | Repository | `<Resource>Repository`; its implementation the store's name + the protocol's | `LoanRepository`, `PostgresLoanRepository`, `ValkeyResetCodeRepository` |
