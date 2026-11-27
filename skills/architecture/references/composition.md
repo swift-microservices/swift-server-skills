@@ -35,7 +35,7 @@ struct Loans: AsyncParsableCommand {
 ```
 
 - One executable per service, its command named for the service in lowercase. `serve` is the default subcommand.
-- `migrate` applies pending migrations as the owner and exits ([migrations](persistence.md#migrations)): a short-lived command, which each deploy runs before serve and the worker start (the **delivery** skill's deployment contract).
+- `migrate` applies pending migrations as the owner and exits (the **persistence** skill's migrations): a short-lived command, which each deploy runs before serve and the worker start (the **delivery** skill's deployment contract).
 - `build-indexes` builds the indexes XPostgres lists for building concurrently, as the owner, since only a table's owner may index it. It's a short-lived command an operator runs after the deploy that lists a new index, never a step of the deploy, so a build that takes minutes holds up no deploy.
 - A service with workflows or [events](events.md#the-worker) adds the group `worker`, whose default subcommand `run` starts its background work, the Temporal worker, the relay and the event consumers: `loans worker run`. The serve process and the worker are separate processes from one image.
 - An operation that must never be reachable over the network, such as a repair, a backfill or a one-off export, is a short-lived command, a subcommand of the executable, never an administrators' RPC. It lives in `Sources/X/<Command>/<Command>.swift`, and its `run()` has the Configuration, Logging, Infrastructure and Composition sections, no Observability and no `ServiceGroup`: it opens its client with `PostgresClient.withClient(configuration:logger:operation:)`, as migrations do, runs its use case inside, and returns.
@@ -202,7 +202,7 @@ struct Serve: AsyncParsableCommand {
 - **Configuration, Logging, Observability, Infrastructure, Composition, the server, Lifecycle**: every long-running root has these sections, in this order: the server is `gRPC` in a service's root, `Worker` in the worker's and `Router` and `Hummingbird` in the gateway's. A short-lived command's are in [commands](#commands).
 - Infrastructure builds what talks to the outside: certificate reloaders, database clients per role, upstream clients, the authenticator, the Temporal and Valkey clients.
 - Composition builds the application from them: a `PostgresDatabase` per role, adapters for Core's ports, use cases, and the services that hold them. A comment says which database each audience's use cases run on, since that choice is the authorization design.
-- The use cases that start workflows take what [starting a workflow](workflows.md#starting-a-workflow-from-a-use-case) names.
+- The use cases that start workflows take what the **temporal** skill's starting a workflow names.
 - Each use case is a `let` named like the property that holds it, on the database its audience requires; the service then takes the names. Every value in a root is built this way (the **code-style** skill's build, then call).
 
 ## Configuration
@@ -242,7 +242,7 @@ extension InMemoryProvider {
 
 A root reads as a list of scopes and readers: each type it configures is built by an initializer over a `ConfigReader` scoped to that type's keys, `let tlsConfig = config.scoped(to: "tls")`, then `TimedCertificateReloader.Configuration(config: tlsConfig)`. Required keys and validation live in the reader, never in the root.
 
-- A library's own reader comes first, with the key names the library chose: Hummingbird's `ApplicationConfiguration(reader:)`, from its `ConfigurationSupport` trait; swift-temporal-sdk's `TemporalClient.Configuration(configReader:)` and `TemporalWorker.Configuration(configReader:)`, which require their keys up front ([the worker](workflows.md#the-worker)); valkey-swift's `ValkeyClientConfiguration(configReader:)`.
+- A library's own reader comes first, with the key names the library chose: Hummingbird's `ApplicationConfiguration(reader:)`, from its `ConfigurationSupport` trait; swift-temporal-sdk's `TemporalClient.Configuration(configReader:)` and `TemporalWorker.Configuration(configReader:)`, which require their keys up front (the **temporal** skill's worker); valkey-swift's `ValkeyClientConfiguration(configReader:)`.
 - Before wiring a library, read its reader's source for the release the package resolves: the keys it reads, which of them it requires, and its defaults. Each required key gets a value in the defaults or from the deployment. A reader that leaves security off, such as TLS or authentication, gets it from the root, set on the value the reader returns, as [the trust model](security.md#the-trust-model) requires.
 - Where a library has no reader, the project writes one: a convenience initializer, `init(config: ConfigReader)`, in `Type+ConfigReader.swift`. It lives in `<project>-core` when every executable needs it (the table below), and in the executable's `Configuration/` otherwise: a policy's (`LoanPolicy+ConfigReader.swift`), or a provider client's as an extension on the provider target's type (`ResendNoticeEventVerifier+ConfigReader.swift`), since a provider target never reads configuration.
 
@@ -278,7 +278,7 @@ extension LoanPolicy {
 | `HTTP2ServerTransport.Posix.Config(config:)` | `grpc.server` | None: connection age, keepalive and concurrent calls are tuning ([transports](grpc.md#transports)) |
 | `HTTP2ClientTransport.Posix.Config(config:)`, `ServiceConfig(config:)` | `grpc.<upstream>` | None: keepalive and the deadline are tuning, with round-robin balancing ([transports](grpc.md#transports)) |
 | `JWTAuthenticator<UserIdentity>(config:)` | `jwt` | `publicKeyPath` ([signing keys](security.md#signing-keys)) |
-| `PostgresClient.Configuration(config:role:)` | `postgres` | `host`, `port`, `db`, `<role>.user`, and the keys the plan's answer on logins and TLS adds; the pool and timeouts are tuning ([connections and timeouts](persistence.md#connections-and-timeouts)) |
+| `PostgresClient.Configuration(config:role:)` | `postgres` | `host`, `port`, `db`, `<role>.user`, and the keys the plan's answer on logins and TLS adds; the pool and timeouts are tuning (the **persistence** skill's connections and timeouts) |
 
 - A `<project>-core` reader requires every value a deployment sets, such as a path, host, port or user, and defaults only tuning; the executable's defaults hold the deployment's values.
 - Keys are named as [naming](conventions.md#naming) gives them, and environment variables derive from them: `postgres.service.user` is `POSTGRES_SERVICE_USER`, `tls.refreshIntervalSeconds` is `TLS_REFRESH_INTERVAL_SECONDS`.
@@ -361,7 +361,7 @@ let worker = try TemporalWorker(
 
 - The root builds each activity container from system use cases and port implementations, here XGRPC's and the provider target's, so no adapter target imports another, and registers the workflows. `activityContainers:` takes each container as its own argument.
 - The SDK's reader leaves `gracefulShutdownPeriod` at zero, which cancels in-flight activities at every deploy and retries them, repeating their effects. The root sets it from `temporal.worker.gracefulShutdownPeriodSeconds`, defaulting to the longest activity's `startToCloseTimeout` (30), and the deployment's stop timeout exceeds it.
-- It applies the service's schedules before running its `ServiceGroup` ([recurring work](workflows.md#recurring-work)).
+- It applies the service's schedules before running its `ServiceGroup` (the **temporal** skill's recurring work).
 - A service with events adds their section, and a service with events and no workflows builds no Temporal client or worker ([the worker](events.md#the-worker)).
 - The worker builds no server and no authenticator: it serves no RPCs, and the users it acts for are named in workflow inputs.
 
@@ -397,7 +397,7 @@ let api = BookshelfAPI(
 )
 
 // MARK: - Router
-let cors = CORSMiddleware<BasicRequestContext>(…)  // the headers, methods and exposed headers clients use ([the edge](gateway.md#the-edge))
+let cors = CORSMiddleware<BasicRequestContext>(…)  // the headers, methods and exposed headers clients use (the **http-api** skill's edge)
 let requestLogging = LogRequestsMiddleware<BasicRequestContext>(logLevel)
 let router = Router(context: BasicRequestContext.self)
 // First, so no middleware traces, measures or logs a probe.

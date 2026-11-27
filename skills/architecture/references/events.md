@@ -16,7 +16,7 @@ Each need between processes has one mechanism. Ask in this order, and take the f
 | Question | Mechanism |
 |---|---|
 | Does the caller need the owner's answer to go on? | Unary gRPC to the owner ([how services talk](system.md#how-services-talk)) |
-| Must this service see the work through: wait for a time or a signal, retry until it lands, compensate, or take steps in other services? | A workflow it starts ([workflows](workflows.md)) |
+| Must this service see the work through: wait for a time or a signal, retry until it lands, compensate, or take steps in other services? | A workflow it starts (the **temporal** skill's workflows) |
 | Has something happened to this service's data that other services react to, each on its own? | An event |
 
 The last two split on who owns what follows:
@@ -33,7 +33,7 @@ In Bookshelf:
 | Whether a book exists when a member borrows it | `GetBook` on Catalog's internal service | A consumer's copy lags its owner, so a decision that must see the owner's current state asks the owner |
 
 - Kafka is never a work queue. A message that one consumer must see through with retries, backoff or waits is a workflow: a consumer retries only in place, holding its partition behind the one message, and has no timers.
-- Temporal is never an event bus. A workflow never starts or signals runs in another service's namespace ([the worker](workflows.md#the-worker)), and a stream of facts would grow a run's history without bound.
+- Temporal is never an event bus. A workflow never starts or signals runs in another service's namespace (the **temporal** skill's worker), and a stream of facts would grow a run's history without bound.
 - They meet at a service's boundary: an event crosses between services, and a consumer whose reaction waits, retries a remote call or spans services starts a workflow of its own from the event ([consumers](#consumers)).
 - A step inside one service is never an event: it's a use case's transaction, or a workflow's activity.
 
@@ -91,7 +91,7 @@ let loan = try await database.withTransaction { scope in
 ```
 
 - Every use case that makes the change records its event, a person's (`BorrowBook`, `ReturnBook`) and the system's (`MarkLoanOverdue`) alike. A repeat that finds the change already made records nothing, so each change is published once.
-- `LoanEvent` and `LoanEventKind` are Core models in the resource's area. `LoanEventRepository` records into the outbox, and claims and deletes for the relay; the scope of every role whose use cases record events holds it ([database roles](persistence.md#database-roles)). Ids and dates default in the database, the id a `uuidv7()` the relay orders by ([repositories and statements](persistence.md#repositories-and-statements)).
+- `LoanEvent` and `LoanEventKind` are Core models in the resource's area. `LoanEventRepository` records into the outbox, and claims and deletes for the relay; the scope of every role whose use cases record events holds it (the **persistence** skill's database roles). Ids and dates default in the database, the id a `uuidv7()` the relay orders by (the **persistence** skill's repositories and statements).
 
 The relay is a system use case on the worker's database, `PublishLoanEventsUseCase`, over a port, `LoanEventPublisher`, which XKafka implements:
 
@@ -170,9 +170,9 @@ package struct LoanEventHandler: EventHandler {
 
 - `receive(_:)` acts on the kinds it handles and returns on every other, those added after it was written included.
 - Its conversion follows [conversions](grpc.md#conversions), in XKafka's `Protobuf/`, and refuses a malformed event with `EventRejection`, as a request's conversion refuses with `invalidArgument`.
-- It maps its use case's error as an activity does ([activities](workflows.md#activities)): a case no retry changes returns, or throws `EventRejection` when the event itself is wrong, and every other case is rethrown, so the event is retried. No logging: the use case logged what happened.
+- It maps its use case's error as an activity does (the **temporal** skill's activities): a case no retry changes returns, or throws `EventRejection` when the event itself is wrong, and every other case is rethrown, so the event is retried. No logging: the use case logged what happened.
 - The use case is a system use case on the worker's database (its one role's, in a service with one), safe to run twice: its write is keyed by the fact it records, or by the event's `id` when the fact has no key of its own. `RecordBookBorrow` inserts the loan into `book_borrows`, keyed by its loan id, and raises the book's `borrow_count` only when the insert lands, in one transaction, so a redelivery and an out-of-order arrival count once.
-- A reaction that waits, retries a remote call or spans services is a workflow the use case starts, by an id that names the event, with the policies a webhook's start takes ([starting a workflow](workflows.md#starting-a-workflow-from-a-use-case)).
+- A reaction that waits, retries a remote call or spans services is a workflow the use case starts, by an id that names the event, with the policies a webhook's start takes (the **temporal** skill's starting a workflow).
 
 `EventConsumer`, from `<Project>Events`, runs a handler over one topic. It decodes each message into the handler's event, and stores the message's offset once `receive(_:)` returns or throws `EventRejection`, logging a rejection, and a value that doesn't decode, with its topic, partition and offset. Any other error it logs and retries after a pause, before the next message, so an offset never passes an event the handler hasn't finished. Kafka commits the stored offsets, so a restart redelivers at most what was handled since the last commit.
 

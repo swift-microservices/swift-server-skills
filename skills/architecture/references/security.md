@@ -19,7 +19,7 @@ Who proves what on each hop, mutual TLS with certificate reloading, user tokens 
 | Edge to the gateway | TLS between proxies, as the deployment chooses; plain HTTP on the gateway's private interface | Nothing more: the gateway trusts its private network for this hop only |
 | Gateway to a service's `XService` | gRPC over mTLS, with the caller's token | Both processes by certificate; the user by the token, verified again by the service |
 | A service or worker to another's `XInternalService` | gRPC over mTLS | Both processes by certificate; the request names the user it acts for |
-| A process to Temporal | As the plan's answer sets ([the worker](workflows.md#the-worker)) | The process, admitted to its service's namespace only |
+| A process to Temporal | As the plan's answer sets (the **temporal** skill's worker) | The process, admitted to its service's namespace only |
 | A process to Postgres | As the plan's answers set ([Postgres](#postgres)) | The process, as one of its service's roles |
 | A process to Valkey | TLS, required, against the environment's authority, as its service's ACL user (`authentication.*`) | The server by certificate; the process by its password, admitted to its service's keys only |
 | A worker to Kafka | TLS, required, against the environment's authority, as its service's Kafka user, by SCRAM-SHA-512 (`kafka.authentication.*`) | The server by certificate; the process by its password, admitted to write its service's topics and read the ones the plan lists for it |
@@ -31,7 +31,7 @@ Who proves what on each hop, mutual TLS with certificate reloading, user tokens 
 
 ## Mutual TLS
 
-Every gRPC connection is mutual TLS against a private certificate authority per environment. Valkey and Kafka connections are TLS against that authority, with a password proving the process. Temporal and Postgres connect as the plan's answers set ([the worker](workflows.md#the-worker), [Postgres](#postgres)). Each process has a certificate and key, mounted read-only at configured paths, whose DNS names cover the hosts its clients dial and include its identity (`loans`, `loans-worker`).
+Every gRPC connection is mutual TLS against a private certificate authority per environment. Valkey and Kafka connections are TLS against that authority, with a password proving the process. Temporal and Postgres connect as the plan's answers set (the **temporal** skill's worker, and [Postgres](#postgres)). Each process has a certificate and key, mounted read-only at configured paths, whose DNS names cover the hosts its clients dial and include its identity (`loans`, `loans-worker`).
 
 `<Project>Transport` holds the readers every executable uses:
 
@@ -113,7 +113,7 @@ public struct InternalCallerInterceptor: ServerInterceptor {
 
 How each role logs in, the TLS mode, and the rest of a service's Postgres setup are questions the plan puts to the user, with no default and no recommendation ([the plan](system.md#the-plan)). The skill assumes none of them:
 
-- `<Project>Persistence`'s reader, `PostgresClient.Configuration(config:role:)`, takes what the answer needs, such as a certificate reloader or a password's file, and every role's client is built through it ([connections and timeouts](persistence.md#connections-and-timeouts)).
+- `<Project>Persistence`'s reader, `PostgresClient.Configuration(config:role:)`, takes what the answer needs, such as a certificate reloader or a password's file, and every role's client is built through it (the **persistence** skill's connections and timeouts).
 - Only `migrate` and `build-indexes` log in as the owner, so no process that serves requests or runs activities holds the owner's credentials.
 - The deployment provides the server's side of the answer; the service names the database and its roles ([naming](conventions.md#naming)).
 - On an instance several services share ([data placement](system.md#data-placement)), a role migration revokes `CONNECT` on the service's database from `PUBLIC` and grants it to the service's own roles: Postgres lets every role connect to a new database, so another service's leaked login would otherwise reach it.
@@ -166,11 +166,11 @@ public struct UserRole: RawRepresentable, Hashable, Codable, ExpressibleByString
 }
 ```
 
-- The token carries identity only: `sub`, `role`, `iss`, `iat`, `exp`, `aud` where an audience is used, and `org` where callers act for an organization ([organization tenants](persistence.md#organization-tenants)). It carries no permissions, entitlements, business state or personal data; a use case reads those from the service that owns them.
+- The token carries identity only: `sub`, `role`, `iss`, `iat`, `exp`, `aud` where an audience is used, and `org` where callers act for an organization (the **persistence** skill's organization tenants). It carries no permissions, entitlements, business state or personal data; a use case reads those from the service that owns them.
 - The subject is the user's id and nothing else: a token whose `sub` isn't a UUID fails to decode, so no handler sees an identity without a user. `verify(using:)` checks every claim the system relies on: the expiry, and the issuer and audience where more than one exists.
 - Identity's use cases issue access tokens through `any CredentialIssuer<UserIdentity, String>`, swift-authentication's protocol, which IdentityCore links as a library [Core may link](packages.md#what-core-may-link); the executable passes the `JWTIssuer` it builds from the private key ([signing keys](#signing-keys)).
 - An access token is short-lived: a revoked session or a changed role reaches every service once the token expires, since no service asks Identity about a token it can verify.
-- Each service's `BearerAuthenticationInterceptor` verifies again the token the gateway verified to pick a tier and forwards ([upstream clients](gateway.md#upstream-clients)). A token never travels on an internal RPC, into a workflow's input, or into a log.
+- Each service's `BearerAuthenticationInterceptor` verifies again the token the gateway verified to pick a tier and forwards (the **http-api** skill's upstream clients). A token never travels on an internal RPC, into a workflow's input, or into a log.
 
 `<Project>Authentication` spells the lookup of the bound principal once, for handlers, interceptors and logging:
 
@@ -232,7 +232,7 @@ Each layer refuses what it can see; the use case decides.
 | The gateway's tier | A valid token where the route needs a caller; the role where it needs an administrator, and no other role |
 | The handler | `requireUser()` where the RPC acts for a caller, before converting the request |
 | The use case | The rule: the role, the resource's ownership and state ([authorization](use-cases.md#authorization)) |
-| Row-level security | The tenant: a caller's transaction sees only the caller's rows ([row-level security](persistence.md#row-level-security)) |
+| Row-level security | The tenant: a caller's transaction sees only the caller's rows (the **persistence** skill's row-level security) |
 
 - Every layer but the use case is defense in depth. A rule that exists only in the gateway or only in a policy is missing from the domain.
 - A caller asking for another user's resource gets the answer a missing resource gets.
@@ -249,8 +249,8 @@ Each layer refuses what it can see; the use case decides.
 
 A provider's webhook arrives with no token: its signature over the body is its proof. Loans receives Resend's delivery events for its overdue notices this way.
 
-- Its RPC is in `XService`'s anyone group ([contracts](grpc.md#contracts-in-the-protos-package)). The gateway forwards the body unparsed with the headers the provider signs with ([controllers](gateway.md#controllers)), since the signature covers the exact bytes.
+- Its RPC is in `XService`'s anyone group ([contracts](grpc.md#contracts-in-the-protos-package)). The gateway forwards the body unparsed with the headers the provider signs with (the **http-api** skill's controllers), since the signature covers the exact bytes.
 - The use case verifies before anything else, through a port its provider target implements (`NoticeEventVerifier`, `ResendNoticeEventVerifier`), with the signing secret loaded from its file ([secrets](#secrets)). A signature or timestamp the verifier refuses is the use case's `signatureRejected` ([status codes](grpc.md#status-codes)); checking the timestamp keeps a captured event from being replayed.
-- It runs on the internal database: no caller is bound, so a tenant policy would hide every row ([database roles](persistence.md#database-roles)).
+- It runs on the internal database: no caller is bound, so a tenant policy would hide every row (the **persistence** skill's database roles).
 - Providers retry, so an event acts once: the transaction that acts also records the provider's event id under a unique key. A repeat that finds it changes nothing in the database, then starts the event's workflow, if it has one, as the first delivery did: the deterministic id joins a run that exists and starts one whose start was lost after the first commit.
-- It answers once the event is recorded. Work that takes longer, or calls out, is a workflow the use case starts ([workflows a webhook starts](workflows.md#starting-a-workflow-from-a-use-case)).
+- It answers once the event is recorded. Work that takes longer, or calls out, is a workflow the use case starts (the **temporal** skill's workflows a webhook starts).

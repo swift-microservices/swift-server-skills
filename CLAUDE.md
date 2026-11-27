@@ -6,14 +6,17 @@ Every change to a skill ends with [the checks](#after-every-change), repeated un
 
 ## What the skills are for
 
-Four skills, each owning one topic:
+Seven skills, each owning one topic:
 
-- `architecture` decides how a Swift backend splits into services or modules, where code lives and who owns it, and the shapes that hold a service or a module together: Core's models, errors, repositories, ports, use cases and workflows; the events they publish and consume; the Postgres, gRPC, Valkey, Kafka and provider adapters; the gateway; the composition roots and configuration; the shared `<project>-core` and `<project>-protos` packages; test targets; and how things are named and placed.
+- `architecture` decides how a Swift backend splits into services, where code lives and who owns it, and the shapes that hold a service together: Core's models, errors, repositories, ports and use cases; the events services publish and consume; the gRPC, Valkey, Kafka and provider adapters; the composition roots and configuration; security between processes; the shared `<project>-core` and `<project>-protos` packages; test targets; and how things are named and placed.
 - `code-style` decides how the Swift reads, in any server package or library.
+- `persistence` decides how a service keeps its data in Postgres: roles, row-level security and tenants, repositories and statements, pages, pools and migrations.
+- `temporal` decides how durable work runs on Temporal: workflows, activities, starting and reaching runs, changing a workflow, schedules and the worker.
+- `http-api` decides the public HTTP API: the gateway's OpenAPI document, request contexts and tiers, controllers, errors, versions and upstream clients.
 - `delivery` decides how each package is tested in CI, released, built into an image and deployed.
-- `authentication` decides how users are known and admitted: accounts, sessions, tokens and their signing keys, passwords, attempt limits and authorization in layers.
+- `authentication`, still to come, decides how users are known and admitted: accounts, sessions, tokens and their signing keys, passwords, attempt limits and authorization in layers.
 
-What all four state:
+What all of them state:
 
 - Architecture, shapes, rules and the code style, with small examples, and the short details their own choices force, such as `@concurrent` on a library's `next` under `NonisolatedNonsendingByDefault`, or the keys swift-temporal-sdk's readers require. How one app's feature behaves, recovers or is operated, such as a sweep, a runbook, an alert or a retention purge, is that app's and stays out, and so does a library's API detail no choice depends on, which the library's documentation and source hold.
 - No skill names, invokes, installs or reads a skill outside this plugin.
@@ -39,7 +42,7 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
 
 - Each skill has a folder in `skills/`, named for it and listed in the marketplace entry's `skills`. Its folder holds only what agents read and run: `SKILL.md`, `references/`, `scripts/` for deterministic checks, and `agents/openai.yaml`, Codex's display name for the skill. Everything for people, such as the README, this file, `PLAN.md`, `.github/` and the license, stays outside the skills.
 - `SKILL.md` holds what every task needs, the most important first, since compaction keeps the start. Its sections are: Purpose, Examples, the skill's own topic sections (in `architecture`: the shape, a service's package with its hard rules, who owns what), Troubleshooting (the gotchas), Prerequisites, Available Scripts (a table of `| Script | Purpose | Arguments |`), Limitations, References and Instructions (a table naming each task's checklist). Purpose, Examples, Troubleshooting, Prerequisites, Available Scripts, Limitations and Instructions are the headings SkillEvaluator's quality check looks for. The checklists themselves live in the skill's `references/checklists.md`, `Verify` first, so they stay whole however much of `SKILL.md` compaction keeps.
-- Detail lives in `references/`, one topic per file. Every reference is in its `SKILL.md`'s References table, saying when to read it, so none is reachable only through another: references stay one level deep.
+- What every task of a skill needs lives in its `SKILL.md`; detail that only some tasks need lives in `references/`, one topic per file, named for its topic and never for the skill (`dokploy.md`, `postgres.md`, not `delivery.md`). Every reference is in its `SKILL.md`'s References table, saying when to read it, so none is reachable only through another: references stay one level deep.
 - A script in `scripts/` is run, never read: `SKILL.md` gives its command and arguments, and only its output enters the context. It runs on macOS's bash 3.2 and on Linux, takes no interactive input, prints each failure under the rule it breaks, and a change to one is tried on a package that passes and one that fails.
 - A one-off command a skill gives an agent pins a released version, such as `npx skills@1.9.0 add`, as the specification's [guide to scripts](https://agentskills.io/skill-creation/using-scripts) asks; SkillSpector reports an unpinned one as a rug-pull risk.
 - A reference over 100 lines starts with a `## Contents` list of its `##` sections.
@@ -79,7 +82,7 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
 - Code shows a shape a skill prescribes: a use case's files and its body, a handler, a scope, a workflow's `run`, a composition root's sections, a reader. It isn't an implementation to copy: no helper functions, no test code, no internals of a library, and a method body appears only where the body is the shape. Elide the rest with `…`.
 - Examples stay simple and pleasant to read, for people as much as agents. An example handles what most production backends meet; a rare edge case that would make it harder to read than the idea it teaches gets a line of prose in its reference, or nothing. Prefer cutting a rule to adding code for it.
 - The stack is fixed: Hummingbird for HTTP, grpc-swift-2 and its siblings for RPC, swift-temporal-sdk, valkey-swift, swift-kafka-client, PostgresNIO with the swift-microservices libraries, swift-configuration, swift-service-lifecycle, swift-argument-parser; for CI, GitHub Actions CI workflows that call only swift-microservices/ci, which builds on swiftlang/github-workflows and Apple's workflows, and which another CI host reproduces with the build script and the same checks. A managed service that speaks a stack member's protocol keeps the stack. No other HTTP framework is named, and no invented infrastructure (DI containers, buses, generic repositories) is added.
-- The platform is the plan's answer, with no default, and so are the servers' CPU architectures, the image registry and the CI host. `delivery`'s `references/delivery.md` holds what every platform meets, the deployment contract; each platform the skill supports has its own `references/delivery-<platform>.md` for its deploy jobs, secrets and settings, Dokploy's the only one. Outside its reference, a platform is named only in a link to that reference and in `delivery`'s description.
+- The platform is the plan's answer, with no default, and so are the servers' CPU architectures, the image registry and the CI host. `delivery`'s `SKILL.md` holds what every platform meets, the deployment contract; each platform the skill supports has its own `references/<platform>.md` for its deploy jobs, secrets and settings, Dokploy's `dokploy.md` the only one. Outside its reference, a platform is named only in a link to that reference and in `delivery`'s description.
 - CI/CD guidance states what a repository declares (its files, inputs, secrets and settings) and what its code must pass (the flags, checks and toolchains the CI pipelines apply, so an agent can reproduce them). How swift-microservices/ci implements them is that repository's documentation, not the skills'.
 - The code style is `code-style`'s; every example in every skill follows it, and a change never weakens it.
 - Describe the current design only, with no dates, old names, renames, migrations of the skills or history. A library's version appears only in `Package.swift` lower bounds and the stack reference.
@@ -89,12 +92,12 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
 
 ## Making a change
 
-1. Decide whether it belongs, and in which skill: architecture, ownership or a shape goes to `architecture`, how code reads to `code-style`, shipping to `delivery`, users and their tokens to `authentication`; one system's detail stays out.
+1. Decide whether it belongs, and in which skill: architecture, ownership or a shape goes to `architecture`, how code reads to `code-style`, Postgres to `persistence`, workflows to `temporal`, the public HTTP API to `http-api`, shipping to `delivery`, users and their tokens to `authentication`; one system's detail stays out.
 2. Find every place the rule or name appears: `grep -rn "<term>" README.md CLAUDE.md .claude-plugin .codex-plugin .agents skills .github/scripts`.
 3. Edit the rule's home first, then its line in its skill's `SKILL.md`, then that skill's `conventions.md`, then `README.md` when what a skill covers changes. A skill's description lives only in its `SKILL.md`. Keep the plugin's description, version, author, license and keywords identical in the marketplace's entry in `.claude-plugin/marketplace.json` and in `.codex-plugin/plugin.json`.
 4. Run [the checks](#after-every-change).
 
-A new reference file gets a lowercase topic name, `delivery-<platform>.md` for a platform, a Contents list once it passes 100 lines, a row in its skill's References table, and a line in the layout in `README.md`. A new skill is written with the skill-creator skill, gets a folder in `skills/` named for its topic, a line in the marketplace entry's `skills`, `agents/openai.yaml`, a row in `README.md` and its own SkillSpector baseline.
+A new reference file gets a lowercase name for its topic, never its skill's own name, `<platform>.md` for a platform in `delivery`, a Contents list once it passes 100 lines, a row in its skill's References table, and a line in the layout in `README.md`. A new skill is written with the skill-creator skill, gets a folder in `skills/` named for its topic, a line in the marketplace entry's `skills`, `agents/openai.yaml`, a row in `README.md` and its own SkillSpector baseline.
 
 ## After every change
 

@@ -1,0 +1,3 @@
+interface:
+  display_name: "HTTP API"
+  short_description: "Build a Swift server's public HTTP API with Hummingbird"

@@ -5,6 +5,6 @@
 version: 2
 rules:
   - id: "AR2"
-    path: "references/delivery.md"
+    path: "SKILL.md"
     message: "no warnings"
     reason: "Reviewed: Swift compiler warnings, which CI treats as errors."

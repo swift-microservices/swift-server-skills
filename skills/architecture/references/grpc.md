@@ -289,8 +289,8 @@ A list that can grow large pages; one a rule keeps small, such as a member's act
 - By page number, pages count from 1.
 - By key, the token is the page's last id, opaque to clients. A page carries a token only when another page follows.
 - `page_size` 0 asks for the service's default and more than its maximum gets the maximum, both constants in `PageSize.swift` ([folders](conventions.md#folders)); `page` 0, a field the client left out, asks for the first page. A negative size or page, or a token the service didn't issue, is `invalidArgument`.
-- A list the client orders reads `order_by` into a Core enum in its conversion, and the statement maps the enum ([paged statements](persistence.md#paged-statements)).
-- The input carries what the repository's read takes, the use case returns the repository's page, and the response conversion copies its metadata ([paged statements](persistence.md#paged-statements)):
+- A list the client orders reads `order_by` into a Core enum in its conversion, and the statement maps the enum (the **persistence** skill's paged statements).
+- The input carries what the repository's read takes, the use case returns the repository's page, and the response conversion copies its metadata (the **persistence** skill's paged statements):
 
 ```swift
 extension Bookshelf_Loans_V1_ListLoansResponse {
@@ -333,9 +333,9 @@ A refusal that turns on who the caller is, such as approving a request the calle
 `InternalCallerInterceptor` comes first on every server, applied to every service (`.all`), so it refuses an unlisted caller of an internal RPC before anything runs ([mutual TLS](security.md#mutual-tls)). `ServerOTelTracingInterceptor` follows on every `XService` and `XInternalService` descriptor, and `ClientOTelTracingInterceptor` comes first in every client ([observability](composition.md#observability)). The others apply to the person-facing descriptors only, as [the composition root](composition.md#the-composition-root) wires them:
 
 - `BearerAuthenticationInterceptor` proves a bearer token if there is one and binds the principal; an invalid token ends the call as `unauthenticated` before the handler runs, and a missing one continues unbound.
-- `UserSettingsInterceptor` follows it in a service with tenant tables ([binding the tenant](persistence.md#binding-the-tenant)).
+- `UserSettingsInterceptor` follows it in a service with tenant tables (the **persistence** skill's binding the tenant).
 - `XInternalService` descriptors carry neither: `InternalCallerInterceptor` admitted their callers.
-- Clients a service uses to reach other services' internal RPCs carry only the tracing interceptor. Forwarding the caller's token with `BearerPropagationInterceptor` is the gateway's ([upstream clients](gateway.md#upstream-clients)).
+- Clients a service uses to reach other services' internal RPCs carry only the tracing interceptor. Forwarding the caller's token with `BearerPropagationInterceptor` is the gateway's (the **http-api** skill's upstream clients).
 
 ## Clients for Core's ports
 
