@@ -16,7 +16,7 @@ How a backend splits into services, how they talk, and the packages they share. 
 
 A service is a capability that owns its data and the rules over it. Identity owns accounts, credentials and sessions; Catalog owns books; Loans owns who has borrowed what. Only the owner reads and writes its tables and its cache; every other process reaches that data through the owner's contract.
 
-The organizations callers act for, and who belongs to each, are the token issuer's: it decides whether a caller may act for an organization before naming it in a token ([organization tenants](persistence.md#organization-tenants)). Identity owns Bookshelf's branches and their librarians, and Loans keeps only a loan's `branch_id`.
+The organizations callers act for, and who belongs to each, are the token issuer's: it decides whether a caller may act for an organization before naming it in a token (the **persistence** skill's organization tenants). Identity owns Bookshelf's branches and their librarians, and Loans keeps only a loan's `branch_id`.
 
 Draw a boundary by data and change:
 - **One service** when one kind of change touches both parts, or one transaction must cover both. Borrowing checks a member's active loans and records the new one atomically, so both are Loans.
@@ -65,8 +65,8 @@ Message rules and the package layout: [contracts in the protos package](grpc.md#
 | Need | Mechanism |
 |---|---|
 | An answer now from the owner of the data | Unary gRPC to its `XInternalService`, over mTLS, as the calling process |
-| A person's request | The gateway, which forwards the caller's token to the owning service's `XService` ([gateway](gateway.md)) |
-| Work that must happen eventually, waits for time or a signal, retries, or touches several services | A Temporal workflow in Core, started by a use case ([workflows](workflows.md)) |
+| A person's request | The gateway, which forwards the caller's token to the owning service's `XService` (the **http-api** skill's gateway) |
+| Work that must happen eventually, waits for time or a signal, retries, or touches several services | A Temporal workflow in Core, started by a use case (the **temporal** skill's workflows) |
 | A fact about a service's data that other services react to, each on its own | An event on Kafka, recorded in the transaction that makes the change ([events](events.md)) |
 
 - Work that must be seen through is a workflow, never a message on a queue or a topic: Temporal holds the retries, the timers and the history. [Choosing a mechanism](events.md#choosing-a-mechanism) sets workflows and events apart.
@@ -77,10 +77,10 @@ Message rules and the package layout: [contracts in the protos package](grpc.md#
 
 - A service that stores data has its own Postgres instance, holding its database (`bookshelf_loans`). A service that stores nothing has none, and one whose state is all short-lived has Valkey alone.
 - A plan may instead put every service's database on one instance per environment, recorded under Decisions. Databases, roles and policies stay as they are, since each role's name carries its service's name ([naming](conventions.md#naming)); each database admits only its own roles ([Postgres](security.md#postgres)), and every service's pools together stay within that instance's connections.
-- Its processes connect as the owner for migrations, then a role per audience, `<x>_service`, `<x>_internal` and `<x>_worker`, each with its own policy and none with `BYPASSRLS` ([database roles](persistence.md#database-roles)). A service with no tenant table has one role; a plan that joins `<x>_internal` and `<x>_worker` records it under Decisions ([the plan](#the-plan)).
+- Its processes connect as the owner for migrations, then a role per audience, `<x>_service`, `<x>_internal` and `<x>_worker`, each with its own policy and none with `BYPASSRLS` (the **persistence** skill's database roles). A service with no tenant table has one role; a plan that joins `<x>_internal` and `<x>_worker` records it under Decisions ([the plan](#the-plan)).
 - How the roles log in, the TLS mode and the rest of the instance's setup are the user's answers ([Postgres](security.md#postgres)).
-- A table whose rows belong to a user, or to an organization its callers act for, is a tenant table under [row-level security](persistence.md#row-level-security).
-- Short-lived values with an expiry live in [Valkey](persistence.md#valkey).
+- A table whose rows belong to a user, or to an organization its callers act for, is a tenant table under row-level security (the **persistence** skill).
+- Short-lived values with an expiry live in [Valkey](valkey.md).
 
 ## The shared packages
 
@@ -145,7 +145,7 @@ The plan stays current: each Build order line is ticked once its checklist is do
 ## Operations
 - The platform each environment deploys to, its servers' CPU architectures, the image registry and the CI host: the user's answers, with no default (the **delivery** skill)
 - Each service's Postgres instance: how its roles log in, its TLS mode and the rest of its setup: the user's answers ([Postgres](security.md#postgres))
-- How each process connects to Temporal, each service's namespace and its retention: the user's answers ([the worker](workflows.md#the-worker))
+- How each process connects to Temporal, each service's namespace and its retention: the user's answers (the **temporal** skill's worker)
 - Backups and point-in-time recovery of Postgres and Temporal's store, and whether Temporal's authorizer confines each identity to its namespace: the user's answers
 - Each environment's certificate authority, a developer's machine included, and how a developer runs Postgres, Valkey and Temporal: the user's answers
 - Each topic's partitions and retention, for a service with events ([events](events.md))

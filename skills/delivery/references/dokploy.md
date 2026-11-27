@@ -1,6 +1,6 @@
 # Delivery to Dokploy
 
-How a service meets [the deployment contract](delivery.md#the-deployment-contract) on Dokploy, which runs each environment on Docker Swarm. Setting up Dokploy and its servers is the platform's, outside this skill (the **architecture** skill's out of scope).
+How a service meets [the deployment contract](../SKILL.md#the-deployment-contract) on Dokploy, which runs each environment on Docker Swarm. Setting up Dokploy and its servers is the platform's, outside this skill (the **architecture** skill's out of scope).
 
 ## Applications
 

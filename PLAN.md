@@ -1,6 +1,6 @@
 # Plan: swift-server-skills
 
-**Status:** Phase 0 is done, and Phase 1's split is approved (2026-11-27). Phase 2's cards wait for Zaid.
+**Status:** Phases 0 and 1 are merged, and Phase 1b's further split is approved (2026-11-27). Phase 2's cards wait for Zaid.
 **Replaces:** `PLAN-skills-repository.md` (2026-11-26), which is no longer on disk. Nothing in it was approved.
 
 ## In short
@@ -23,6 +23,9 @@ swift-server-skills/                         the repository, the marketplace and
 ├── skills/
 │   ├── architecture/                        system shapes, a module's targets, Core, adapters, composition
 │   ├── code-style/                          how the Swift reads
+│   ├── persistence/                         Postgres, roles, row-level security, migrations
+│   ├── temporal/                            workflows, activities, the worker
+│   ├── http-api/                            the gateway's HTTP API
 │   ├── delivery/                            CI/CD, releases, images, deployment
 │   └── authentication/                      users, tokens, sessions, passwords
 ├── CLAUDE.md                                the rules for changing the skills
@@ -36,6 +39,7 @@ swift-server-skills/                         the repository, the marketplace and
 - [Words used in this plan](#words-used-in-this-plan)
 - [Phase 0: The repository and the plugin](#phase-0-the-repository-and-the-plugin)
 - [Phase 1: Split the architect skill](#phase-1-split-the-architect-skill)
+- [Phase 1b: Split architecture further](#phase-1b-split-architecture-further)
 - [Phase 2: The modular monolith](#phase-2-the-modular-monolith)
 - [Phase 3: The authentication skill](#phase-3-the-authentication-skill)
 - [Phase 4: First release](#phase-4-first-release)
@@ -418,6 +422,32 @@ The phases below are in option A's order. If Zaid picks B, run Phase 3 before Ph
 - **code-style:** "Writes and reviews Swift server code in one style. Use when writing, refactoring or reviewing Swift in a server package or library: typed throws and a use case's do and catch, building values before a call, concurrency and Sendable, access control and imports, Foundation, documentation comments and swift-format. Reads like Apple's sample code: straight-line async code, one catch per outcome, no helper methods in use cases. Not for SwiftUI or app UI code. Applies to any Swift server code, whatever its framework."
 - **delivery:** "Ships Swift server packages. Use when setting up a package's CI/CD, a library's release, a service's container image, a deployment to Dokploy or another platform, preparing a backend for production, or fixing a CI failure in a Swift server package. Builds on GitHub Actions workflows from swift-microservices/ci. Not for iOS or macOS app distribution."
 - **authentication** is drafted in Phase 3, card A8.
+
+---
+
+## Phase 1b: Split architecture further
+
+**Goal:** three more skills cut out of `architecture` with their text unchanged, as Phase 1 did, and delivery's main reference folded into its `SKILL.md`. Zaid asked for it after Phase 1 merged: "Are you sure we can't split architecture further to optimize and cleanup things?"
+
+What the numbers showed: only `SKILL.md` is always loaded (about 2,900 tokens); the 14 references load on demand, so a split saves no tokens on its own and adds a description to every turn's listing. A split pays off where a part stands alone: `gateway.md` has the fewest links in (6); persistence the most (26); Temporal appears in 12 of 14 references.
+
+**Steps:** record P1 to P4; move the files and checklists; fold `delivery.md` into delivery's `SKILL.md`; re-point every link and mention; write the three new `SKILL.md` files; update the manifests, `README.md`, `CLAUDE.md` and the baselines; run the checks; show Zaid the moves and the changed text.
+
+#### P1 · Which parts leave architecture
+
+Decided: `http-api` (`gateway.md`), `persistence` (`persistence.md` without Valkey) and `temporal` (`workflows.md`), now. Events stay until Phase 2's M6.
+
+#### P2 · Reference names
+
+Decided: what every task of a skill needs lives in its `SKILL.md`, so `delivery.md` folds into delivery's `SKILL.md`; a reference is named for its topic, never the skill's own name (`dokploy.md`, `gateway.md`, `postgres.md`, `workflows.md`).
+
+#### P3 · The map
+
+Decided: each new skill takes its reference, its checklist and its gotchas; `stack.md` (every version), the composition roots and `security.md` stay in architecture, and so does Valkey, as `valkey.md`, until a caching skill.
+
+#### P4 · The descriptions
+
+Decided: the full drafts for `http-api`, `persistence` and `temporal`; architecture's drops the tasks they claim (migration, multi-tenant table, background job, durable Temporal workflow).
 
 ---
 
@@ -810,7 +840,7 @@ guard let user = OperationContext.current.user else {
 
 ## Later, not in this plan
 
-- **Temporal skill** (name set in its plan): `workflows.md` and the Temporal parts of composition move out of architecture. Its own plan.
+- **Temporal**: `workflows.md` became the `temporal` skill in Phase 1b; the Temporal parts of composition, packages and use cases still sit in architecture.
 - **Caching skill** (name set in its plan): Valkey's parts of persistence, composition and security move out. Its own plan.
 - **Events skill**, if Kafka grows enough to need one. Its own plan.
 - **Evals**: a separate, later plan.
@@ -844,6 +874,10 @@ The agent fills this in as Zaid answers. Never edit a row he has answered unless
 | S1 | What moves where | A: the map as drafted (user tokens, signing keys and authorization stay in architecture until Phase 3); Prepare for production stays in architecture, its release line joins delivery's Set up CI/CD | 2026-11-27 | |
 | S2 | Where `swift_ci.sh` lives | A: in architecture; delivery names it | 2026-11-27 | |
 | S3 | Descriptions | A for all three: architecture is today's minus CI/CD, deployment, Dokploy and code style (747 characters); code-style the full draft (516); delivery the draft, without "preparing a backend for production" (315) | 2026-11-27 | |
+| P1 | Which parts leave architecture | `http-api`, `persistence` and `temporal`, now | 2026-11-27 | Zaid also: "delivery.md is redundant in delivery skill, and delivery-dokploy can simply be called dokploy.md" |
+| P2 | Reference names | Fold a skill's every-task reference into `SKILL.md`; name references for their topic, never the skill | 2026-11-27 | |
+| P3 | The map | As drafted; Valkey stays in architecture as `valkey.md` | 2026-11-27 | |
+| P4 | Descriptions | The full drafts; architecture's drops what the three claim | 2026-11-27 | |
 | M1 | What a module is | | | |
 | M2 | A module's public API; target names | | | |
 | M3 | Packaging: supported layouts; the proposed one | | | |

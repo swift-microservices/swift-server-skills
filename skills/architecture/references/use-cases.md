@@ -1,6 +1,6 @@
 # The application layer
 
-XCore is the service: what it knows (domain models), what it decides (use cases), how it plays out over time ([workflows](workflows.md)), and what it needs from outside (repositories and ports), with no knowledge of how any of them is reached.
+XCore is the service: what it knows (domain models), what it decides (use cases), how it plays out over time (the **temporal** skill's workflows), and what it needs from outside (repositories and ports), with no knowledge of how any of them is reached.
 
 ## Contents
 - Domain models
@@ -69,8 +69,8 @@ package enum BorrowBookUseCaseError: Error, Equatable {
 - Each error is an enum, `Error, Equatable`, with no associated values unless the caller acts on them, and without messages: a transport writes the message its caller reads ([status codes](grpc.md#status-codes)). Its file holds only the enum; what a state means for a caller, such as whether a loan is past its due date, is a method on the model (`loan.isPastDue(at:)`).
 - A case names an outcome in the domain's terms (`bookNotFound`, `loanLimitReached`), never the failure that caused it (`queryFailed`).
 - `unknown` is the use case's last case: everything it can't name, logged where it's thrown.
-- Every `XRepository` has its `XRepositoryError` beside it, in Core, even before it has a case. Its adapter throws only those cases: a constraint's violation mapped by the constraint's name, or no row back from a write where that means a conflict ([repositories and statements](persistence.md#repositories-and-statements)). A driver's error and a decoding error propagate unchanged, to the use case's final `catch`; no adapter target declares an error of its own.
-- A port adapter likewise raises only its port error's cases, such as a status code it maps, and lets every other error propagate unchanged. A cache's read is the one exception ([Valkey](persistence.md#valkey)).
+- Every `XRepository` has its `XRepositoryError` beside it, in Core, even before it has a case. Its adapter throws only those cases: a constraint's violation mapped by the constraint's name, or no row back from a write where that means a conflict (the **persistence** skill's repositories and statements). A driver's error and a decoding error propagate unchanged, to the use case's final `catch`; no adapter target declares an error of its own.
+- A port adapter likewise raises only its port error's cases, such as a status code it maps, and lets every other error propagate unchanged. A cache's read is the one exception ([Valkey](valkey.md)).
 
 ## Repositories and commands
 
@@ -105,7 +105,7 @@ package enum LoanRepositoryError: Error, Equatable {
 
 - A repository is the persistence of one area, in Core's terms ([naming](conventions.md#naming)). A read of one row returns an optional (`loan(id:)`), of several an array (`activeLoans(userID:)`).
 - A write that takes more than an id takes a command, an update of several fields included (`ExtendLoanCommand`). A write that changes several rows returns them, never only their ids.
-- A scope builds the repository on its transaction's connection ([database roles](persistence.md#database-roles)); nothing keeps one past the transaction.
+- A scope builds the repository on its transaction's connection (the **persistence** skill's database roles); nothing keeps one past the transaction.
 
 A read of a list that can grow large returns one page, with its metadata, as one of Core's page types in `Paging/` ([lists and pages](grpc.md#lists-and-pages)):
 
@@ -192,8 +192,8 @@ with the error above and the implementation below.
 - It returns a domain model, an array of them, a page of them, or nothing. A result that combines values is a domain type named for what it is (`Session`), never `XUseCaseOutput`.
 - The input is a plain value of what the request carries, with an optional for a value the request may leave out. Wire validity, such as an id that isn't a UUID, is the conversion's to refuse ([conversions](grpc.md#conversions)); business validity is the use case's, as an error case.
 - The implementation is generic over its database, `XUseCase<DatabaseType>` where `DatabaseType: Database` and `DatabaseType.Scope: XUseCaseScope`. It holds its ports as `any Port`, a `Logger`, and a policy when its rules are tunable.
-- One that starts a workflow also holds what [starting a workflow](workflows.md#starting-a-workflow-from-a-use-case) names.
-- Its scope protocol lists only what it uses; [database roles](persistence.md#database-roles) gives the scopes that adopt it.
+- One that starts a workflow also holds what the **temporal** skill's starting a workflow names.
+- Its scope protocol lists only what it uses; the **persistence** skill's database roles give the scopes that adopt it.
 - An adapter holds it as `any XUseCaseProtocol` in a property named for the type (`borrowBookUseCase`) and calls it like a function: `try await borrowBookUseCase(subject: subject, input: input)`.
 
 ## The body of a use case
@@ -321,7 +321,7 @@ where DatabaseType: Database, DatabaseType.Scope: BorrowBookUseCaseScope {
 }
 ```
 
-The body reads in the order the requirement states it: refuse what needs no data, look up, write and decide in one transaction, start what follows, return. The catches come in this order: `catch let error as XUseCaseError { throw error }` when the `do` throws the use case's own cases; one `catch` per case of a repository's or port's error that the caller acts on (`catch CatalogClientError.unavailable`), logged and mapped to the use case's case; `catch is CancellationError { throw .unknown }`; and a final `catch` that logs an error and throws `.unknown`. They and the rest of the body follow the **code-style** skill's errors and build, then call, and [logging](#logging). The start follows [starting a workflow](workflows.md#starting-a-workflow-from-a-use-case).
+The body reads in the order the requirement states it: refuse what needs no data, look up, write and decide in one transaction, start what follows, return. The catches come in this order: `catch let error as XUseCaseError { throw error }` when the `do` throws the use case's own cases; one `catch` per case of a repository's or port's error that the caller acts on (`catch CatalogClientError.unavailable`), logged and mapped to the use case's case; `catch is CancellationError { throw .unknown }`; and a final `catch` that logs an error and throws `.unknown`. They and the rest of the body follow the **code-style** skill's errors and build, then call, and [logging](#logging). The start follows the **temporal** skill's starting a workflow.
 
 ## System use cases
 
@@ -340,29 +340,29 @@ package struct MarkLoanOverdueUseCaseInput: Sendable {
 }
 ```
 
-- A system use case takes no `subject`. Its input names what it acts on. When the step records a user, such as who confirmed, the input names that user, whom the use case that reached the run has already authorized ([reaching a run](workflows.md#reaching-a-run-from-a-use-case)).
+- A system use case takes no `subject`. Its input names what it acts on. When the step records a user, such as who confirmed, the input names that user, whom the use case that reached the run has already authorized (the **temporal** skill's reaching a run).
 - Activities call system use cases only, never user-facing ones. A use case that checks the caller (`ReturnBook`) is never invoked from an activity with an invented identity.
 - When a person and the system both need the same effect, each audience has its own use case: `MarkLoanOverdueUseCase` for the worker, and `MarkLoanOverdueByAdministratorUseCase`, which takes `subject` and checks the role. They share the domain rule, on a model or a policy, and the repository's conditional write (`markOverdue(id:)`), and neither calls the other.
-- A system use case runs on the worker's database ([database roles](persistence.md#database-roles)).
+- A system use case runs on the worker's database (the **persistence** skill's database roles).
 
 ## Transactions
 
 - A transaction holds a pooled connection until it ends, so it contains only database work. Remote calls go before it (the catalog lookup) or after it commits (the workflow start).
 - A decision that must be atomic with its write happens inside the closure (the loan limit) and throws the use case's case; `PostgresDatabase` rolls back and rethrows the same error.
 - A rule over a count, such as the loan limit, first locks what it counts (`lockLoans(userID:)`), since `SELECT … FOR UPDATE` locks only rows that already exist; the lock ends with the transaction. A rule a constraint can state, such as a unique index, is that constraint, mapped to a case, and takes no lock.
-- A state change is the repository's conditional write ([state transitions](persistence.md#repositories-and-statements)). A use case for a person maps its `nil` to its case (`alreadyReturned`), reading the row in the same transaction first when a missing row answers differently (`loanNotFound`). A system use case, which an activity may run twice, maps it to the row as it stands, read in the same transaction, so a repeat reports the state the first run reached: `MarkLoanOverdue` returns the loan, overdue, returned or not yet due, and throws `loanNotFound` only when there's no loan.
+- A state change is the repository's conditional write (the **persistence** skill's state transitions). A use case for a person maps its `nil` to its case (`alreadyReturned`), reading the row in the same transaction first when a missing row answers differently (`loanNotFound`). A system use case, which an activity may run twice, maps it to the row as it stands, read in the same transaction, so a repeat reports the state the first run reached: `MarkLoanOverdue` returns the loan, overdue, returned or not yet due, and throws `loanNotFound` only when there's no loan.
 - An edit a person makes to what they read, such as an administrator's change to a book in Catalog's `UpdateBook`, is checked against the version they read, so two edits never silently overwrite each other. The row carries `version`, the read returns it as the resource's `etag`, the update's input carries it, and the repository's conditional write names it: `UPDATE books SET …, version = version + 1 WHERE id = $1 AND version = $2`. No row back is `bookNotFound` when a read in the same transaction finds none, and `versionConflict` otherwise.
-- An idempotent create is the repository's one statement, which inserts the row or returns the one its key's first request made ([repositories and statements](persistence.md#repositories-and-statements)); the use case looks nothing up first. A rule over a count checks after the create, counting the row it returned.
-- Work started after the commit is idempotent end to end. The row is keyed by the request's idempotency key and the workflow's id by the row, so a retry after a lost start gets back its loan and starts the same workflow ([starting a workflow](workflows.md#starting-a-workflow-from-a-use-case)).
+- An idempotent create is the repository's one statement, which inserts the row or returns the one its key's first request made (the **persistence** skill's repositories and statements); the use case looks nothing up first. A rule over a count checks after the create, counting the row it returned.
+- Work started after the commit is idempotent end to end. The row is keyed by the request's idempotency key and the workflow's id by the row, so a retry after a lost start gets back its loan and starts the same workflow (the **temporal** skill's starting a workflow).
 - That retry is the only recovery: a start or signal lost after the commit, such as when the process stops or Temporal is down, stays lost unless the client retries the request with the same key ([transports](grpc.md#transports)). A plan whose runs must exist without a client's retry puts that to the user as a question.
 - The scope and its repositories never outlive the closure: nothing escapes it, and no task outlives it.
 
 ## Authorization
 
 - The caller reaches a use case as `subject: UserIdentity`. A use case never reads `OperationContext`.
-- **The caller's own.** The use case acts on `subject.userID`, never on a user id from its input, and runs on the tenant database, where row-level security confines it as well ([row-level security](persistence.md#row-level-security)).
+- **The caller's own.** The use case acts on `subject.userID`, never on a user id from its input, and runs on the tenant database, where row-level security confines it as well (the **persistence** skill's row-level security).
 - **Any caller.** A use case any caller with a token may run still takes `subject`, so its signature states the requirement the handler's `requireUser()` enforces.
-- **A role.** Where a role other than administrator may act, such as a librarian, the use case checks `subject.role` before anything else and throws `forbidden`, as an administrators' does. A role held at an organization unwraps it in the same `guard`, as `ListBranchLoans` begins: `guard subject.role == .librarian, let branchID = subject.organizationID else { … }`. It runs on the tenant database when the rows it touches are its tenant's ([organization tenants](persistence.md#organization-tenants)), and on the internal database otherwise.
+- **A role.** Where a role other than administrator may act, such as a librarian, the use case checks `subject.role` before anything else and throws `forbidden`, as an administrators' does. A role held at an organization unwraps it in the same `guard`, as `ListBranchLoans` begins: `guard subject.role == .librarian, let branchID = subject.organizationID else { … }`. It runs on the tenant database when the rows it touches are its tenant's (the **persistence** skill's organization tenants), and on the internal database otherwise.
 - **Administrators.** The use case checks the role before anything else, then runs on the internal database in a service with tenant tables. The gateway's `AdministratorRequestContext` refuses earlier; the use case's check is the rule.
 - **Internal callers.** The use case takes the user it acts for in its input; `InternalCallerInterceptor` admitted the calling process by its certificate.
 - **The system.** A [system use case](#system-use-cases) acts for no caller and runs on the worker's database, or on the internal database when a short-lived command runs it ([commands](composition.md#commands)), whose scope then adopts its scope protocol too.

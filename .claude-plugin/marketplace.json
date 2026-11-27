@@ -11,7 +11,7 @@
       "source": "./",
       "strict": false,
       "version": "0.0.0",
-      "description": "Architecture, code style, delivery and authentication for Swift server backends: gRPC microservices behind a Hummingbird gateway, or a modular monolith, with Postgres row-level security, Valkey and Temporal.",
+      "description": "Architecture, code style, persistence, Temporal, the HTTP API, delivery and authentication for Swift server backends: gRPC microservices behind a Hummingbird gateway, or a modular monolith, with Postgres row-level security, Valkey and Temporal.",
       "author": {
         "name": "Zaid Rahhawi"
       },
@@ -35,7 +35,10 @@
       "skills": [
         "./skills/architecture",
         "./skills/code-style",
-        "./skills/delivery"
+        "./skills/delivery",
+        "./skills/http-api",
+        "./skills/persistence",
+        "./skills/temporal"
       ]
     }
   ]

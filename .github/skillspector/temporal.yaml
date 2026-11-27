@@ -1,0 +1,6 @@
+# Reviewed SkillSpector exceptions for skills/temporal, passed to SkillEvaluator with
+# --skillspector-baseline. It lives outside the skill so that whoever edits the skill can't also
+# waive its findings. Each rule matches one phrase in one file; a new phrase or file is reviewed
+# before a rule joins.
+version: 2
+rules: []

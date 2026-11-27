@@ -1,6 +1,6 @@
 # Workflows
 
-Durable processes on Temporal with swift-temporal-sdk: when work is a workflow, how a use case starts and reaches one, how workflows and activities read, and the worker that runs them. How one is written against the SDK follows `temporal-developer` and the SDK's documentation, never a form carried over from another language's SDK. A workflow, its activity container and its named options are Core's, in `XCore/Workflows/<WorkflowName>/` ([the folder layout](packages.md#folder-layout)), and use the SDK directly, with no wrapper ([what Core may link](packages.md#what-core-may-link)).
+Durable processes on Temporal with swift-temporal-sdk: when work is a workflow, how a use case starts and reaches one, how workflows and activities read, and the worker that runs them. How one is written against the SDK follows the SDK's documentation, never a form carried over from another language's SDK. A workflow, its activity container and its named options are Core's, in `XCore/Workflows/<WorkflowName>/` (the **architecture** skill's folder layout), and use the SDK directly, with no wrapper (the **architecture** skill's what Core may link).
 
 ## Contents
 - When work is a workflow
@@ -21,23 +21,23 @@ Work is a workflow when it must happen even if every process restarts, and it:
 - retries a call that can fail for a while (a provider, another service),
 - or spans several services, each step's effect owned by a different one.
 
-A request that only needs an answer stays a synchronous RPC, and a fact other services react to on their own is an [event](events.md#choosing-a-mechanism).
+A request that only needs an answer stays a synchronous RPC, and a fact other services react to on their own is an event (the **architecture** skill's choosing a mechanism).
 
 Temporal's history is the workflow's state. No column mirrors a run's progress, no scanner restarts workflows from rows, and no reconciler compares the two; a loan's `status` is the loan's, written by the use cases its activities run. A record people read or page through, such as who decided what and when, is a domain table all the same, written by those use cases: only a column that tracks where a run has got to is ruled out.
 
 ## Starting a workflow from a use case
 
-A use case that starts a workflow holds the concrete `TemporalClient` and the task queue as a `String`, both from [the composition root](composition.md#the-composition-root), and calls `startWorkflow(type:options:input:)` itself; [`BorrowBook`](use-cases.md#the-body-of-a-use-case) shows it.
+A use case that starts a workflow holds the concrete `TemporalClient` and the task queue as a `String`, both from the composition root (the **architecture** skill), and calls `startWorkflow(type:options:input:)` itself; the **architecture** skill's `BorrowBook` shows it.
 
-- A workflow's id derives from the business id it's about, named as [naming](conventions.md#naming) gives it, declared once on the workflow (`LoanWorkflow.id(loanID:)`). A retried request then reaches the same run instead of starting a second.
+- A workflow's id derives from the business id it's about, named as the **architecture** skill's naming gives it, declared once on the workflow (`LoanWorkflow.id(loanID:)`). A retried request then reaches the same run instead of starting a second.
 - `idConflictPolicy: .useExisting` joins a run in flight. `idReusePolicy` decides a start once the id's run has closed:
   - `.allowDuplicateFailedOnly` starts a failed run's work again on a new trigger, such as a retried request. `WorkflowAlreadyStartedError` then means the run completed, and the use case answers as if the start had succeeded.
   - `.rejectDuplicate` keeps a failed run from running again without a person. The error then propagates, since catching it would report unfinished work as done.
 - `catch is WorkflowAlreadyStartedError` joins the use case's one `do` when its answer needs nothing the `do` built, such as a webhook's. One that returns what the path built, as `BorrowBook` returns its loan, wraps the start in an inner `do` that ends the path.
-- The use case starts the workflow after its transaction commits; [transactions](use-cases.md#transactions) say how a lost start is recovered.
+- The use case starts the workflow after its transaction commits; the **architecture** skill's transactions say how a lost start is recovered.
 - A start doesn't wait for the result.
 
-A workflow a provider's [webhook](security.md#webhooks) starts takes ids, not the event's body, since events arrive more than once and out of order, and its id names the event. Started with the same two policies, a redelivery joins the run in flight, or runs again after a failure.
+A workflow that a provider's webhook starts (the **architecture** skill's webhooks) takes ids, not the event's body, since events arrive more than once and out of order, and its id names the event. Started with the same two policies, a redelivery joins the run in flight, or runs again after a failure.
 
 ## Reaching a run from a use case
 
@@ -63,7 +63,7 @@ return loan
 The signal carries nothing: its handler ends the run's wait, and the run reads the new date through `markOverdue` ([a workflow](#a-workflow)).
 
 - The use case makes the change itself, as its conditional write in its own transaction, then signals the run after the commit. The row is the record and the signal only wakes the run, whose next activity reads the row. The caller's write stays under row-level security, and the request's values stay out of the workflow's history, which keeps every payload for as long as the namespace retains it.
-- The run's correctness never rests on the signal. A run that wakes at the old due date, its signal lost or racing the extension, finds the loan not due, since the transition names the due date ([state transitions](persistence.md#repositories-and-statements)), and waits again for the date the activity reports.
+- The run's correctness never rests on the signal. A run that wakes at the old due date, its signal lost or racing the extension, finds the loan not due, since the transition names the due date (the **persistence** skill's state transitions), and waits again for the date the activity reports.
 - A fact that outlives the run, such as a return, needs no signal: it stays in the database, where the activity that acts on it reads it (`markOverdue`).
 - The signal follows every call that finds the row in the state it reports, a repeat included, so a retried request delivers a signal lost after the first commit. Its handler sets a property, so a second delivery changes nothing.
 - A run may never have started, its start lost after the commit, so a signal is sent with signal-with-start under the start's id and policies, and the use case holds what a start needs: Temporal signals the run that's there, or starts it and delivers the signal, in one call.
@@ -246,7 +246,7 @@ package struct LoanActivities {
 }
 ```
 
-- An activity runs a [system use case](use-cases.md#system-use-cases) when the step reads or writes this service's data, on the worker's database, and calls a port when the step is one effect another system owns; a use case that would only forward to the port adds nothing. It makes no business decision: the use case decides, and the activity reports what it decided, never discarding what the use case returned, since the workflow's next step depends on that answer.
+- An activity runs a system use case (the **architecture** skill) when the step reads or writes this service's data, on the worker's database, and calls a port when the step is one effect another system owns; a use case that would only forward to the port adds nothing. It makes no business decision: the use case decides, and the activity reports what it decided, never discarding what the use case returned, since the workflow's next step depends on that answer.
 - Its input is a small struct nested in the container, named for the activity (`MarkOverdueInput`), holding ids and values, never commands; the activity builds what the use case or port takes.
 - It returns a primitive or a small nested output holding only what the workflow reads (`MarkOverdueOutput`), never a domain model, which isn't `Codable`.
 - It maps its use case's error as a handler does (the **code-style** skill's errors): a permanent failure, a case no retry can change, becomes `ApplicationError(message:type:isNonRetryable: true)`, and every other case is rethrown, so Temporal retries it.
@@ -280,29 +280,29 @@ extension ActivityOptions {
 
 ## Changing a workflow
 
-A deploy replaces the code under every run in flight, and `LoanWorkflow`'s runs last a loan's whole period, so every change to a workflow replays the histories those runs have already written. How a change is patched follows `temporal-developer`; these rules hold around it:
+A deploy replaces the code under every run in flight, and `LoanWorkflow`'s runs last a loan's whole period, so every change to a workflow replays the histories those runs have already written. These rules hold for every change:
 
 - A change to the commands a workflow issues, such as an activity added, removed or reordered, or a wait changed, takes the new path behind `context.patch("<change>")` and keeps the old one. Once no run that started before the change remains, `context.deprecatePatch("<change>")` replaces the branch in one deploy, and a later deploy removes it.
 - A change too large to patch is a new workflow type, which new runs start; the worker registers it beside the old one until the old one's runs have ended.
 - A change to an activity's body alone, or to a payload's optional field, replays without a patch.
 - `temporal.worker.buildid` labels which code a worker ran. The worker doesn't version by build id, so every worker polls every run, which is why a change must replay.
-- `XCoreTests` replays each workflow's recorded histories, so a change that breaks a run in flight fails its build before it deploys ([test targets](testing.md#test-targets)).
+- `XCoreTests` replays each workflow's recorded histories, so a change that breaks a run in flight fails its build before it deploys (the **architecture** skill's test targets).
 
 ## Recurring work
 
 Work on a calendar is a workflow a Temporal Schedule starts: never a timer loop in serve, a cron container, or a workflow that sleeps forever.
 
 - A service declares its schedules once, in `XCore/Workflows/XSchedules.swift`: each one's id, calendar, workflow and input, with `overlap: .skip`, so a run that outlasts its interval isn't joined by a second.
-- `worker run` applies them before its `ServiceGroup` starts, creating or updating each by its id, so every replica converges on the declared schedules ([the worker's root](composition.md#the-workers-root)).
+- `worker run` applies them before its `ServiceGroup` starts, creating or updating each by its id, so every replica converges on the declared schedules (the **architecture** skill's worker's root).
 
 ## The worker
 
-`x worker run` builds the worker in [its own root](composition.md#the-workers-root):
-- It connects to Postgres as the worker role ([database roles](persistence.md#database-roles)).
+`x worker run` builds the worker in its own root (the **architecture** skill's worker's root):
+- It connects to Postgres as the worker role (the **persistence** skill's database roles).
 - Each service has one task queue, named for it (`loans`), under the SDK's key `temporal.worker.taskqueue`, which the serve process also reads for its starts.
 - Each service has its own namespace, named like its package (`bookshelf-loans`), so its runs, schedules and retention are its own. No service reaches another's runs: what another service must do, it asks through that service's contract.
 - How each process connects to Temporal, such as Temporal Cloud with an API key over TLS, or a self-hosted server with mTLS, is a question the plan puts to the user, with no default; the roots build the connection the answer names. Whatever the answer, each process reaches its service's namespace only, and a setup that would let it reach another's goes to the user as a question too.
-- swift-temporal-sdk's readers, `TemporalClient.Configuration(configReader:)` and `TemporalWorker.Configuration(configReader:)`, require their keys before a root runs, so the defaults or the deployment set every one ([configuration](composition.md#configuration)):
+- swift-temporal-sdk's readers, `TemporalClient.Configuration(configReader:)` and `TemporalWorker.Configuration(configReader:)`, require their keys before a root runs, so the defaults or the deployment set every one (the **architecture** skill's configuration):
 
   | Key | Value | Set by |
   |---|---|---|
@@ -312,4 +312,4 @@ Work on a calendar is a workflow a Temporal Schedule starts: never a timer loop 
   | `temporal.worker.buildid` | The image's commit | The deployment |
   | `temporal.worker.client.identity` | The process's identity | The deployment |
 
-- A release of the SDK may require another key, which reading its readers' source finds ([readers](composition.md#readers)).
+- A release of the SDK may require another key, which reading its readers' source finds (the **architecture** skill's readers).
