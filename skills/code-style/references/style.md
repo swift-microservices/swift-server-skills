@@ -29,12 +29,7 @@ The bar is the sample code in Apple's WWDC sessions: small types named for their
 
 ## Build, then call
 
-A value a call takes is built first, in a `let` named for what it is, and the call takes the name:
-
-```swift
-let statement = ActiveLoansByUserIDStatement(userID: userID)
-let rows = try await connection.execute(statement, logger: logger)
-```
+A value a call takes is built first, in a `let` named for what it is, and the call takes the name, as `SKILL.md`'s statement shows.
 
 - Arguments are names, literals, properties, closures, static members built from those (`.seconds(30)`, `.dns(host: host, port: port)`) and initializers over constants (`ErrorMiddleware()`, `RetryPolicy(initialInterval: .seconds(1), …)`).
 - Anything else is a `let` first: an initializer that takes a variable, a conversion, a method's result, a `try` or an `await`. That holds for statements, requests, inputs, commands, configurations, transports, clients and use cases alike.

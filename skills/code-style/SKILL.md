@@ -11,7 +11,7 @@ Decides how Swift reads in a server package or library, whatever its framework: 
 
 ## Examples
 
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe. The one below is Loans' `BorrowBookUseCase`, which borrows a book after asking Catalog about it.
+Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe. The two below are the catches of Loans' `BorrowBookUseCase`, which borrows a book after asking Catalog about it, and a statement built before `execute`. [style.md](references/style.md) shows the others on the same code: the conditional `FoundationEssentials` import (Foundation), `LoanPolicy.maximumActiveLoans` and `ActivityOptions.notification` (named numbers), and a Hummingbird middleware's `next: @concurrent` (concurrency).
 
 ## Code style
 
@@ -34,7 +34,13 @@ do {
 ```
 
 - One `do` holds the work through its `return`, and each `catch` ends its path, so every outcome reads in one place: nothing is declared before the `do` for a `catch` to fill, and a `do` nests only around a workflow's start ([errors](references/style.md#errors)).
-- Build, then call: a value a call takes is a named `let`, never a conversion, `try` or `await` in the arguments, so each step reads as one named fact and a failure points at one line ([style](references/style.md#build-then-call)).
+- Build, then call: a value a call takes is a named `let`, never a conversion, `try` or `await` in the arguments, so each step reads as one named fact and a failure points at one line ([style](references/style.md#build-then-call)):
+
+  ```swift
+  let statement = ActiveLoansByUserIDStatement(userID: userID)
+  let rows = try await connection.execute(statement, logger: logger)
+  ```
+
 - No helper methods in use cases, workflows or activities, so each reads top to bottom as its requirement; a step worth naming is a policy's method, a port or another activity. No `Result` juggling, steering flags, `try?` or force unwraps, which hide a failure the caller must map.
 - Everything crossing a boundary is `Sendable`; no `Task {}` or `Task.detached {}`, and unchecked concurrency only where [concurrency](references/style.md#concurrency) allows.
 
@@ -60,6 +66,7 @@ Each is in this skill's `scripts/`, runs from the package's root and exits non-z
 ## Limitations
 
 - `scripts/check_style.sh` sees only what a pattern can find in the sources; the Review code style checklist covers the rest.
+- Some of its checks find files by the **architecture** skill's layout (`*UseCase.swift`, `Configuration/`, Core's `Workflows/`, `Tests/`); in a package laid out another way, a finding from one of them is checked against the package's own layout before it counts.
 
 ## References
 

@@ -1,6 +1,6 @@
 ---
 name: persistence
-description: Keeps Swift service data in Postgres and Valkey. Use when adding a table, a multi-tenant table and its row-level security policy, a database role, a migration, a Postgres repository or statement, a paged query, a Valkey repository for short-lived values, or tuning pools and timeouts. Builds on PostgresNIO, swift-persistence, postgres-migrations and valkey-swift, with a role per audience and the tenant bound per transaction. Not for SwiftData or Core Data in apps. Applies even when the user only says database, SQL or cache.
+description: Keeps Swift service data in Postgres and Valkey. Use when adding a table, a multi-tenant table and its row-level security policy, a database role, a migration, a Postgres repository or statement, a paged query, a Valkey repository for short-lived values, or tuning pools and timeouts. Builds on PostgresNIO, swift-persistence, postgres-migrations and valkey-swift, with a role per audience and the tenant bound per transaction. Not for SwiftData or Core Data in apps. Applies even when the user only says database, SQL or cache for a Swift service.
 ---
 
 # Persistence
@@ -55,4 +55,19 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-This skill has no checklist of its own. The **architecture** skill's Add a service names it at its XPostgres and XValkey lines, and Add an operation at its XPostgres line: read [postgres.md](references/postgres.md) or [valkey.md](references/valkey.md) there, and finish with the **delivery** skill's Verify.
+Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service names this skill at its XPostgres and XValkey lines, and Add an operation at its XPostgres line; a change to the data alone runs the checklist below. The `.md` files a checklist names are in `references/`.
+
+### Change the schema
+
+A table, a column, an index, a policy or a short-lived value.
+
+```
+- [ ] A migration per change in Migrations/<Area>/, in XPostgres' ordered list, usable by the image before it (postgres.md#migrations)
+- [ ] A tenant table: row-level security and its policies, the internal and worker roles' too (postgres.md#row-level-security)
+- [ ] An index under each column a policy or a list filters on; on a table that holds rows, built concurrently by build-indexes (postgres.md#migrations)
+- [ ] The statements and the repository's methods; a state change is one conditional write (postgres.md#repositories-and-statements)
+- [ ] A list's statement pages by number or by key (postgres.md#paged-statements)
+- [ ] The scopes of the roles that run it adopt the use cases' scopes (postgres.md#database-roles)
+- [ ] A short-lived value: its key, its expiry and its repository in XValkey (valkey.md)
+- [ ] The delivery skill's Verify
+```

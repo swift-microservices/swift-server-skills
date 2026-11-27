@@ -34,4 +34,4 @@ Loans' `main.yml`, as `swift-microservices/ci`'s [README](https://github.com/swi
 ```
 
 - `deploy.yml`, the CI workflow that README gives for deploying production by hand, has a `production` job with the same `permissions`, which calls `deploy_dokploy.yml` with `environment: production`, `promote_from: staging`, `commit: ${{ inputs.commit }}`, production's `application_ids` and `run_to_completion_application_ids`, and the Dokploy secrets.
-- Secrets: `DOKPLOY_URL` and `DOKPLOY_TOKEN`, a Dokploy API key that can read, update and deploy the service's applications and read their containers, which the deploy reads to wait for the new image.
+- Secrets: `DOKPLOY_URL` and `DOKPLOY_TOKEN`, a Dokploy API key that can read, update and deploy the service's applications and read their containers, which the deploy reads to wait for the new image. Both are GitHub secrets, never in a file, a workflow or a log, since the token can replace what production runs.

@@ -1,6 +1,6 @@
 ---
 name: temporal
-description: Runs durable work on Temporal in a Swift server. Use when adding a durable or delayed process, a background job, a Temporal workflow or activity, a schedule, a signal or update to a run, the worker, or changing a workflow that has runs in flight. Builds on swift-temporal-sdk, with workflows in Core's Workflows/ started from use cases after their commit. Not for Temporal in other languages. Applies even when the user only says background job or retry.
+description: Runs durable work on Temporal in a Swift server. Use when adding a durable or delayed process, a background job, a Temporal workflow or activity, a schedule, a signal or update to a run, the worker, or changing a workflow that has runs in flight. Builds on swift-temporal-sdk, with workflows in Core's Workflows/ started from use cases after their commit. Not for Temporal in other languages. Applies even when the user only says background job, or a retry that must outlive the process, in a Swift server.
 ---
 
 # Temporal

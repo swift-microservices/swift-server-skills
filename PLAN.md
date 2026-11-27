@@ -943,6 +943,8 @@ The agent fills this in as Zaid answers. Never edit a row he has answered unless
 | F3 | Verify, the build script, Prepare for production | All three to `delivery`; reverses S2 | 2026-11-27 | Approved in review: "Okay good." |
 | F4 | Names | Each skill names what it owns; `architecture` keeps services, packages, targets, products and folders | 2026-11-27 | Approved in review: "Okay good" |
 | F5 | Descriptions | As written in each `SKILL.md` | 2026-11-27 | Approved in review: "Good enough" |
+| G1 | Checklists for grpc, persistence, security and testing | One each, for the task it's invoked for alone: Change a contract, Change the schema, Secure a process, Add tests; reverses C10's "no checklist of its own" | 2026-11-27 | Zaid, by card, after Tier 1's LLM rubric scored their instructions 3 to 6 of 10 |
+| G2 | Trigger words in persistence's and temporal's descriptions | Scoped: "database, SQL or cache for a Swift service", "background job, or a retry that must outlive the process, in a Swift server" | 2026-11-27 | Zaid, by card, after the LLM security scan rated the bare words high |
 | M1 | What a module is | | | |
 | M2 | A module's public API; target names | | | |
 | M3 | Packaging: supported layouts; the proposed one | | | |

@@ -182,14 +182,15 @@ An RPC, endpoint or use case.
 Reviewing a backend's architecture.
 
 ```
+- [ ] Load the code-style, executable, persistence, grpc, security, testing and delivery skills, and temporal, events, hummingbird or authentication for each one the backend has, since each finding rests on its own skill's rules
 - [ ] scripts/check_boundaries.sh from each service's and the gateway's root, and the code-style skill's Review code style
 - [ ] Each use case: its files, its authorization and the right database role (use-cases.md)
-- [ ] Each adapter only converts and delegates; every error case is mapped
+- [ ] Each adapter only converts and delegates; every error case is mapped (the persistence and grpc skills)
 - [ ] Each root: configuration read only there, every component in the ServiceGroup in dependency order (the executable skill)
 - [ ] Workflows (the temporal skill) and tests (the testing skill)
 - [ ] Swift settings, each target listing every module it imports (packages.md#packageswift-template), naming (conventions.md)
 - [ ] Security (the security and authentication skills), performance and correctness; hand-rolled schemes (system.md#building-the-established-way)
 - [ ] Findings ranked blocking (tenant isolation, authorization, credentials, the build), major (shapes), minor (naming, layout, logging), each with a file and line or an empty grep, the rule and the fix; change code only when asked
 - [ ] The delivery skill's swift_ci.sh build and test; report each result, or why it couldn't run
-- [ ] Each skill a line above names was loaded, or reported as skipped
+- [ ] The report names each skill from the first line that wasn't loaded, and why
 ```

@@ -134,4 +134,17 @@ None of its own: the **delivery** skill's Verify, with the **architecture** skil
 
 ## Instructions
 
-This skill has no checklist of its own. The **architecture** skill's Start a project, the **delivery** skill's Prepare for production, and each skill's transport lines name it: read [the trust model](#the-trust-model), [mutual TLS](#mutual-tls) and [secrets](#secrets) there, and finish with the **delivery** skill's Verify.
+Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Start a project, the **delivery** skill's Prepare for production, and each skill's transport lines name this skill; a new process, or a change to what one presents or admits, runs the checklist below.
+
+### Secure a process
+
+A new process, its certificate, the internal RPCs it calls, or a secret it reads.
+
+```
+- [ ] What each of its hops proves, from the trust model (the trust model)
+- [ ] Its certificate and key from the environment's authority, its identity among the DNS names; a development authority for local runs (mutual TLS)
+- [ ] Its gRPC servers and clients over mTLS from <Project>Transport's readers, the reloader in the ServiceGroup (mutual TLS; the executable skill's ServiceGroup)
+- [ ] Each internal RPC it calls lists its identity among the callers, in the change that adds the call (mutual TLS)
+- [ ] Each secret it reads is a mounted file, its key the file's path (secrets; the configuration skill)
+- [ ] The delivery skill's Verify
+```

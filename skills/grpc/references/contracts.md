@@ -1,6 +1,6 @@
 # Contracts
 
-The protos package's contracts, the proto services a service implements, its internal service, paged lists and status codes.
+What a service promises its callers over gRPC, and how a change keeps that promise for the callers already deployed.
 
 ## Contents
 - Contracts in the protos package

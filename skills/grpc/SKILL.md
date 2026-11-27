@@ -52,4 +52,18 @@ Read a reference only when the task reaches its row.
 
 ## Instructions
 
-This skill has no checklist of its own. The **architecture** skill's Add a service and Add an operation name it at their contract and XGRPC lines: read the reference the line reaches there, and finish with the **delivery** skill's Verify.
+Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service and Add an operation name this skill at their contract and XGRPC lines; a change to a contract or the gRPC layer alone, with no new use case, runs the checklist below. The `.md` files a checklist names are in `references/`.
+
+### Change a contract
+
+A field, a status code, a paged list, an interceptor, a client or a transport.
+
+```
+- [ ] The change in <project>-protos: new fields take new numbers, none reused or renumbered (contracts.md#contracts-in-the-protos-package)
+- [ ] A list's paging and a status code as contracts.md gives them (contracts.md#lists-and-pages, contracts.md#status-codes)
+- [ ] <project>-protos released and tagged; the service, the gateway and each client raise their requirement
+- [ ] The handler's conversions and its switch over every error case (handlers.md)
+- [ ] An interceptor, a client for a port or a transport (transport.md); an internal RPC's callers (the security skill's mutual TLS)
+- [ ] Tests: the handler's statuses and the conversions, over mocks (the testing skill)
+- [ ] The delivery skill's Verify
+```
