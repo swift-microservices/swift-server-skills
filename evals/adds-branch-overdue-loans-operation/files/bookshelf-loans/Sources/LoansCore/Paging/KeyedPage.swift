@@ -4,13 +4,13 @@ package import FoundationEssentials
 package import Foundation
 #endif
 
-/// One page of a list read by key, and the id the next page starts after, if another follows.
+/// One page of a list read by key, and the token that reads the next page, if another follows.
 package struct KeyedPage<Item: Sendable>: Sendable {
     package let items: [Item]
-    package let nextCursor: UUID?
+    package let nextPageToken: UUID?
 
-    package init(items: [Item], nextCursor: UUID?) {
+    package init(items: [Item], nextPageToken: UUID?) {
         self.items = items
-        self.nextCursor = nextCursor
+        self.nextPageToken = nextPageToken
     }
 }

@@ -1,6 +1,6 @@
 ---
 name: temporal
-description: Runs durable work on Temporal in a Swift server. Use when adding a durable or delayed process, a background job, a Temporal workflow or activity, a schedule, a signal or update to a run, the worker, or changing a workflow that has runs in flight. Builds on swift-temporal-sdk, with workflows in Core's Workflows/ started from use cases after their commit. Not for Temporal in other languages. Applies even when the user only says background job, or a retry that must outlive the process, in a Swift server.
+description: Runs durable work on Temporal in a Swift server. Use when adding a durable or delayed process, a background job, a Temporal workflow or activity, a schedule, a signal or update to a run, the worker, or changing a workflow that has runs in flight. Builds on swift-temporal-sdk, with workflows in Core's Workflows/ started from use cases inside their transactions. Not for Temporal in other languages. Applies even when the user only says background job, or a retry that must outlive the process, in a Swift server.
 ---
 
 # Temporal
@@ -43,7 +43,7 @@ None of its own: the **delivery** skill's Verify, with the **architecture** skil
 
 ## Limitations
 
-- A workflow start or signal lost after its commit is recovered only by the client's retry (the **architecture** skill's transactions).
+- A start or signal is atomic with its transaction's writes one way only: one that fails rolls them back, while a commit that fails leaves the run or the signal behind ([starting a run](references/workflows.md#starting-a-run-from-a-use-case)).
 
 ## References
 
@@ -66,10 +66,10 @@ Work that waits, retries or spans services.
 ```
 - [ ] When the feature has a standard or an open choice, search online (the architecture skill's building the established way), then design it
 - [ ] Design the workflow: waiting, handlers, compensation, versioning (workflows.md#changing-a-workflow)
-- [ ] Each person's change: its use case writes it, then signals the run, or sends an update if only the run decides (workflows.md#reaching-a-run)
+- [ ] Each person's change: its use case writes it and signals the run in one transaction, or sends an update if only the run decides (workflows.md#reaching-a-run)
 - [ ] XCore: the system use cases its activities run, adopted by the worker scope (the architecture skill's system use cases)
 - [ ] XCore/Workflows/<WorkflowName>/: the workflow, its activity container over use case and port protocols, named ActivityOptions (workflows.md, activities.md)
-- [ ] The use case that starts it, holding TemporalClient and the task queue, after its transaction commits, by a deterministic id
+- [ ] The use case that starts it, holding TemporalClient and the task queue, last inside its transaction, by a deterministic id
 - [ ] Executable: TemporalClient and the task queue into Serve's use cases; the worker group and its Run root (transport.md)
 - [ ] Tests: the workflow and the starting use case on the test server, its activities over mocks (the testing skill)
 - [ ] The delivery skill's Verify

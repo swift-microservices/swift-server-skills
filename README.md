@@ -3,7 +3,7 @@
 [![Validate](https://github.com/swift-microservices/swift-server-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/swift-microservices/swift-server-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Agent skills](https://agentskills.io) that teach Claude and Codex to design, build, review and ship Swift server backends: gRPC microservices behind a Hummingbird gateway, or a modular monolith, with Postgres row-level security, Valkey and Temporal. They ship as one plugin, `swift-server-skills`, and each skill owns one topic.
+[Agent skills](https://agentskills.io) that teach Claude and Codex to design, build, review and ship Swift server backends: gRPC microservices behind a Hummingbird gateway, with Postgres row-level security, Valkey and Temporal. They ship as one plugin, `swift-server-skills`, and each skill owns one topic.
 
 ## Skills
 
@@ -58,14 +58,14 @@ skills/
 ├── code-style/        SKILL.md, agents/openai.yaml, scripts/ (check_style.sh, common.sh), references/ (style.md)
 ├── persistence/       SKILL.md, agents/openai.yaml, references/ (postgres.md, valkey.md, transport.md)
 ├── grpc/              SKILL.md, agents/openai.yaml, references/ (contracts.md, handlers.md, transport.md)
-├── events/            SKILL.md, agents/openai.yaml, references/ (transport.md)
+├── events/            SKILL.md, agents/openai.yaml, references/ (contract.md, outbox.md, consumers.md, transport.md)
 ├── temporal/          SKILL.md, agents/openai.yaml, references/ (workflows.md, activities.md, transport.md)
 ├── hummingbird/       SKILL.md, agents/openai.yaml, references/ (gateway.md, transport.md)
 ├── executable/        SKILL.md, agents/openai.yaml, references/ (roots.md)
-├── configuration/     SKILL.md, agents/openai.yaml
+├── configuration/     SKILL.md, agents/openai.yaml, references/ (readers.md)
 ├── observability/     SKILL.md, agents/openai.yaml
-├── testing/           SKILL.md, agents/openai.yaml
-├── security/          SKILL.md, agents/openai.yaml
+├── testing/           SKILL.md, agents/openai.yaml, references/ (test-targets.md)
+├── security/          SKILL.md, agents/openai.yaml, references/ (mutual-tls.md)
 ├── delivery/          SKILL.md, agents/openai.yaml, scripts/ (swift_ci.sh), references/ (dokploy.md)
 └── authentication/    SKILL.md, agents/openai.yaml, references/ (tokens.md, sessions.md, credentials.md)
 evals/                              end-to-end cases in the layout `claude plugin eval` reads

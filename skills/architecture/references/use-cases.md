@@ -115,35 +115,35 @@ where DatabaseType: Database, DatabaseType.Scope: BorrowBookUseCaseScope {
                     throw BorrowBookUseCaseError.loanLimitReached
                 }
 
-                return borrowedLoan
-            }
-
-            let workflowID = LoanWorkflow.id(loanID: loan.id)
-            let workflowOptions = WorkflowOptions(
-                id: workflowID,
-                taskQueue: taskQueue,
-                idReusePolicy: .allowDuplicateFailedOnly,
-                idConflictPolicy: .useExisting
-            )
-            let workflowInput = LoanWorkflow.Input(
-                loanID: loan.id,
-                userID: loan.userID,
-                bookID: loan.bookID,
-                dueDate: loan.dueDate
-            )
-
-            do {
-                _ = try await temporalClient.startWorkflow(
-                    type: LoanWorkflow.self,
-                    options: workflowOptions,
-                    input: workflowInput
+                // Last in the transaction, so a start that fails rolls the loan back.
+                let workflowID = LoanWorkflow.id(loanID: borrowedLoan.id)
+                let workflowOptions = WorkflowOptions(
+                    id: workflowID,
+                    taskQueue: taskQueue,
+                    idReusePolicy: .allowDuplicateFailedOnly,
+                    idConflictPolicy: .useExisting
                 )
-                logger.info("Book borrowed", metadata: ["loanID": "\(loan.id)"])
-                return loan
-            } catch is WorkflowAlreadyStartedError {
-                // A retry after the loan's run completed: its work is done.
-                return loan
+                let workflowInput = LoanWorkflow.Input(
+                    loanID: borrowedLoan.id,
+                    userID: borrowedLoan.userID,
+                    bookID: borrowedLoan.bookID,
+                    dueDate: borrowedLoan.dueDate
+                )
+                do {
+                    _ = try await temporalClient.startWorkflow(
+                        type: LoanWorkflow.self,
+                        options: workflowOptions,
+                        input: workflowInput
+                    )
+                    return borrowedLoan
+                } catch is WorkflowAlreadyStartedError {
+                    // A retry after the loan's run completed: its work is done.
+                    return borrowedLoan
+                }
             }
+
+            logger.info("Book borrowed", metadata: ["loanID": "\(loan.id)"])
+            return loan
         } catch let error as BorrowBookUseCaseError {
             throw error
         } catch LoanRepositoryError.alreadyBorrowed {
@@ -171,7 +171,7 @@ where DatabaseType: Database, DatabaseType.Scope: BorrowBookUseCaseScope {
 }
 ```
 
-The body reads in the order the requirement states it: refuse what needs no data, look up, write and decide in one transaction, start what follows, return. The catches come in this order: `catch let error as XUseCaseError { throw error }` when the `do` throws the use case's own cases; one `catch` per case of a repository's or port's error that the caller acts on (`catch CatalogClientError.unavailable`), logged and mapped to the use case's case; `catch is CancellationError { throw .unknown }`; and a final `catch` that logs an error and throws `.unknown`. They and the rest of the body follow the **code-style** skill's errors and build, then call, and [logging](#logging). The start follows the **temporal** skill's starting a run.
+The body reads in the order the requirement states it: refuse what needs no data, look up, then in one transaction write, decide and start what follows, and return. The catches come in this order: `catch let error as XUseCaseError { throw error }` when the `do` throws the use case's own cases; one `catch` per case of a repository's or port's error that the caller acts on (`catch CatalogClientError.unavailable`), logged and mapped to the use case's case; `catch is CancellationError { throw .unknown }`; and a final `catch` that logs an error and throws `.unknown`. They and the rest of the body follow the **code-style** skill's errors and build, then call, and [logging](#logging). The start follows the **temporal** skill's starting a run.
 
 ## Authorization
 
@@ -195,7 +195,7 @@ package func callAsFunction(
 
     do {
         return try await database.withTransaction { scope in
-            try await scope.loanRepository.loans(startingAfter: input.startingAfter, pageSize: input.pageSize)
+            try await scope.loanRepository.loans(pageToken: input.pageToken, pageSize: input.pageSize)
         }
     } catch is CancellationError {
         throw .unknown

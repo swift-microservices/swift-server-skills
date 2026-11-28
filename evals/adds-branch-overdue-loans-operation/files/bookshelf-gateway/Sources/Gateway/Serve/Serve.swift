@@ -32,20 +32,23 @@ struct Serve: AsyncParsableCommand {
 
         // MARK: - Logging
         let logLevel = config.string(forKey: "logLevel", default: Logger.Level.info)
-        let metadataProvider = Logger.MetadataProvider.multiplex([.user, .otel])
+        var otelConfiguration = OTel.Configuration.default
+        otelConfiguration.serviceName = "bookshelf-gateway"
+        let loggingBackend = try OTel.makeLoggingBackend(configuration: otelConfiguration)
         LoggingSystem.bootstrap(
             { label, metadataProvider in
-                var handler = StreamLogHandler.standardOutput(label: label, metadataProvider: metadataProvider)
+                // swift-otel's handler takes no metadata provider, so the multiplex handler holds it.
+                let exportHandler = loggingBackend.factory(label)
+                var handler = MultiplexLogHandler([exportHandler], metadataProvider: metadataProvider)
                 handler.logLevel = logLevel
                 return handler
             },
-            metadataProvider: metadataProvider
+            metadataProvider: .user
         )
         let logger = Logger(label: "bookshelf-gateway")
 
         // MARK: - Observability
-        var otelConfiguration = OTel.Configuration.default
-        otelConfiguration.serviceName = "bookshelf-gateway"
+        // Logging has bootstrapped the logs.
         otelConfiguration.logs.enabled = false
         let observability = try OTel.bootstrap(configuration: otelConfiguration)
 
@@ -120,6 +123,7 @@ struct Serve: AsyncParsableCommand {
         // MARK: - Lifecycle
         let serviceGroup = ServiceGroup(
             services: [
+                loggingBackend.service,
                 observability,
                 certificateReloader,
                 loansGRPCClient,

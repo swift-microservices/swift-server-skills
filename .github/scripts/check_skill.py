@@ -8,8 +8,9 @@ Run from anywhere after every change to a skill, and fix until it passes:
 For each skill in skills/ it checks what a script can: the frontmatter, SKILL.md's size, the
 references and their Contents lists, links and anchors, the references and scripts its checklists
 name, pinned package-runner commands, Codex's agents/openai.yaml and the code style of every Swift
-example. Across the skills it checks that no link reaches into a sibling's folder and that no two
-descriptions claim the same task. It also checks the manifests, including that the marketplace
+example. Across the skills it checks that no link reaches into a sibling's folder, that no two
+descriptions claim the same task, and that the skills each checklist names fit together in what
+compaction keeps. It also checks the manifests, including that the marketplace
 lists exactly the skills in skills/, runs skill-creator's quick_validate.py on each skill when
 QUICK_VALIDATE names it, and runs claude plugin validate --strict. It exits non-zero when any check
 fails. The review that needs judgment is the checklist in CLAUDE.md.
@@ -33,6 +34,7 @@ MAX_DESCRIPTION = 800  # below the specification's 1,024: the listing is paid on
 TRIGGER_WINDOW = 60  # some harnesses list only a description's first 60 characters
 MAX_SKILL_LINES = 500
 MAX_SKILL_TOKENS = 5000  # recommended for SKILL.md; also what compaction keeps of each skill
+MAX_CHECKLIST_TOKENS = 25000  # what compaction keeps across every skill a task invoked
 CHARS_PER_TOKEN = 4  # SkillEvaluator's estimate, over the whole file with its frontmatter
 CONTENTS_AFTER_LINES = 100
 
@@ -302,6 +304,59 @@ def check_descriptions_apart(descriptions: dict[str, str]) -> None:
             claimed.setdefault(phrase, name)
 
 
+# MARK: - Checklists' skills
+
+
+def checklists(skill_text: str) -> dict[str, list[str]]:
+    """Each checklist under Instructions: its ### title and its items."""
+    found: dict[str, list[str]] = {}
+    title, in_fence = "", False
+    for line in section(skill_text, "Instructions").splitlines():
+        if line.startswith("### "):
+            title, in_fence = line[4:].strip(), False
+            found[title] = []
+        elif line.startswith("```"):
+            in_fence = not in_fence
+        elif in_fence and title and line.startswith("- ["):
+            found[title].append(line)
+    return found
+
+
+def named_skills(items: list[str], names: set[str]) -> set[str]:
+    """The sibling skills a checklist's items name: in "the x and y skills", or anywhere in a Load item."""
+    named: set[str] = set()
+    for item in items:
+        if item.startswith("- [ ] Load the"):
+            named |= {name for name in names if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", item)}
+        for phrase in re.findall(r"\b[Tt]he ([a-z, -]+?) skills?\b", item):
+            named |= {word for word in re.split(r",\s*|\s+and\s+|\s+or\s+", phrase) if word in names}
+    return named
+
+
+def check_checklist_budgets(skill_texts: dict[str, str]) -> None:
+    """Checks that the skills a checklist loads fit in what compaction keeps across every invoked skill (CLAUDE.md)."""
+    names = set(skill_texts)
+    tokens = {name: len(text) / CHARS_PER_TOKEN for name, text in skill_texts.items()}
+    # A checklist that ends in delivery's Verify loads the skills Verify names too.
+    verify_items = checklists(skill_texts.get("delivery", "")).get("Verify", [])
+    verify = named_skills(verify_items, names) | {"delivery"} if verify_items else set()
+
+    largest = (0.0, "")
+    for name, text in sorted(skill_texts.items()):
+        for title, items in checklists(text).items():
+            loaded = named_skills(items, names) | {name}
+            if "delivery" in loaded:
+                loaded |= verify
+            total = sum(tokens[skill] for skill in loaded)
+            largest = max(largest, (total, f"{name}'s {title}, {len(loaded)} skills"))
+            if total > MAX_CHECKLIST_TOKENS:
+                fail(
+                    f"skills/{name}/SKILL.md: {title} loads {len(loaded)} skills, about {total:.0f} tokens of SKILL.md, "
+                    f"under {MAX_CHECKLIST_TOKENS}: move detail into references ({', '.join(sorted(loaded))})"
+                )
+    print(f"checklists: the largest is {largest[1]}, about {largest[0]:.0f} tokens")
+
+
 # MARK: - Manifests
 
 
@@ -461,8 +516,10 @@ def main() -> int:
         print("skills: none yet")
 
     descriptions: dict[str, str] = {}
+    skill_texts: dict[str, str] = {}
     for skill in skills:
         skill_text = read(skill / "SKILL.md")
+        skill_texts[skill.name] = skill_text
         descriptions[skill.name] = check_frontmatter(skill, skill_text)
         check_skill_size(skill, skill_text)
         check_references(skill, skill_text, readme_text)
@@ -472,6 +529,7 @@ def main() -> int:
         documents.extend(sorted(skill.rglob("*.md")))
 
     check_descriptions_apart(descriptions)
+    check_checklist_budgets(skill_texts)
     check_links(documents)
     check_pinned_commands(documents)
     check_manifests(skills)

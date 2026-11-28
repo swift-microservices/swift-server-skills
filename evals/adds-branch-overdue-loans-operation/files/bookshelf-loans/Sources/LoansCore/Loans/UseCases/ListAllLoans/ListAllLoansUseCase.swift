@@ -27,7 +27,7 @@ where DatabaseType: Database, DatabaseType.Scope: ListAllLoansUseCaseScope {
 
         do {
             return try await database.withTransaction { scope in
-                try await scope.loanRepository.loans(startingAfter: input.startingAfter, pageSize: input.pageSize)
+                try await scope.loanRepository.loans(pageToken: input.pageToken, pageSize: input.pageSize)
             }
         } catch is CancellationError {
             throw .unknown

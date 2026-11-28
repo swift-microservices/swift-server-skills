@@ -7,7 +7,7 @@ description: Architects and checks Swift server backends. Use when planning a Sw
 
 ## Purpose
 
-Decides how a Swift backend splits into services and modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, the folders and names that place every file, and Core's use cases, models and ports. What goes inside the other targets is a sibling's: each adapter its technology's skill, the executable the **executable** skill's. A backend built another way, such as a Vapor app or a monolith, keeps its framework, transports and module layout: it takes only this skill's [use cases](references/use-cases.md) and [models](references/models.md) and the **code-style** skill's style, and gRPC, the gateway, Temporal or Kafka only when the user asks to adopt this architecture.
+Decides how a Swift backend splits into services and modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, the folders and names that place every file, and Core's use cases, models and ports. What goes inside the other targets is a sibling's: each adapter its technology's skill, the executable the **executable** skill's. A backend built another way, such as one on another HTTP framework or a monolith, keeps its framework, transports and module layout: it takes only this skill's [use cases](references/use-cases.md) and [models](references/models.md) and the **code-style** skill's style, and gRPC, the gateway, Temporal or Kafka only when the user asks to adopt this architecture.
 
 ## Examples
 
@@ -76,7 +76,7 @@ Every Swift file in `Sources/` follows the **code-style** skill. Load it before 
 
 - A target that imports a module it reaches only through another dependency, such as `GRPCCore` through `LoansCore`, builds until that dependency drops it, then fails ([Package.swift template](references/packages.md#packageswift-template)).
 - A Foundation trait left on in one package's declaration of a dependency turns it on for the whole graph, since traits unify, and links full Foundation into every binary ([traits and Foundation](references/packages.md#traits-and-foundation)).
-- A remote call inside `withTransaction` holds a pooled connection for as long as the call waits, so a slow upstream drains the pool and every request stalls ([transactions](references/transactions.md)).
+- A remote call inside `withTransaction` that its writes needn't be atomic with, such as a lookup, holds a pooled connection for as long as the call waits, so a slow upstream drains the pool and every request stalls ([transactions](references/transactions.md)).
 - A rule over a count, such as the loan limit, without the lock lets two concurrent requests both pass: `SELECT … FOR UPDATE` locks only rows that already exist ([transactions](references/transactions.md)).
 
 ## Prerequisites
@@ -107,7 +107,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 | [conventions.md](references/conventions.md) | Naming a service, a package, a target or a product, or placing a file |
 | [use-cases.md](references/use-cases.md) | A use case: its files, its body, its authorization, its logging |
 | [models.md](references/models.md) | A domain model, an error, a repository or its command, a page type, or a port, and their names |
-| [transactions.md](references/transactions.md) | A transaction: locks, conditional writes, versions, idempotent creates, work after the commit |
+| [transactions.md](references/transactions.md) | A transaction: what it holds, locks, conditional writes, versions, idempotent creates |
 | [system-use-cases.md](references/system-use-cases.md) | A step an activity or an event handler runs, or one effect for both a person and the system |
 
 ## Instructions

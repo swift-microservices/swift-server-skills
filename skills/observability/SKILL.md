@@ -1,6 +1,6 @@
 ---
 name: observability
-description: Makes Swift server processes observable. Use when setting up logging, a log level or label, what a log line may hold, metrics, distributed tracing across gRPC, HTTP and Temporal, OpenTelemetry export, or a health check for the platform's probes. Builds on swift-log, swift-otel and grpc-swift-extras' health service, with one bootstrap per process. Not for app analytics or crash reporting. Applies even when the user only says logs, traces or health check.
+description: Makes Swift server processes observable. Use when setting up logging, a log level or label, what a log line may hold, metrics, distributed tracing across gRPC, HTTP and Temporal, OpenTelemetry export, or a health check for the platform's probes. Builds on swift-log, swift-otel and grpc-swift-extras' health service, with logs, metrics and traces exported over OTLP. Not for app analytics or crash reporting. Applies even when the user only says logs, traces or health check.
 ---
 
 # Observability
@@ -15,7 +15,9 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Logging
 
-- `LoggingSystem.bootstrap` runs once, first after configuration, with a metadata provider that multiplexes `.user` from `<Project>Authentication` (the **authentication** skill's verifying and binding the caller) and swift-otel's, which adds the trace and span ids.
+- Logs leave a long-running process over OTLP, beside its metrics and traces. Its Logging section, first after configuration, builds swift-otel's logging backend with `OTel.makeLoggingBackend(configuration:)` and bootstraps `LoggingSystem` once over the backend's handler, which stamps each record with its trace and span ids.
+- That handler takes no metadata provider, so the factory wraps it in a `MultiplexLogHandler` holding `.user` from `<Project>Authentication` (the **authentication** skill's verifying and binding the caller), which adds the caller's `userID` to every line of a request.
+- A short-lived command runs no `ServiceGroup` to export from: it bootstraps swift-log's `StreamLogHandler`, and its lines stay on the process's output.
 - The level comes from `logLevel`, defaulting to `info`. The label is `<project>-<x>` for a serve process, `<project>-<x>-worker` for its worker and `<project>-gateway` for the gateway (`bookshelf-loans-worker`).
 - The root's `logger` is passed to every client, database, use case and server that takes one, and bound around the group's run with `withLogger(logger)` for the libraries that log through `Logger.current`, such as swift-temporal-sdk. Nothing creates a logger of its own.
 - Metadata keys are lowerCamelCase: `loanID`, `userID`, `error`.
@@ -23,9 +25,10 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Metrics and tracing
 
-- Every long-running root bootstraps swift-otel in its Observability section, after Logging: `OTel.bootstrap(configuration:)` sets the process's metrics and tracing systems once and returns the exporters' `Service`, which joins the `ServiceGroup` first. The service name is the root's logger label, and logs stay on standard output, so `logs.enabled` is `false`. A short-lived command bootstraps nothing.
+- Every long-running root bootstraps swift-otel's metrics and tracing in its Observability section, after Logging: `OTel.bootstrap(configuration:)` over the configuration Logging built, with `logs.enabled` off since Logging has bootstrapped them, sets both systems once and returns the exporters' `Service`. The logging backend's `Service`, then this one, join the `ServiceGroup` first. The service name is the root's logger label. A short-lived command bootstraps neither.
 - swift-otel reads the OpenTelemetry environment variables itself, since the specification names them: the deployment sets `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`.
 - Each hop continues its caller's trace: `ClientOTelTracingInterceptor` first in every `GRPCClient`, `ServerOTelTracingInterceptor` after `InternalCallerInterceptor` on every server, Hummingbird's `TracingMiddleware` and `MetricsMiddleware` on the gateway's router, and the SDK's tracing interceptors, which Temporal's configuration readers install and a root never replaces. An event carries no trace: the relay and each consumer start their own spans.
+- A service's request rate, errors and duration come from the spans its tracing interceptors export; no interceptor or use case records a metric of its own.
 - The interceptors keep `includeRequestMetadata` and `includeResponseMetadata` off, since request metadata holds the bearer token, and the deployment's probes record no spans.
 
 ## Health
@@ -39,6 +42,7 @@ Each serve process reports its health over gRPC, and the gateway over HTTP, so t
 
 ## Troubleshooting
 
+- `OTel.bootstrap(configuration:)` with `logs.enabled` left on bootstraps `LoggingSystem` a second time, which stops the process as it starts ([metrics and tracing](#metrics-and-tracing)).
 - A tracing interceptor with `includeRequestMetadata` on records the caller's bearer token in every span it exports ([metrics and tracing](#metrics-and-tracing)).
 - Middleware added to the gateway's router before `/health` traces, measures and logs every probe ([health](#health)).
 
@@ -63,8 +67,8 @@ Copy the checklist below into the response, with the **delivery** skill's Verify
 A long-running root's logging, tracing and health.
 
 ```
-- [ ] Bootstrap logging first after configuration, with the .user and trace metadata providers, at logLevel (Logging)
-- [ ] Bootstrap swift-otel in the Observability section, its service first in the ServiceGroup (Metrics and tracing)
+- [ ] Bootstrap logging first after configuration, over swift-otel's logging backend with the .user metadata provider, at logLevel (Logging)
+- [ ] Bootstrap swift-otel's metrics and tracing in the Observability section, logs off there, both services first in the ServiceGroup (Metrics and tracing)
 - [ ] Put the tracing interceptors and middleware at every hop, with request and response metadata off (Metrics and tracing)
 - [ ] Register grpc.health.v1 in Serve, or GET /health first on the gateway's router (Health)
 - [ ] Check each log line holds nothing the never-logged list names (Logging)

@@ -47,7 +47,7 @@ struct Migrate: AsyncParsableCommand {
         …  // config, as in Serve
 
         // MARK: - Logging
-        …  // logger, as in Serve
+        …  // LoggingSystem.bootstrap over StreamLogHandler at logLevel, then the logger
 
         // MARK: - Infrastructure
         let postgresConfig = config.scoped(to: "postgres")
@@ -82,12 +82,14 @@ struct Serve: AsyncParsableCommand {
 
         // MARK: - Logging
         let logLevel = config.string(forKey: "logLevel", default: Logger.Level.info)
-        …  // LoggingSystem.bootstrap at logLevel, with the .user and trace metadata providers
+        var otelConfiguration = OTel.Configuration.default
+        otelConfiguration.serviceName = "bookshelf-loans"
+        let loggingBackend = try OTel.makeLoggingBackend(configuration: otelConfiguration)
+        …  // LoggingSystem.bootstrap over loggingBackend's handler at logLevel, with the .user metadata provider
         let logger = Logger(label: "bookshelf-loans")
 
         // MARK: - Observability
-        var otelConfiguration = OTel.Configuration.default
-        otelConfiguration.serviceName = "bookshelf-loans"
+        // Logging has bootstrapped the logs.
         otelConfiguration.logs.enabled = false
         let observability = try OTel.bootstrap(configuration: otelConfiguration)
 
@@ -170,6 +172,7 @@ struct Serve: AsyncParsableCommand {
         // MARK: - Lifecycle
         let serviceGroup = ServiceGroup(
             services: [
+                loggingBackend.service,
                 observability,
                 certificateReloader,
                 postgresClient,
@@ -226,7 +229,8 @@ let worker = try TemporalWorker(
 )
 
 // MARK: - Lifecycle
-// observability, certificateReloader, workerPostgresClient, identityGRPCClient, catalogGRPCClient, worker
+// loggingBackend.service, observability, certificateReloader, workerPostgresClient, identityGRPCClient,
+// catalogGRPCClient, worker
 ```
 
 - The root builds each activity container from system use cases and port implementations, here XGRPC's and the provider target's, so no adapter target imports another, and registers the workflows. `activityContainers:` takes each container as its own argument.

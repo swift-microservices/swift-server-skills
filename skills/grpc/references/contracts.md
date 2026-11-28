@@ -194,7 +194,7 @@ A list that can grow large pages; one a rule keeps small, such as a member's act
 | Paging | For | Request | Response metadata | Repository read |
 |---|---|---|---|---|
 | By page number | Simple lists a client steps through by number: a member's own loans (`ListLoans`) | `page_size`, `page` | `page_info`: page, page size, total count, total pages | `loans(userID:page:pageSize:)` → `Page<Loan>` |
-| By key | Large or fast-growing lists: every member's loans (`ListAllLoans`) | `page_size`, `page_token` | `next_page_token`, empty after the last page | `loans(startingAfter:pageSize:)` → `KeyedPage<Loan>` |
+| By key | Large or fast-growing lists: every member's loans (`ListAllLoans`) | `page_size`, `page_token` | `next_page_token`, empty after the last page | `loans(pageToken:pageSize:)` → `KeyedPage<Loan>` |
 
 - By page number, pages count from 1.
 - By key, the token is the page's last id, opaque to clients. A page carries a token only when another page follows.
@@ -215,8 +215,8 @@ extension Bookshelf_Loans_V1_ListAllLoansResponse {
     init(_ page: KeyedPage<Loan>) {
         self.init()
         self.loans = page.items.map(Bookshelf_Loans_V1_Loan.init)
-        if let nextCursor = page.nextCursor {
-            self.nextPageToken = nextCursor.uuidString.lowercased()
+        if let nextPageToken = page.nextPageToken {
+            self.nextPageToken = nextPageToken.uuidString.lowercased()
         }
     }
 }

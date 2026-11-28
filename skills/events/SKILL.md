@@ -38,190 +38,15 @@ In Bookshelf:
 
 - Kafka is never a work queue. A message that one consumer must see through with retries, backoff or waits is a workflow: a consumer retries only in place, holding its partition behind the one message, and has no timers.
 - Temporal is never an event bus. A workflow never starts or signals runs in another service's namespace (the **temporal** skill's namespaces and task queues), and a stream of facts would grow a run's history without bound.
-- They meet at a service's boundary: an event crosses between services, and a consumer whose reaction waits, retries a remote call or spans services starts a workflow of its own from the event ([consumers](#consumers)).
+- They meet at a service's boundary: an event crosses between services, and a consumer whose reaction waits, retries a remote call or spans services starts a workflow of its own from the event ([consumers](references/consumers.md)).
 - A step inside one service is never an event: it's a use case's transaction, or a workflow's activity.
 
-## An event's contract
+## Publishing and consuming
 
-`<project>-protos/Sources/LoansProtos/bookshelf/loans/v1/events.proto`:
-
-```proto
-syntax = "proto3";
-
-package bookshelf.loans.v1;
-
-import "google/protobuf/timestamp.proto";
-
-// A change to a loan, on bookshelf.loans.v1.loan-events, keyed by loan_id.
-message LoanEvent {
-  string id = 1;
-  string loan_id = 2;
-  string book_id = 3;
-  LoanEventKind kind = 4;
-  google.protobuf.Timestamp occurrence_date = 5;
-}
-
-enum LoanEventKind {
-  LOAN_EVENT_KIND_UNSPECIFIED = 0;
-  LOAN_EVENT_KIND_BORROWED = 1;
-  LOAN_EVENT_KIND_RETURNED = 2;
-  LOAN_EVENT_KIND_MARKED_OVERDUE = 3;
-}
-```
-
-- A service's events are messages in its own proto package, in `events.proto`, one `<Resource>Event` per resource, under the contract's message and change rules (the **grpc** skill's contracts in the protos package). An incompatible change is a `v2` message on a `v2` topic, published beside `v1` until its last consumer has moved.
-- An event stays in its publisher's package however many services consume it: neither `<project>-core` nor a contract target of its own holds one, so its one owner decides what it means and when it changes.
-- A message's value is the event's plain protobuf encoding, with no schema registry's prefix. A consumer outside the project's Swift packages, such as a warehouse connector, decodes it with the descriptors `buf build` makes from `<project>-protos`.
-- One topic per resource, named as [naming](#naming) gives it and keyed by the resource's id, so a resource's events share a partition. The deployment creates each topic with the partitions and retention the plan records; nothing relies on the broker creating one.
-- A kind is a fact in the past tense (`BORROWED`), never a request (`SEND_NOTICE`) or an instruction to a consumer.
-- An event carries its own `id`, the resource's id, and only the fields its consumers need. It carries ids, never personal data: a topic keeps its messages for its retention, where no deletion of the person's rows reaches them. A consumer that needs a member's name asks Identity.
-
-## The outbox
-
-The use case that makes the change records the event in the same transaction, into the service's outbox, a table per resource (`loan_event_outbox`). The worker's relay publishes the rows to Kafka and deletes each once Kafka has acknowledged it. A publish after the commit would be lost whenever the process stops between the two, and unlike a workflow's start no client retries it, since no client waits on an event; a publish inside the transaction would announce a change that may still roll back.
-
-`ReturnBook`'s transaction:
-
-```swift
-let loan = try await database.withTransaction { scope in
-    guard let returnedLoan = try await scope.loanRepository.markReturned(id: input.loanID) else {
-        …  // the use case's case: no such loan, or returned already
-    }
-
-    let eventCommand = RecordLoanEventCommand(loanID: returnedLoan.id, bookID: returnedLoan.bookID, kind: .returned)
-    try await scope.loanEventRepository.record(eventCommand)
-    return returnedLoan
-}
-```
-
-- Every use case that makes the change records its event, a person's (`BorrowBook`, `ReturnBook`) and the system's (`MarkLoanOverdue`) alike. A repeat that finds the change already made records nothing, so each change is published once.
-- `LoanEvent` and `LoanEventKind` are Core models in the resource's area. `LoanEventRepository` records into the outbox, and claims and deletes for the relay; the scope of every role whose use cases record events holds it (the **persistence** skill's database roles). Ids and dates default in the database, the id a `uuidv7()` the relay orders by (the **persistence** skill's repositories and statements).
-
-The relay is a system use case on the worker's database, `PublishLoanEventsUseCase`, over a port, `LoanEventPublisher`, which XKafka implements:
-
-```swift
-package func callAsFunction() async throws(PublishLoanEventsUseCaseError) -> Int {
-    do {
-        // A lease rather than a lock held through the publish: the transaction holds only database work.
-        let events = try await database.withTransaction { scope in
-            try await scope.loanEventRepository.claim(limit: 100)
-        }
-        guard !events.isEmpty else {
-            return 0
-        }
-
-        try await loanEventPublisher.publish(events)
-
-        let eventIDs = events.map(\.id)
-        try await database.withTransaction { scope in
-            try await scope.loanEventRepository.delete(ids: eventIDs)
-        }
-        return events.count
-    } catch LoanEventPublisherError.unavailable {
-        logger.warning("Publishing loan events failed: Kafka is unavailable")
-        throw .publisherUnavailable
-    } catch is CancellationError {
-        throw .unknown
-    } catch {
-        logger.error("Publishing loan events failed: unknown error", metadata: ["error": "\(error)"])
-        throw .unknown
-    }
-}
-```
-
-- `claim(limit:)` takes the oldest rows whose lease is unset or has expired, in id order, and leases them for longer than a batch takes to publish. Rows a stopped relay leased are claimed again once their lease expires.
-- `KafkaLoanEventPublisher` sends a batch in order with `sendAndAwait`, each event keyed by its loan's id, and throws `unavailable` at the first that fails; the batch's rows stay until their lease expires.
-- So a consumer may receive an event more than once, and the relays of several worker replicas may publish a resource's events out of order: every consumer deduplicates and never relies on order ([consumers](#consumers)).
-- `OutboxRelay`, from `<Project>Events`, calls the use case again at once while it publishes, and a second after a call that published nothing or failed.
-
-## Consumers
-
-A service reacts to another service's topic with a handler in its XKafka, over a system use case, as an activity container is over its use cases. Catalog counts borrows:
-
-```swift
-package import BookshelfEvents
-package import CatalogCore
-package import LoansProtos
-
-/// Counts each book's borrows from Loans' loan events, for the catalog's most-borrowed order.
-package struct LoanEventHandler: EventHandler {
-    private let recordBookBorrowUseCase: any RecordBookBorrowUseCaseProtocol
-
-    package init(recordBookBorrowUseCase: any RecordBookBorrowUseCaseProtocol) {
-        self.recordBookBorrowUseCase = recordBookBorrowUseCase
-    }
-
-    package func receive(_ event: Bookshelf_Loans_V1_LoanEvent) async throws {
-        guard event.kind == .borrowed else {
-            return
-        }
-
-        let input = try RecordBookBorrowUseCaseInput(event)
-
-        do {
-            try await recordBookBorrowUseCase(input: input)
-        } catch {
-            switch error {
-            case .bookNotFound:
-                return  // A book the catalog no longer holds keeps no count.
-            case .unknown:
-                throw error
-            }
-        }
-    }
-}
-```
-
-- `receive(_:)` acts on the kinds it handles and returns on every other, those added after it was written included.
-- Its conversion follows the **grpc** skill's conversions, in XKafka's `Protobuf/`, and refuses a malformed event with `EventRejection`, as a request's conversion refuses with `invalidArgument`.
-- It maps its use case's error as an activity does (the **temporal** skill's activities): a case no retry changes returns, or throws `EventRejection` when the event itself is wrong, and every other case is rethrown, so the event is retried. No logging: the use case logged what happened.
-- The use case is a system use case on the worker's database (its one role's, in a service with one), safe to run twice: its write is keyed by the fact it records, or by the event's `id` when the fact has no key of its own. `RecordBookBorrow` inserts the loan into `book_borrows`, keyed by its loan id, and raises the book's `borrow_count` only when the insert lands, in one transaction, so a redelivery and an out-of-order arrival count once.
-- A reaction that waits, retries a remote call or spans services is a workflow the use case starts, by an id that names the event, with the policies an event's start takes (the **temporal** skill's starting a run).
-
-`EventConsumer`, from `<Project>Events`, runs a handler over one topic. It decodes each message into the handler's event, and stores the message's offset once `receive(_:)` returns or throws `EventRejection`, logging a rejection, and a value that doesn't decode, with its topic, partition and offset. Any other error it logs and retries after a pause, before the next message, so an offset never passes an event the handler hasn't finished. Kafka commits the stored offsets, so a restart redelivers at most what was handled since the last commit.
-
-## The worker
-
-A service's events run in its worker process (the **executable** skill's commands): the relay when it publishes, and an `EventConsumer` per topic it consumes. Catalog has no workflows, so its worker builds no Temporal worker. Loans' worker root adds:
-
-```swift
-// MARK: - Events
-let kafkaConfig = config.scoped(to: "kafka")
-let loanEventsTopic = try kafkaConfig.requiredString(forKey: "topics.loanEvents")
-let producerConfig = try KafkaProducerConfig(config: kafkaConfig)
-let (loanEventProducer, _) = try KafkaProducer.makeProducer(config: producerConfig)
-let loanEventPublisher = KafkaLoanEventPublisher(producer: loanEventProducer, topic: loanEventsTopic)
-let publishLoanEventsUseCase = PublishLoanEventsUseCase(
-    database: workerDatabase,
-    loanEventPublisher: loanEventPublisher,
-    logger: logger
-)
-let loanEventRelay = OutboxRelay(logger: logger) {
-    try await publishLoanEventsUseCase()
-}
-
-// MARK: - Lifecycle
-// observability, certificateReloader, workerPostgresClient, identityGRPCClient, catalogGRPCClient,
-// loanEventProducer, loanEventRelay, worker
-```
-
-Catalog's builds a consumer for the same topic:
-
-```swift
-let consumerConfig = try KafkaConsumerConfig(config: kafkaConfig, topic: loanEventsTopic)
-let (loanEventConsumer, loanEventMessages, _) = try KafkaConsumer.makeConsumer(config: consumerConfig)
-let loanEventHandler = LoanEventHandler(recordBookBorrowUseCase: recordBookBorrowUseCase)
-let loanEvents = EventConsumer(
-    consumer: loanEventConsumer,
-    messages: loanEventMessages,
-    handler: loanEventHandler,
-    logger: logger
-)
-```
-
-- A producer comes before its relay, and a `KafkaConsumer` before its `EventConsumer`, both after the database clients they use, so the relay stops before its producer flushes, and the handler before its consumer leaves the group (the **executable** skill's ServiceGroup).
-- `<Project>Events`' readers set what the project fixes for every client ([transport](references/transport.md)).
-- The worker serves nothing: swift-kafka-client's `consumer.lag` metric shows whether a consumer keeps up.
+- An event is a `<Resource>Event` message in its publisher's proto package, on one topic per resource, carrying ids and never personal data ([contract](references/contract.md)).
+- The use case that makes a change records its event in the same transaction, into the service's outbox, and the worker's relay publishes it ([the outbox](references/outbox.md)).
+- A consumer is an event handler in its service's XKafka, over a system use case that is safe to run twice, since an event arrives more than once and out of order ([consumers](references/consumers.md)).
+- The relay and the consumers run in the service's worker process ([the worker](references/transport.md#the-worker)).
 
 ## Naming
 
@@ -234,7 +59,7 @@ let loanEvents = EventConsumer(
 
 ## Troubleshooting
 
-- An event published after its commit, not from the outbox, is lost if the process stops first ([the outbox](#the-outbox)).
+- An event published after its commit, not from the outbox, is lost if the process stops first ([the outbox](references/outbox.md)).
 
 ## Prerequisites
 
@@ -251,15 +76,18 @@ None of its own: the **delivery** skill's Verify, with the **architecture** skil
 
 ## References
 
-Read a reference only when the task reaches its row.
+Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
-| [transport.md](references/transport.md) | The brokers, TLS and the service's Kafka user |
+| [contract.md](references/contract.md) | An event's message, its kinds, its topic, what it carries |
+| [outbox.md](references/outbox.md) | Recording an event in a use case's transaction; the relay and its publisher |
+| [consumers.md](references/consumers.md) | An event handler, the use case it runs, `EventConsumer` |
+| [transport.md](references/transport.md) | The brokers, TLS and the service's Kafka user; the worker's Events section |
 
 ## Instructions
 
-Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill.
+Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
 
 ### Add an event
 
@@ -267,8 +95,8 @@ A fact other services react to.
 
 ```
 - [ ] An event, not a workflow or RPC (choosing a mechanism), in the plan's Events
-- [ ] Publisher: its contract, outbox and relay (the outbox)
-- [ ] Each consumer: a system use case safe to run twice (the architecture skill's system use cases), its handler (consumers)
-- [ ] Worker roots (the worker); tests over mocks (the testing skill)
+- [ ] Publisher: its contract (contract.md), outbox and relay (outbox.md)
+- [ ] Each consumer: a system use case safe to run twice (the architecture skill's system use cases), its handler (consumers.md)
+- [ ] Worker roots (transport.md#the-worker); tests over mocks (the testing skill)
 - [ ] The delivery skill's Verify
 ```

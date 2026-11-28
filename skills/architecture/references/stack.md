@@ -35,7 +35,7 @@ Small libraries that give every service the same shape for identity, request-sco
 | [grpc-swift-nio-transport](https://github.com/grpc/grpc-swift-nio-transport) | `GRPCNIOTransportHTTP2` | HTTP/2 transports with TLS and mTLS | Executables, `<Project>Transport` |
 | [grpc-swift-protobuf](https://github.com/grpc/grpc-swift-protobuf) | `GRPCProtobuf`, `GRPCProtobufGenerator` plugin | Protobuf serialization and code generation | `<project>-protos` |
 | [grpc-swift-extras](https://github.com/grpc/grpc-swift-extras) | `GRPCServiceLifecycle`, `GRPCHealthService`, `GRPCOTelTracingInterceptors` | `GRPCServer` and `GRPCClient` as lifecycle services; the `grpc.health.v1` service; tracing interceptors | Executables |
-| [swift-otel](https://github.com/swift-otel/swift-otel) | `OTel` | The OTLP exporters, bootstrapping swift-metrics and swift-distributed-tracing, and the trace's logging metadata | Executables |
+| [swift-otel](https://github.com/swift-otel/swift-otel) | `OTel` | The OTLP exporters for logs, metrics and traces: the logging backend, and bootstrapping swift-metrics and swift-distributed-tracing | Executables |
 | [swift-protobuf](https://github.com/apple/swift-protobuf) | `SwiftProtobuf` | Messages, well-known types (`Google_Protobuf_Timestamp`, `Google_Protobuf_Empty`) | `<project>-protos`, XGRPC, the gateway |
 | [swift-temporal-sdk](https://github.com/apple/swift-temporal-sdk) | `Temporal`, `TemporalTestKit` | Workflows, activities, `TemporalClient`, `TemporalWorker`; the test servers | XCore in a service with workflows, executables; `Temporal` and `TemporalTestKit` in `XCoreTests` |
 | [valkey-swift](https://github.com/valkey-io/valkey-swift) | `Valkey` | `ValkeyClient`, commands, pipelines, transactions | XValkey, executables |

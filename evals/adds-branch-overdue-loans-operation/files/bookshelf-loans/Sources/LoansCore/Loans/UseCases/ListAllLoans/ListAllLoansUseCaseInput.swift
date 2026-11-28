@@ -6,11 +6,11 @@ package import Foundation
 
 package struct ListAllLoansUseCaseInput: Sendable {
     /// The last loan of the previous page, or `nil` for the first page.
-    package let startingAfter: UUID?
+    package let pageToken: UUID?
     package let pageSize: Int
 
-    package init(startingAfter: UUID?, pageSize: Int) {
-        self.startingAfter = startingAfter
+    package init(pageToken: UUID?, pageSize: Int) {
+        self.pageToken = pageToken
         self.pageSize = pageSize
     }
 }
