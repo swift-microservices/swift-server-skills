@@ -15,13 +15,13 @@ extension ListAllLoansUseCaseInput {
         }
 
         // An empty token asks for the first page; any other is the last id of a page this service answered.
-        let startingAfter = UUID(uuidString: request.pageToken)
-        guard request.pageToken.isEmpty || startingAfter != nil else {
+        let pageToken = UUID(uuidString: request.pageToken)
+        guard request.pageToken.isEmpty || pageToken != nil else {
             throw RPCError(code: .invalidArgument, message: "page_token is not a token this service issued.")
         }
 
         let requestedPageSize = request.pageSize == 0 ? PageSize.standard : Int(request.pageSize)
         let pageSize = min(requestedPageSize, PageSize.maximum)
-        self.init(startingAfter: startingAfter, pageSize: pageSize)
+        self.init(pageToken: pageToken, pageSize: pageSize)
     }
 }

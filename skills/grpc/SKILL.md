@@ -63,7 +63,7 @@ A field, a status code, a paged list, an interceptor, a client or a transport.
 - [ ] A list's paging and a status code as contracts.md gives them (contracts.md#lists-and-pages, contracts.md#status-codes)
 - [ ] <project>-protos released and tagged; the service, the gateway and each client raise their requirement
 - [ ] The handler's conversions and its switch over every error case (handlers.md)
-- [ ] An interceptor, a client for a port or a transport (transport.md); an internal RPC's callers (the security skill's mutual TLS)
+- [ ] An interceptor, a client for a port or a transport (transport.md)
 - [ ] Tests: the handler's statuses and the conversions, over mocks (the testing skill)
 - [ ] The delivery skill's Verify
 ```

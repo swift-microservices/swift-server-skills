@@ -7,7 +7,7 @@ description: Architects and checks Swift server backends. Use when planning a Sw
 
 ## Purpose
 
-Decides how a Swift backend splits into services and modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, the folders and names that place every file, and Core's use cases, models and ports. What goes inside the other targets is a sibling's: each adapter its technology's skill, the executable the **executable** skill's. A backend built another way, such as a Vapor app or a monolith, keeps its framework, transports and module layout: it takes only this skill's [use cases](references/use-cases.md) and [models](references/models.md) and the **code-style** skill's style, and gRPC, the gateway, Temporal or Kafka only when the user asks to adopt this architecture.
+Decides how a Swift backend splits into services and modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, the folders and names that place every file, and Core's use cases, models and ports. What goes inside the other targets is a sibling's: each adapter its technology's skill, the executable the **executable** skill's. A backend built another way, such as one on another HTTP framework or a monolith, keeps its framework, transports and module layout: it takes only this skill's [use cases](references/use-cases.md) and [models](references/models.md) and the **code-style** skill's style, and gRPC, the gateway, Temporal or Kafka only when the user asks to adopt this architecture.
 
 ## Examples
 
@@ -62,11 +62,14 @@ A service has only the targets it needs, each importing only what [its row](refe
 | Protobuf ↔ domain, HTTP ↔ protobuf | `Protobuf/` in XGRPC and XKafka; the gateway's `Schemas/` |
 | Messages between processes; the public API | `<project>-protos`; the gateway's OpenAPI document |
 | Who the caller is | The token, verified by the gateway and again by each service (the **authentication** skill) |
-| Which processes may call an internal RPC | The plan's callers per RPC, admitted by their certificates' DNS names through `InternalCallerInterceptor`; never the gateway |
 | Tenant isolation | Row-level security; `<Project>Persistence` binds the caller per transaction, and each audience's use cases run as its database role (the **persistence** skill) |
 | Durable, delayed or multi-service work | A Temporal workflow in XCore's `Workflows/` (the **temporal** skill) |
 | Facts other services react to | An event (the **events** skill) |
 | What every service needs identically | `<project>-core`: identity, tenant binding, transport readers, `<Project>Events` |
+
+## The established way
+
+No task's solution is invented: the agent finds its standard, then an implementation to adopt, copy or port, and writes one from scratch only when none can be brought into line with the standard ([building the established way](references/system.md#building-the-established-way)).
 
 ## Code style
 
@@ -107,7 +110,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 | [conventions.md](references/conventions.md) | Naming a service, a package, a target or a product, or placing a file |
 | [use-cases.md](references/use-cases.md) | A use case: its files, its body, its authorization, its logging |
 | [models.md](references/models.md) | A domain model, an error, a repository or its command, a page type, or a port, and their names |
-| [transactions.md](references/transactions.md) | A transaction: locks, conditional writes, versions, idempotent creates, work after the commit |
+| [transactions.md](references/transactions.md) | A transaction: what it holds, locks, conditional writes, versions, idempotent creates |
 | [system-use-cases.md](references/system-use-cases.md) | A step an activity or an event handler runs, or one effect for both a person and the system |
 
 ## Instructions
@@ -145,14 +148,14 @@ The shared packages, before the first service.
 A new service.
 
 ```
-- [ ] When the feature has a standard or an open choice, search online (system.md#building-the-established-way), then design it
+- [ ] Before designing, search online for its standard, then an implementation to adopt; invent nothing (system.md#building-the-established-way)
 - [ ] <project>-protos: XProtos with XService, and XInternalService if processes call in, released and tagged before the service depends on it (the grpc skill's contracts in the protos package)
 - [ ] Package <project>-x from packages.md#packageswift-template, with only the targets the plan names
 - [ ] XCore: models, errors, repositories, ports (models.md), a use case per RPC (use-cases.md)
 - [ ] XPostgres: roles, tables, row-level security, statements, a scope per role (the persistence skill)
 - [ ] XGRPC: proto services over the use cases, conversions, clients for ports (the grpc skill)
 - [ ] XCore's Workflows/ (the temporal skill), XValkey (the persistence skill), XKafka (the events skill), X<Provider> behind its port (models.md#ports), as the plan needs
-- [ ] X: commands, Migrations over XPostgres' lists, Migrate, Serve with grpc.health.v1, BuildIndexes, and Run with a worker (the executable skill); its defaults and readers (the configuration skill); logging, tracing and health (the observability skill); each internal RPC's callers (the security skill's mutual TLS)
+- [ ] X: commands, Migrations over XPostgres' lists, Migrate, Serve with grpc.health.v1, BuildIndexes, and Run with a worker (the executable skill); its defaults and readers (the configuration skill); logging, tracing and health (the observability skill); its processes' certificates (the security skill's mutual TLS)
 - [ ] Gateway, once built: routes for the public RPCs (the hummingbird skill)
 - [ ] A test target per module the testing skill lists, over mocks, a file per tested type
 - [ ] The delivery skill's Set up CI/CD, as a service
@@ -164,14 +167,14 @@ A new service.
 An RPC, endpoint or use case.
 
 ```
-- [ ] When the feature has a standard or an open choice, search online (system.md#building-the-established-way), then design it
+- [ ] Before designing, search online for its standard, then an implementation to adopt; invent nothing (system.md#building-the-established-way)
 - [ ] Contract: the RPC under its audience in XService, or in XInternalService (the grpc skill)
 - [ ] <project>-protos released and tagged; the service and the gateway raise their requirement (packages.md#the-projects-core-package)
 - [ ] XCore: the use case's files; its scope lists only what it touches (use-cases.md); its transaction (transactions.md); an event it records (the events skill's outbox)
 - [ ] A workflow run it affects, reached from the use case (the temporal skill's reaching a run)
 - [ ] XPostgres: the scopes of the roles it may run as adopt its scope protocol; its statements, and any migration or index (the persistence skill)
 - [ ] XGRPC: the handler and the input's conversion, every error case mapped (the grpc skill)
-- [ ] Executable: the use case on its role's database, passed to the service (the executable skill's composition root); a new setting (the configuration skill); an internal RPC's callers (the security skill's mutual TLS)
+- [ ] Executable: the use case on its role's database, passed to the service (the executable skill's composition root); a new setting (the configuration skill)
 - [ ] Gateway, if public, with the hummingbird skill: openapi.yaml first, then the route in its tier; it deploys after the service (the grpc skill's contracts in the protos package)
 - [ ] Tests: the use case's outcomes and the handler's statuses, over mocks (the testing skill)
 - [ ] The delivery skill's Verify

@@ -155,8 +155,9 @@ A use case that starts a workflow holds the concrete `TemporalClient` and the ta
 - `idConflictPolicy: .useExisting` joins a run in flight. `idReusePolicy` decides a start once the id's run has closed:
   - `.allowDuplicateFailedOnly` starts a failed run's work again on a new trigger, such as a retried request. `WorkflowAlreadyStartedError` then means the run completed, and the use case answers as if the start had succeeded.
   - `.rejectDuplicate` keeps a failed run from running again without a person. The error then propagates, since catching it would report unfinished work as done.
-- `catch is WorkflowAlreadyStartedError` joins the use case's one `do` when its answer needs nothing the `do` built, such as an event handler's. One that returns what the path built, as `BorrowBook` returns its loan, wraps the start in an inner `do` that ends the path.
-- The use case starts the workflow after its transaction commits; the **architecture** skill's transactions say how a lost start is recovered.
+- The start is the last step inside the use case's transaction, so a start that fails rolls its writes back and the request fails as a whole (the **architecture** skill's transactions).
+- There, the start sits in an inner `do` whose `catch is WorkflowAlreadyStartedError` returns what the closure built, as `BorrowBook` returns its loan: an error that left the closure would roll the writes back. A use case that writes nothing, such as one an event handler runs, catches it in its one `do`.
+- The run exists before the commit lands, and stays when the commit fails: an activity that finds no row ends it ([errors and retries](activities.md#errors-and-retries)). A workflow whose first step reads the row at once starts with a short `startDelay`.
 - A start doesn't wait for the result.
 
 A workflow an event starts (the **events** skill's consumers) takes ids, not the event's body, since events arrive more than once and out of order, and its id names the event. Started with the same two policies, a redelivery joins the run in flight, or runs again after a failure.
@@ -167,28 +168,30 @@ A person's action on what a run waits for is a use case like any other, on its a
 
 ```swift
 let loan = try await database.withTransaction { scope in
-    …  // the conditional write, with ExtendLoanCommand, or the use case's case when the loan can't be extended
-}
+    let extendedLoan = …  // the conditional write, with ExtendLoanCommand, or the use case's case when the loan can't be extended
 
-let workflowOptions = …  // as BorrowBook builds them
-let workflowInput = …
-_ = try await temporalClient.signalWithStartWorkflow(
-    type: LoanWorkflow.self,
-    input: workflowInput,
-    options: workflowOptions,
-    signalType: LoanWorkflow.ExtendDueDate.self
-)
+    // Last in the transaction, so a signal that fails rolls the extension back.
+    let workflowOptions = …  // as BorrowBook builds them
+    let workflowInput = …
+    _ = try await temporalClient.signalWithStartWorkflow(
+        type: LoanWorkflow.self,
+        input: workflowInput,
+        options: workflowOptions,
+        signalType: LoanWorkflow.ExtendDueDate.self
+    )
+    return extendedLoan
+}
 logger.info("Loan extended", metadata: ["loanID": "\(loan.id)"])
 return loan
 ```
 
 The signal carries nothing: its handler ends the run's wait, and the run reads the new date through `markOverdue` ([waiting](#waiting)).
 
-- The use case makes the change itself, as its conditional write in its own transaction, then signals the run after the commit. The row is the record and the signal only wakes the run, whose next activity reads the row. The caller's write stays under row-level security, and the request's values stay out of the workflow's history, which keeps every payload for as long as the namespace retains it.
-- The run's correctness never rests on the signal. A run that wakes at the old due date, its signal lost or racing the extension, finds the loan not due, since the transition names the due date (the **persistence** skill's repositories and statements), and waits again for the date the activity reports.
+- The use case makes the change itself, as its conditional write, then signals the run, last in the same transaction. The row is the record and the signal only wakes the run, whose next activity reads the row. The caller's write stays under row-level security, and the request's values stay out of the workflow's history, which keeps every payload for as long as the namespace retains it.
+- The run's correctness never rests on the signal. A run that wakes before the extension's commit lands, or at the old due date, finds the loan not due, since the transition names the due date (the **persistence** skill's repositories and statements), and waits again for the date the activity reports.
 - A fact that outlives the run, such as a return, needs no signal: it stays in the database, where the activity that acts on it reads it (`markOverdue`).
-- The signal follows every call that finds the row in the state it reports, a repeat included, so a retried request delivers a signal lost after the first commit. Its handler sets a property, so a second delivery changes nothing.
-- A run may never have started, its start lost after the commit, so a signal is sent with signal-with-start under the start's id and policies, and the use case holds what a start needs: Temporal signals the run that's there, or starts it and delivers the signal, in one call.
+- The signal follows every call that finds the row in the state it reports, a repeat included. Its handler sets a property, so a second delivery changes nothing.
+- A loan's run may have failed and closed, so a signal is sent with signal-with-start under the start's id and policies, and the use case holds what a start needs: Temporal signals the run that's there, or starts it and delivers the signal, in one call.
 - An update's use case authorizes the caller before sending it, and its input names the user it acts for, since the worker binds no caller. Its handler refuses by the workflow's state first, runs the write as an activity over a system use case, and answers what the run decided, which the use case maps to its cases.
 - A handler whose activity fails leaves the workflow's state as it found it, and that activity's attempts are bounded (activities.md's activity options).
 - Where a record's status and a run's stage are the same steps, the row holds them. The workflow keeps only what it waits on, and moves on from what an activity reports its use case found, never from its own count of the steps.

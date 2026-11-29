@@ -30,24 +30,11 @@ struct Serve: AsyncParsableCommand {
             InMemoryProvider.applicationDefaults,
         ])
 
-        // MARK: - Logging
-        let logLevel = config.string(forKey: "logLevel", default: Logger.Level.info)
-        let metadataProvider = Logger.MetadataProvider.multiplex([.user, .otel])
-        LoggingSystem.bootstrap(
-            { label, metadataProvider in
-                var handler = StreamLogHandler.standardOutput(label: label, metadataProvider: metadataProvider)
-                handler.logLevel = logLevel
-                return handler
-            },
-            metadataProvider: metadataProvider
-        )
-        let logger = Logger(label: "bookshelf-gateway")
-
         // MARK: - Observability
         var otelConfiguration = OTel.Configuration.default
         otelConfiguration.serviceName = "bookshelf-gateway"
-        otelConfiguration.logs.enabled = false
         let observability = try OTel.bootstrap(configuration: otelConfiguration)
+        let logger = Logger(label: "bookshelf-gateway")
 
         // MARK: - Infrastructure
         let tlsConfig = config.scoped(to: "tls")
@@ -101,7 +88,7 @@ struct Serve: AsyncParsableCommand {
             allowHeaders: [.accept, .authorization, .contentType],
             allowMethods: [.get]
         )
-        let requestLogging = LogRequestsMiddleware<BasicRequestContext>(logLevel)
+        let requestLogging = LogRequestsMiddleware<BasicRequestContext>(.info)
         let router = Router(context: BasicRequestContext.self)
         // First, so no middleware traces, measures or logs a probe.
         router.get("health") { _, _ in HTTPResponse.Status.ok }

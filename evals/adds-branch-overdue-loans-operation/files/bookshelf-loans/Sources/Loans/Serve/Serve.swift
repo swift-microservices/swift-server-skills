@@ -35,24 +35,11 @@ struct Serve: AsyncParsableCommand {
             InMemoryProvider.applicationDefaults,
         ])
 
-        // MARK: - Logging
-        let logLevel = config.string(forKey: "logLevel", default: Logger.Level.info)
-        let metadataProvider = Logger.MetadataProvider.multiplex([.user, .otel])
-        LoggingSystem.bootstrap(
-            { label, metadataProvider in
-                var handler = StreamLogHandler.standardOutput(label: label, metadataProvider: metadataProvider)
-                handler.logLevel = logLevel
-                return handler
-            },
-            metadataProvider: metadataProvider
-        )
-        let logger = Logger(label: "bookshelf-loans")
-
         // MARK: - Observability
         var otelConfiguration = OTel.Configuration.default
         otelConfiguration.serviceName = "bookshelf-loans"
-        otelConfiguration.logs.enabled = false
         let observability = try OTel.bootstrap(configuration: otelConfiguration)
+        let logger = Logger(label: "bookshelf-loans")
 
         // MARK: - Infrastructure
         let tlsConfig = config.scoped(to: "tls")
@@ -107,8 +94,6 @@ struct Serve: AsyncParsableCommand {
             transportSecurity: serverSecurity,
             config: serverTransportConfig
         )
-        // Loans has no internal contract, so no RPC lists its callers.
-        let internalCallers = InternalCallerInterceptor(callers: [:], logger: logger)
         let serverHostname = try serverConfig.requiredString(forKey: "hostname")
         let serverTracing = ServerOTelTracingInterceptor(serverHostname: serverHostname, networkTransportMethod: "tcp")
         let bearerAuthentication = BearerAuthenticationInterceptor(authenticator: authenticator)
@@ -119,7 +104,6 @@ struct Serve: AsyncParsableCommand {
             transport: serverTransport,
             services: [loanService, healthService],
             interceptorPipeline: [
-                .apply(internalCallers, to: .all),
                 .apply(serverTracing, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
                 .apply(bearerAuthentication, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
                 .apply(userSettings, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),

@@ -74,7 +74,7 @@ package protocol LoanRepository: Sendable {
     func loan(id: UUID) async throws -> Loan?
     func activeLoans(userID: UUID) async throws -> [Loan]
     func loans(userID: UUID, page: Int, pageSize: Int) async throws -> Page<Loan>
-    func loans(startingAfter: UUID?, pageSize: Int) async throws -> KeyedPage<Loan>
+    func loans(pageToken: UUID?, pageSize: Int) async throws -> KeyedPage<Loan>
     func markReturned(id: UUID) async throws -> Loan?
     func markOverdue(id: UUID) async throws -> Loan?
 }
@@ -115,10 +115,10 @@ package struct Page<Item: Sendable>: Sendable {
     …
 }
 
-/// One page of a list read by key, and the id the next page starts after, if another follows.
+/// One page of a list read by key, and the token that reads the next page, if another follows.
 package struct KeyedPage<Item: Sendable>: Sendable {
     package let items: [Item]
-    package let nextCursor: UUID?
+    package let nextPageToken: UUID?
 
     …
 }
@@ -165,7 +165,7 @@ Names follow the [Swift API Design Guidelines](https://www.swift.org/documentati
 | Repository | `<Resource>Repository`; its implementation the store's name + the protocol's | `LoanRepository`, `PostgresLoanRepository`, `ValkeyResetCodeRepository` |
 | Repository reads and writes | Noun phrases for what reads return; verbs for writes | `loan(id:)`, `activeLoans(userID:)`; `create(_:)`, `markReturned(id:)` |
 | Write command | The write's verb and noun + `Command` | `CreateLoanCommand` |
-| Page types and reads | `Page<Item>` and `KeyedPage<Item>` (`nextCursor`), read by `page:pageSize:` or `startingAfter:pageSize:` | `loans(userID:page:pageSize:)`, `loans(startingAfter:pageSize:)` |
+| Page types and reads | `Page<Item>` and `KeyedPage<Item>` (`nextPageToken`), read by `page:pageSize:` or `pageToken:pageSize:` | `loans(userID:page:pageSize:)`, `loans(pageToken:pageSize:)` |
 | Errors | `<Resource>RepositoryError`, `<Service>ClientError`, `<Operation>UseCaseError`; cases name outcomes | `CatalogClientError.unavailable`, `.bookNotFound` |
 | Port to another service | `<Service>Client`; implementation `GRPC<Service>Client` | `CatalogClient`, `GRPCCatalogClient` |
 | Port to a provider | A role noun; implementation the provider's name + the role | `NoticeSender`, `ResendNoticeSender`; `PasswordHasher`, `BcryptPasswordHasher` |

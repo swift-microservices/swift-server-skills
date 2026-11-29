@@ -47,7 +47,7 @@ struct Migrate: AsyncParsableCommand {
         …  // config, as in Serve
 
         // MARK: - Logging
-        …  // logger, as in Serve
+        …  // LoggingSystem.bootstrap over StreamLogHandler at logLevel, then the logger
 
         // MARK: - Infrastructure
         let postgresConfig = config.scoped(to: "postgres")
@@ -80,16 +80,11 @@ struct Serve: AsyncParsableCommand {
             InMemoryProvider.applicationDefaults,
         ])
 
-        // MARK: - Logging
-        let logLevel = config.string(forKey: "logLevel", default: Logger.Level.info)
-        …  // LoggingSystem.bootstrap at logLevel, with the .user and trace metadata providers
-        let logger = Logger(label: "bookshelf-loans")
-
         // MARK: - Observability
         var otelConfiguration = OTel.Configuration.default
         otelConfiguration.serviceName = "bookshelf-loans"
-        otelConfiguration.logs.enabled = false
         let observability = try OTel.bootstrap(configuration: otelConfiguration)
+        let logger = Logger(label: "bookshelf-loans")
 
         // MARK: - Infrastructure
         let tlsConfig = config.scoped(to: "tls")
@@ -149,7 +144,6 @@ struct Serve: AsyncParsableCommand {
         // MARK: - gRPC
         let serverConfig = config.scoped(to: "grpc.server")
         let serverTransport = …  // HTTP2ServerTransport.Posix from serverConfig's readers, mTLS over certificateReloader
-        let internalCallers = …  // InternalCallerInterceptor over grpc.server.internalCallers
         let serverHostname = try serverConfig.requiredString(forKey: "hostname")
         let serverTracing = ServerOTelTracingInterceptor(serverHostname: serverHostname, networkTransportMethod: "tcp")
         let bearerAuthentication = BearerAuthenticationInterceptor(authenticator: authenticator)
@@ -160,7 +154,6 @@ struct Serve: AsyncParsableCommand {
             transport: serverTransport,
             services: [loanService, healthService],
             interceptorPipeline: [
-                .apply(internalCallers, to: .all),
                 .apply(serverTracing, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
                 .apply(bearerAuthentication, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
                 .apply(userSettings, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),

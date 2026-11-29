@@ -8,7 +8,7 @@ import Foundation
 #endif
 
 /// One page of every member's loans by key, newest first, and one loan more to tell whether another page follows.
-struct LoansStartingAfterStatement: PostgresPreparedStatement {
+struct LoansByPageTokenStatement: PostgresPreparedStatement {
     static let sql = """
         SELECT id, user_id, book_id, status, due_date, creation_date
         FROM loans
@@ -17,12 +17,12 @@ struct LoansStartingAfterStatement: PostgresPreparedStatement {
         LIMIT $2 + 1
         """
 
-    let startingAfter: UUID?
+    let pageToken: UUID?
     let pageSize: Int
 
     func makeBindings() throws -> PostgresBindings {
         var bindings = PostgresBindings()
-        bindings.append(startingAfter)
+        bindings.append(pageToken)
         bindings.append(pageSize)
         return bindings
     }

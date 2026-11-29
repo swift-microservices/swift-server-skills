@@ -48,18 +48,18 @@ struct PostgresLoanRepository: LoanRepository {
         return Page(items: loans, page: page, pageSize: pageSize, totalCount: totalCount)
     }
 
-    func loans(startingAfter: UUID?, pageSize: Int) async throws -> KeyedPage<Loan> {
-        let statement = LoansStartingAfterStatement(startingAfter: startingAfter, pageSize: pageSize)
+    func loans(pageToken: UUID?, pageSize: Int) async throws -> KeyedPage<Loan> {
+        let statement = LoansByPageTokenStatement(pageToken: pageToken, pageSize: pageSize)
         let rows = try await connection.execute(statement, logger: logger)
         let loans = try await Array(rows)
 
         // The statement reads one loan past the page, which comes back only when another page follows.
         guard loans.count > pageSize else {
-            return KeyedPage(items: loans, nextCursor: nil)
+            return KeyedPage(items: loans, nextPageToken: nil)
         }
 
         let items = Array(loans.prefix(pageSize))
-        let nextCursor = items.last?.id
-        return KeyedPage(items: items, nextCursor: nextCursor)
+        let nextPageToken = items.last?.id
+        return KeyedPage(items: items, nextPageToken: nextPageToken)
     }
 }

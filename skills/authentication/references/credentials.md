@@ -29,7 +29,7 @@ A request that proves a secret someone could guess, signing in with a password o
 
 - The count is an XValkey repository behind a Core port, keyed by the account's id: `SignInFailureRepository` (`identity:sign-in-failures:<user id>`) and `ResetCodeFailureRepository` (`identity:reset-code-failures:<user id>`), each with `failures(userID:)`, `recordFailure(userID:window:)`, which increments and sets the window's expiry on the first failure, and `clear(userID:)` after a success.
 - So the account is known before the secret is checked: a sign-in names its address, and a reset code's redemption names the address it was sent to. An unknown address counts nothing and answers as a wrong secret does ([answers that reveal nothing](#answers-that-reveal-nothing)).
-- The limits and windows are the session policy's ([the session policy](sessions.md#the-session-policy)).
+- The limit and its window are policy values the use case takes.
 - The use case's case is `tooManyAttempts` (the **grpc** skill's status codes).
 - Unlike a cache's read, a failed read of the count fails the request: a limit that Valkey's outage turned off would let guessing through.
 - Limits per address, against many accounts at once, are the edge's (the **hummingbird** skill's edge).

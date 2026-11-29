@@ -4,11 +4,11 @@ Interceptors, the gRPC clients that implement Core's ports, and the transports b
 
 ## Interceptors
 
-`InternalCallerInterceptor` comes first on every server, applied to every service (`.all`), so it refuses an unlisted caller of an internal RPC before anything runs (the **security** skill's mutual TLS). `ServerOTelTracingInterceptor` follows on every `XService` and `XInternalService` descriptor, and `ClientOTelTracingInterceptor` comes first in every client (the **observability** skill's tracing). The others apply to the person-facing descriptors only, as the **executable** skill's composition root wires them:
+`ServerOTelTracingInterceptor` comes first on every `XService` and `XInternalService` descriptor, and `ClientOTelTracingInterceptor` first in every client (the **observability** skill's tracing). The others apply to the person-facing descriptors only, as the **executable** skill's composition root wires them:
 
 - `BearerAuthenticationInterceptor` proves a bearer token if there is one and binds the principal; an invalid token ends the call as `unauthenticated` before the handler runs, and a missing one continues unbound.
 - `UserSettingsInterceptor` follows it in a service with tenant tables (the **persistence** skill's binding the tenant).
-- `XInternalService` descriptors carry neither: `InternalCallerInterceptor` admitted their callers.
+- `XInternalService` descriptors carry neither: mutual TLS proved the calling process (the **security** skill's mutual TLS).
 - Clients a service uses to reach other services' internal RPCs carry only the tracing interceptor. Forwarding the caller's token with `BearerPropagationInterceptor` is the gateway's (the **hummingbird** skill's upstream clients).
 
 ## Clients for Core's ports

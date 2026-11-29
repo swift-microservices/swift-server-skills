@@ -12,6 +12,6 @@ package protocol LoanRepository: Sendable {
     /// One page of a member's loans by page number, newest first.
     func loans(userID: UUID, page: Int, pageSize: Int) async throws -> Page<Loan>
 
-    /// One page of every member's loans by key, newest first, after the loan `startingAfter` names.
-    func loans(startingAfter: UUID?, pageSize: Int) async throws -> KeyedPage<Loan>
+    /// One page of every member's loans by key, newest first, after the loan `pageToken` names.
+    func loans(pageToken: UUID?, pageSize: Int) async throws -> KeyedPage<Loan>
 }
