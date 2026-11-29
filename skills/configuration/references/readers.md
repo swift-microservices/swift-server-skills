@@ -1,6 +1,19 @@
 # Readers
 
-How keys become typed values: a library's own reader, a reader the project writes, and the readers every executable shares. Where a root reads them is the **executable** skill's composition root.
+How keys become typed values. The pattern is swift-configuration's own, from its guides [Configuring applications](https://swiftpackageindex.com/apple/swift-configuration/documentation/configuration/configuring-applications) and [Configuring libraries](https://swiftpackageindex.com/apple/swift-configuration/documentation/configuration/configuring-libraries): this file holds the parts of them a service uses, and what this architecture adds. The rest, such as its reader methods and access reporting, is in the library's [documentation](https://swiftpackageindex.com/apple/swift-configuration/documentation/configuration). Where a root reads them is the **executable** skill's composition root.
+
+## In a root
+
+From Configuring applications:
+
+- The root builds one `ConfigReader` over its providers (`SKILL.md`'s Providers), and configures each component from a reader scoped to that component's keys, so a reader's keys are relative to the scope it's given:
+
+```swift
+let loansConfig = config.scoped(to: "loans")
+let policy = try LoanPolicy(config: loansConfig)
+```
+
+- Two instances of one component take two scopes over the same reader: `grpc.catalog` and `grpc.identity` each configure an upstream's transport through `HTTP2ClientTransport.Posix.Config(config:)`.
 
 ## A library's reader
 
@@ -9,7 +22,11 @@ How keys become typed values: a library's own reader, a reader the project write
 
 ## A reader the project writes
 
-- Where a library has no reader, the project writes one: a convenience initializer, `init(config: ConfigReader)`, in `Type+ConfigReader.swift`. It lives in `<project>-core` when every executable needs it ([the shared readers](#the-shared-readers)), and in the executable's `Configuration/` otherwise: a policy's (`LoanPolicy+ConfigReader.swift`), or a provider client's as an extension on the provider target's type (`ResendNoticeSender+ConfigReader.swift`), since a provider target never reads configuration.
+Where a library has no reader, the project writes one, in the three steps of Configuring libraries:
+
+1. The configuration is a type of its own, whose initializer takes explicit values: `LoanPolicy(maximumActiveLoans:loanPeriod:)`.
+2. An extension adds a convenience initializer over a reader, `init(config: ConfigReader)`, in `Type+ConfigReader.swift`.
+3. The initializer reads each value from the reader, and its doc comment lists them under `## Configuration keys`: each key's name, its type, whether it's required, its default, and which name a secret's file.
 
 ```swift
 import Configuration
@@ -31,9 +48,12 @@ extension LoanPolicy {
 }
 ```
 
+What this architecture adds:
+
+- The reader lives in `<project>-core` when every executable needs it ([the shared readers](#the-shared-readers)), and in the executable's `Configuration/` otherwise: a policy's (`LoanPolicy+ConfigReader.swift`), or a provider client's as an extension on the provider target's type (`ResendNoticeSender+ConfigReader.swift`), since a provider target never reads configuration.
 - A reader maps keys to values and nothing else: it takes no `Logger` and no callback. The root sets those on the value the reader returns, as Serve does (the **executable** skill's composition root): `var certificateReloaderConfiguration = try TimedCertificateReloader.Configuration(config: tlsConfig)`, then its `logger` and `onCertificateLoadFailed`.
 - A read with a default also returns the default when the supplied value is malformed. A setting that governs security or a business rule (`LoanPolicy`) uses a throwing read, with its standard value in the defaults, so a bad override fails startup.
-- A reader's doc comment lists its keys, their types and defaults, and which name a secret's file.
+- A secret read from a key, where the **security** skill's secrets allows one, takes `isSecret: true`, which keeps its value out of what the library reports; a secret's file path is no secret.
 
 ## The shared readers
 

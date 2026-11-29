@@ -80,18 +80,11 @@ struct Serve: AsyncParsableCommand {
             InMemoryProvider.applicationDefaults,
         ])
 
-        // MARK: - Logging
-        let logLevel = config.string(forKey: "logLevel", default: Logger.Level.info)
+        // MARK: - Observability
         var otelConfiguration = OTel.Configuration.default
         otelConfiguration.serviceName = "bookshelf-loans"
-        let loggingBackend = try OTel.makeLoggingBackend(configuration: otelConfiguration)
-        …  // LoggingSystem.bootstrap over loggingBackend's handler at logLevel, with the .user metadata provider
-        let logger = Logger(label: "bookshelf-loans")
-
-        // MARK: - Observability
-        // Logging has bootstrapped the logs.
-        otelConfiguration.logs.enabled = false
         let observability = try OTel.bootstrap(configuration: otelConfiguration)
+        let logger = Logger(label: "bookshelf-loans")
 
         // MARK: - Infrastructure
         let tlsConfig = config.scoped(to: "tls")
@@ -151,7 +144,6 @@ struct Serve: AsyncParsableCommand {
         // MARK: - gRPC
         let serverConfig = config.scoped(to: "grpc.server")
         let serverTransport = …  // HTTP2ServerTransport.Posix from serverConfig's readers, mTLS over certificateReloader
-        let internalCallers = …  // InternalCallerInterceptor over grpc.server.internalCallers
         let serverHostname = try serverConfig.requiredString(forKey: "hostname")
         let serverTracing = ServerOTelTracingInterceptor(serverHostname: serverHostname, networkTransportMethod: "tcp")
         let bearerAuthentication = BearerAuthenticationInterceptor(authenticator: authenticator)
@@ -162,7 +154,6 @@ struct Serve: AsyncParsableCommand {
             transport: serverTransport,
             services: [loanService, healthService],
             interceptorPipeline: [
-                .apply(internalCallers, to: .all),
                 .apply(serverTracing, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
                 .apply(bearerAuthentication, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
                 .apply(userSettings, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
@@ -172,7 +163,6 @@ struct Serve: AsyncParsableCommand {
         // MARK: - Lifecycle
         let serviceGroup = ServiceGroup(
             services: [
-                loggingBackend.service,
                 observability,
                 certificateReloader,
                 postgresClient,
@@ -229,8 +219,7 @@ let worker = try TemporalWorker(
 )
 
 // MARK: - Lifecycle
-// loggingBackend.service, observability, certificateReloader, workerPostgresClient, identityGRPCClient,
-// catalogGRPCClient, worker
+// observability, certificateReloader, workerPostgresClient, identityGRPCClient, catalogGRPCClient, worker
 ```
 
 - The root builds each activity container from system use cases and port implementations, here XGRPC's and the provider target's, so no adapter target imports another, and registers the workflows. `activityContainers:` takes each container as its own argument.

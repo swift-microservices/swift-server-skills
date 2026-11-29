@@ -51,7 +51,7 @@ Each service publishes one proto package, `<project>.<x>.v1`, with one `XService
 | Proto service | Called by | Admitted by |
 |---|---|---|
 | `XService` | People, through the gateway | Per RPC: anyone, the caller's own (the token names the user), a role, or administrators |
-| `XInternalService` | Other services and workers | The peer's mTLS certificate alone, its DNS names against each RPC's callers; requests name the user they act on |
+| `XInternalService` | Other services and workers | The peer's mTLS certificate alone; requests name the user they act on |
 
 - Inside `XService`, RPCs are grouped by audience. Anyone's RPCs carry their own proof when they need one (a password, a refresh token). The caller's own RPCs name no user: the service takes the account from the token. Administrators' RPCs name the users they act on.
 - A service with no process calling in has no internal service. An RPC that would answer anyone's question about someone else (an account by email) is internal only.
@@ -91,9 +91,9 @@ Besides the swift-microservices libraries ([stack](stack.md)), every service and
 
 | Product | Holds |
 |---|---|
-| `<Project>Authentication` | `UserIdentity` (the token's claims), `UserRole`, `OperationContext.user`, `Logger.MetadataProvider.user`, `JWTIssuer(privateKey:)` and `JWTAuthenticator(publicKeys:)` |
+| `<Project>Authentication` | `UserIdentity` (the token's claims), `UserRole`, `OperationContext.user`, `JWTIssuer(privateKey:)` and `JWTAuthenticator(publicKeys:)` |
 | `<Project>Persistence` | `PostgresSettings.user(_:)`, `UserSettingsInterceptor`, `PostgresClient.Configuration(config:role:)`, shaped by the plan's answer on how roles log in |
-| `<Project>Transport` | The configuration readers every executable shares: mTLS transport security, the certificate reloader's configuration, HTTP/2 transport tuning, `ServiceConfig`, the token authenticator; `InternalCallerInterceptor` |
+| `<Project>Transport` | The configuration readers every executable shares: mTLS transport security, the certificate reloader's configuration, HTTP/2 transport tuning, `ServiceConfig`, the token authenticator |
 | `<Project>Events` | The Kafka readers, `OutboxRelay`, `EventHandler`, `EventRejection` and `EventConsumer`, for a service with events (the **events** skill) |
 | `<Project>Testing` | The mocks every service would write alike: `MockDatabase<Scope>`, `MockAuthenticator` (the **testing** skill's mocks) |
 
@@ -105,21 +105,18 @@ Both packages: [the project's core package](packages.md#the-projects-core-packag
 
 ## Building the established way
 
-A feature with a standard or a well-known solution, such as authentication, tokens, payments, idempotency or rate limits, or one that opens a choice this skill leaves open, is built the established way: before designing it, the agent searches online for how it's already solved, in this order. An operation this skill's shapes fully determine, such as a list or a state change, needs no search.
-1. The standard: an RFC, OWASP's guidance, or the provider's or library's documentation, such as RFC 9457 for problem details, RFC 8725 for JWTs, OWASP's password storage, the IETF `Idempotency-Key` header, RFC 3339 for dates on the wire and Google's AIPs for a contract's standard methods and fields.
-2. Where no standard covers it, how established production systems and the community solve it, such as Stripe's idempotency keys, the transactional outbox or a token bucket for rate limits.
-3. An existing implementation: a maintained Swift package first, else a well-tested one in another language, such as Go, Rust or Java, to port.
+No task's solution is invented. Before designing a feature, a scheme or a format, such as authentication, tokens, payments, idempotency or rate limits, or a choice this skill leaves open, the agent searches online for how it's already solved, in this order:
+1. The established standard: an RFC, OWASP's guidance, or the provider's or library's documentation, such as RFC 9457 for problem details, RFC 8725 for JWTs, OWASP's password storage, the IETF `Idempotency-Key` header, RFC 3339 for dates on the wire and Google's AIPs for a contract's standard methods and fields. Where none covers it, the pattern established production systems share, such as Stripe's idempotency keys, the transactional outbox or a token bucket for rate limits.
+2. A maintained Swift library that implements it, or a code snippet to copy.
+3. Failing that, a solution or a library in another language, such as Go, Rust or Java, to port.
 
 Then:
-- Adopt what the search finds within this skill's rules, and never invent a scheme where a standard or a proven implementation exists.
-- A well-known feature, such as authentication's registration, email verification, password reset, sessions and refresh tokens, is adopted or ported, never built from scratch.
+- What is adopted, copied or ported is checked against the standard, and fixed wherever it departs from it.
+- Only where nothing found can be brought into line is it written from scratch: in native Swift, to the standard, in this skill's shapes and the **code-style** skill's style.
+- An operation this skill's shapes fully determine, such as a list or a state change, is already established and needs no search.
 - A gateway route's path and method come from the same search, as the standard or the established APIs it found shape them.
 - A package goes in an adapter target, or in Core only if [Core may link it](packages.md#what-core-may-link), and never replaces a library [the stack](stack.md) names.
 - Ported code lands in the shape it belongs in, a Core value, a use case or an adapter, and leaves its source's architecture behind.
-- Code is copied or ported only under a permissive license, keeping its notice, and the original's tests or test vectors become its tests.
-- The sources go in the plan's Decisions ([the plan](#the-plan)) or, outside a plan, the response, so the user sees what was found.
-- Handle what most production systems meet. A rare edge case gets a sentence to the user, not code.
-- Without web access, a security-sensitive feature, such as authentication, tokens, cryptography or payments, stops, and the user is asked to enable it or to supply the sources. Any other feature proceeds, and the response says its design checked no sources.
 
 ## The plan
 

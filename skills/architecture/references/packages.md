@@ -185,15 +185,14 @@ bookshelf-core/
     │                               HTTP2ClientTransport.Posix.TransportSecurity+ConfigReader.swift,
     │                               HTTP2ServerTransport.Posix.Config+ConfigReader.swift,
     │                               HTTP2ClientTransport.Posix.Config+ConfigReader.swift,
-    │                               ServiceConfig+ConfigReader.swift, JWTAuthenticator+ConfigReader.swift,
-    │                               InternalCallerInterceptor.swift
+    │                               ServiceConfig+ConfigReader.swift, JWTAuthenticator+ConfigReader.swift
     ├── BookshelfEvents/            KafkaProducerConfig+ConfigReader.swift, KafkaConsumerConfig+ConfigReader.swift,
     │                               OutboxRelay.swift, EventHandler.swift, EventRejection.swift, EventConsumer.swift
     └── BookshelfTesting/           MockDatabase.swift, MockAuthenticator.swift
 ```
 
 - One product per target, each its own dependency set: a Core target that links `BookshelfAuthentication` acquires no transport, driver or configuration module.
-- `BookshelfAuthentication` depends on swift-authentication, swift-authentication-jwt and jwt-kit for the issuer's and authenticator's initializers (the **authentication** skill's signing keys), swift-log and swift-operation-context. `BookshelfPersistence` adds swift-persistence-postgres, postgres-nio, swift-nio-ssl for the TLS configuration, grpc-swift-2 for the interceptor, and swift-configuration; executables link it, and `XPostgresTests` for the settings it binds. `BookshelfTransport` adds grpc-swift-2 for `ServiceConfig` and the interceptor, grpc-swift-nio-transport, swift-certificates for the peer's DNS names, swift-nio-extras, swift-configuration, and swift-authentication-jwt for the authenticator's reader. `BookshelfEvents` depends on swift-kafka-client, swift-protobuf for the handlers' events, swift-configuration, swift-service-lifecycle and swift-log; only the services with events (the **events** skill) link it, so no other service builds librdkafka.
+- `BookshelfAuthentication` depends on swift-authentication, swift-authentication-jwt and jwt-kit for the issuer's and authenticator's initializers (the **authentication** skill's signing keys), and swift-operation-context. `BookshelfPersistence` adds swift-persistence-postgres, postgres-nio, swift-nio-ssl for the TLS configuration, grpc-swift-2 for the interceptor, and swift-configuration; executables link it, and `XPostgresTests` for the settings it binds. `BookshelfTransport` adds grpc-swift-2 for `ServiceConfig`, grpc-swift-nio-transport, swift-nio-extras, swift-configuration, and swift-authentication-jwt for the authenticator's reader. `BookshelfEvents` depends on swift-kafka-client, swift-protobuf for the handlers' events, swift-configuration, swift-service-lifecycle and swift-log; only the services with events (the **events** skill) link it, so no other service builds librdkafka.
 - Its API is `public`, with `public import` for every module whose types it exposes.
 - It releases with semantic versions; services depend on a release of it, never a branch or `.package(path:)`. A change to it, or to `<project>-protos`, is released and tagged first; each service and the gateway then raise their requirement. Before the shared packages have a remote, each is a local repository with its releases tagged, and a dependent names it by its `file://` URL and the same `from:`, which resolves as a release does; the URL becomes the remote's in one change once it exists.
 

@@ -183,7 +183,7 @@ package struct BookInternalService: Bookshelf_Catalog_V1_BookInternalService.Sim
 }
 ```
 
-- A handler requires no caller; `InternalCallerInterceptor` admits the plan's callers of each RPC, and no bearer or settings interceptor runs on its descriptor ([interceptors](transport.md#interceptors)).
+- A handler requires no caller: mutual TLS proved the calling process, and no bearer or settings interceptor runs on its descriptor ([interceptors](transport.md#interceptors)).
 - Its use cases take no `subject:`. One that acts for a user takes the user's id in its input, as Identity's `GetMember` takes `user_id` (the **architecture** skill's authorization).
 - The server registers it beside `XService`: `services: [bookService, bookInternalService, healthService]`.
 

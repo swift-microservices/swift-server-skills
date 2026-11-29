@@ -180,7 +180,7 @@ The body reads in the order the requirement states it: refuse what needs no data
 - **Any caller.** A use case any caller with a token may run still takes `subject`, so its signature states the requirement the handler's `requireUser()` enforces.
 - **A role.** Where a role other than administrator may act, such as a librarian, the use case checks `subject.role` before anything else and throws `forbidden`, as an administrators' does. A role held at an organization unwraps it in the same `guard`, as `ListBranchLoans` begins: `guard subject.role == .librarian, let branchID = subject.organizationID else { … }`. It runs on the tenant database when the rows it touches are its tenant's (the **persistence** skill's organization tenants), and on the internal database otherwise.
 - **Administrators.** The use case checks the role before anything else, then runs on the internal database in a service with tenant tables. The gateway's `AdministratorRequestContext` refuses earlier; the use case's check is the rule.
-- **Internal callers.** The use case takes the user it acts for in its input; `InternalCallerInterceptor` admitted the calling process by its certificate.
+- **Internal callers.** The use case takes the user it acts for in its input; mutual TLS proved the calling process by its certificate.
 - **The system.** A [system use case](system-use-cases.md) acts for no caller and runs on the worker's database, or on the internal database when a short-lived command runs it (the **executable** skill's commands), whose scope then adopts its scope protocol too.
 
 ```swift
@@ -208,7 +208,7 @@ package func callAsFunction(
 
 ## Logging
 
-- Each use case logs through the `Logger` it's built with; the metadata provider adds the caller's `userID` to every line of a request, and what a line never holds is the **observability** skill's logging.
+- Each use case logs through the `Logger` it's built with; what a line never holds is the **observability** skill's logging.
 - Levels: `info` for a completed change, `warning` for a refusal, `error` for `unknown`. Input refused before the `do`, such as an empty idempotency key, throws without a log line, and a read logs nothing, whether it finds its row or not.
 - A refusal is logged where it's thrown, inside the transaction's closure included, so no `catch` exists only to log one. `info` follows the transaction's return: inside the closure the change can still roll back.
 - Messages are short sentences: `Book borrowed`, `Borrowing refused: no such book`, `Borrowing failed: unknown error`.

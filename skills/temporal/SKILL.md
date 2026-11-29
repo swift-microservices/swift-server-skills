@@ -64,7 +64,7 @@ Copy the task's checklist below into the response, with the **delivery** skill's
 Work that waits, retries or spans services.
 
 ```
-- [ ] When the feature has a standard or an open choice, search online (the architecture skill's building the established way), then design it
+- [ ] Before designing, search online for its standard, then an implementation to adopt; invent nothing (the architecture skill's building the established way)
 - [ ] Design the workflow: waiting, handlers, compensation, versioning (workflows.md#changing-a-workflow)
 - [ ] Each person's change: its use case writes it and signals the run in one transaction, or sends an update if only the run decides (workflows.md#reaching-a-run)
 - [ ] XCore: the system use cases its activities run, adopted by the worker scope (the architecture skill's system use cases)

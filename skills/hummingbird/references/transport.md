@@ -47,7 +47,7 @@ let api = BookshelfAPI(
 
 // MARK: - Router
 let cors = CORSMiddleware<BasicRequestContext>(…)  // the headers, methods and exposed headers clients use, as the edge gives them
-let requestLogging = LogRequestsMiddleware<BasicRequestContext>(logLevel)
+let requestLogging = LogRequestsMiddleware<BasicRequestContext>(.info)
 let router = Router(context: BasicRequestContext.self)
 // First, so no middleware traces, measures or logs a probe.
 router.get("health") { _, _ in HTTPResponse.Status.ok }
@@ -64,7 +64,7 @@ let applicationConfiguration = ApplicationConfiguration(reader: httpServerConfig
 let application = Application(router: router, configuration: applicationConfiguration, logger: logger)
 
 // MARK: - Lifecycle
-// loggingBackend.service, observability, certificateReloader, every upstream client, application
+// observability, certificateReloader, every upstream client, application
 ```
 
-The gateway's root has the same Configuration, Logging and Observability sections as a service's (the **executable** skill's composition root). Its defaults hold `http.server.host` and `http.server.port`; Hummingbird's configuration reader comes from its `ConfigurationSupport` trait.
+The gateway's root has the same Configuration and Observability sections as a service's (the **executable** skill's composition root). Its defaults hold `http.server.host` and `http.server.port`; Hummingbird's configuration reader comes from its `ConfigurationSupport` trait.

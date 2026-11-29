@@ -1,17 +1,17 @@
 ---
 name: security
-description: Secures connections between Swift services. Use when setting up TLS or mTLS, a certificate authority, certificates and their reloading, which processes may call an internal RPC, secrets mounted as files, or reviewing what each hop proves. Builds on swift-nio-ssl and swift-nio-extras' certificate reloader, with a private authority per environment. Not for users' sign-in or tokens. Applies even when the user only says TLS, certificates or secrets.
+description: Secures connections between Swift services. Use when setting up TLS or mTLS, a certificate authority, certificates and their reloading, secrets mounted as files, or reviewing what each hop proves. Builds on swift-nio-ssl and swift-nio-extras' certificate reloader, with a private authority per environment. Not for users' sign-in or tokens. Applies even when the user only says TLS, certificates or secrets.
 ---
 
 # Security
 
 ## Purpose
 
-Decides who proves what on each hop between a backend's processes, and how: the trust model, mutual TLS against a private certificate authority per environment, each process's certificate and its reloading, `<Project>Transport`'s TLS and mTLS readers, which processes may call an internal RPC, and secrets as mounted files. How each technology's client applies it is that skill's `transport.md`; how users are known and admitted is the **authentication** skill's.
+Decides who proves what on each hop between a backend's processes, and how: the trust model, mutual TLS against a private certificate authority per environment, each process's certificate and its reloading, `<Project>Transport`'s TLS and mTLS readers, and secrets as mounted files. How each technology's client applies it is that skill's `transport.md`; how users are known and admitted is the **authentication** skill's.
 
 ## Examples
 
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: the identities `loans` and `loans-worker` in their certificates, Catalog's `GetBook`, whose callers are `loans` and `loans-worker`, and `BookshelfTransport`'s readers in `bookshelf-core`.
+Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: the identities `loans` and `loans-worker` in their certificates, and `BookshelfTransport`'s readers in `bookshelf-core`.
 
 ## The trust model
 
@@ -32,7 +32,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 Every gRPC connection is mutual TLS against a private certificate authority per environment. Valkey and Kafka connections are TLS against that authority, with a password proving the process. Temporal and Postgres connect as the plan's answers set (the **temporal** and **persistence** skills' transport). Each process has a certificate and key, mounted read-only at configured paths, whose DNS names cover the hosts its clients dial and include its identity: `<x>` for the serve process and `<x>-worker` for the worker (`loans`, `loans-worker`).
 
 - `<Project>Transport`'s readers build every gRPC transport's mTLS, and a `TimedCertificateReloader` per certificate pair reloads it from disk as the deployment renews it ([the readers](references/mutual-tls.md#the-readers)).
-- An internal RPC admits only the processes the plan lists as its callers, by their certificates' DNS names, through `<Project>Transport`'s `InternalCallerInterceptor` ([internal callers](references/mutual-tls.md#internal-callers)).
+- Between processes the certificate is the whole admission: every process the environment's authority signed may call any `XInternalService` RPC ([the readers](references/mutual-tls.md#the-readers)).
 
 ## Secrets
 
@@ -42,7 +42,6 @@ Every gRPC connection is mutual TLS against a private certificate authority per 
 
 ## Troubleshooting
 
-- An internal RPC the callers map doesn't list admits every process with a certificate, so a new internal RPC lists its callers in the change that adds it ([internal callers](references/mutual-tls.md#internal-callers)).
 - A server that never bounds a connection's age keeps a renewed certificate out of its long-lived connections (the **grpc** skill's transports).
 
 ## Prerequisites
@@ -64,21 +63,20 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
-| [mutual-tls.md](references/mutual-tls.md) | `<Project>Transport`'s TLS and mTLS readers, the certificate reloader, trust roots, `InternalCallerInterceptor` and its callers |
+| [mutual-tls.md](references/mutual-tls.md) | `<Project>Transport`'s TLS and mTLS readers, the certificate reloader and trust roots |
 
 ## Instructions
 
-Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Start a project, the **delivery** skill's Prepare for production, and each skill's transport lines name this skill; a new process, or a change to what one presents or admits, runs the checklist below. The `.md` files a checklist names are in `references/`.
+Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Start a project, the **delivery** skill's Prepare for production, and each skill's transport lines name this skill; a new process, or a change to what one presents, runs the checklist below. The `.md` files a checklist names are in `references/`.
 
 ### Secure a process
 
-A new process, its certificate, the internal RPCs it calls, or a secret it reads.
+A new process, its certificate, or a secret it reads.
 
 ```
 - [ ] What each of its hops proves, from the trust model (the trust model)
 - [ ] Its certificate and key from the environment's authority, its identity among the DNS names; a development authority for local runs (mutual TLS)
 - [ ] Its gRPC servers and clients over mTLS from <Project>Transport's readers, the reloader in the ServiceGroup (mutual-tls.md#the-readers; the executable skill's ServiceGroup)
-- [ ] Each internal RPC it calls lists its identity among the callers, in the change that adds the call (mutual-tls.md#internal-callers)
 - [ ] Each secret it reads is a mounted file, its key the file's path (secrets; the configuration skill)
 - [ ] The delivery skill's Verify
 ```

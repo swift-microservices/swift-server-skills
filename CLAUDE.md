@@ -19,7 +19,7 @@ Fourteen skills, each owning one topic:
 - `configuration` decides how a process reads its configuration: providers, the defaults a deployment overrides, readers and keys.
 - `observability` decides what a process reports about itself: logging, metrics and traces across every hop, and health.
 - `testing` decides how each package is tested: its test targets, what each proves and over what, and its mocks.
-- `security` decides what each hop between processes proves and how: the trust model, mutual TLS, certificates and their reloading, internal callers and secrets as files.
+- `security` decides what each hop between processes proves and how: the trust model, mutual TLS, certificates and their reloading, and secrets as files.
 - `delivery` decides how each package is verified and tested in CI, released, built into an image and deployed: Verify, the gate, the CI workflows, the deployment contract, each platform's deploy and preparing for production.
 - `authentication` decides how users are known and admitted: accounts, sessions, tokens and their signing keys, the JWK Set, passwords, reset codes, attempt limits and authorization in layers.
 

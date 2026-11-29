@@ -35,27 +35,11 @@ struct Serve: AsyncParsableCommand {
             InMemoryProvider.applicationDefaults,
         ])
 
-        // MARK: - Logging
-        let logLevel = config.string(forKey: "logLevel", default: Logger.Level.info)
+        // MARK: - Observability
         var otelConfiguration = OTel.Configuration.default
         otelConfiguration.serviceName = "bookshelf-loans"
-        let loggingBackend = try OTel.makeLoggingBackend(configuration: otelConfiguration)
-        LoggingSystem.bootstrap(
-            { label, metadataProvider in
-                // swift-otel's handler takes no metadata provider, so the multiplex handler holds it.
-                let exportHandler = loggingBackend.factory(label)
-                var handler = MultiplexLogHandler([exportHandler], metadataProvider: metadataProvider)
-                handler.logLevel = logLevel
-                return handler
-            },
-            metadataProvider: .user
-        )
-        let logger = Logger(label: "bookshelf-loans")
-
-        // MARK: - Observability
-        // Logging has bootstrapped the logs.
-        otelConfiguration.logs.enabled = false
         let observability = try OTel.bootstrap(configuration: otelConfiguration)
+        let logger = Logger(label: "bookshelf-loans")
 
         // MARK: - Infrastructure
         let tlsConfig = config.scoped(to: "tls")
@@ -110,8 +94,6 @@ struct Serve: AsyncParsableCommand {
             transportSecurity: serverSecurity,
             config: serverTransportConfig
         )
-        // Loans has no internal contract, so no RPC lists its callers.
-        let internalCallers = InternalCallerInterceptor(callers: [:], logger: logger)
         let serverHostname = try serverConfig.requiredString(forKey: "hostname")
         let serverTracing = ServerOTelTracingInterceptor(serverHostname: serverHostname, networkTransportMethod: "tcp")
         let bearerAuthentication = BearerAuthenticationInterceptor(authenticator: authenticator)
@@ -122,7 +104,6 @@ struct Serve: AsyncParsableCommand {
             transport: serverTransport,
             services: [loanService, healthService],
             interceptorPipeline: [
-                .apply(internalCallers, to: .all),
                 .apply(serverTracing, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
                 .apply(bearerAuthentication, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
                 .apply(userSettings, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
@@ -132,7 +113,6 @@ struct Serve: AsyncParsableCommand {
         // MARK: - Lifecycle
         let serviceGroup = ServiceGroup(
             services: [
-                loggingBackend.service,
                 observability,
                 certificateReloader,
                 postgresClient,

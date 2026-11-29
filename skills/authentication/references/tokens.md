@@ -70,7 +70,7 @@ public struct UserRole: RawRepresentable, Hashable, Codable, ExpressibleByString
 
 - Each service's `BearerAuthenticationInterceptor` verifies again the token the gateway verified to pick a tier and forwards (the **hummingbird** skill's upstream clients). A token never travels on an internal RPC, into a workflow's input, or into a log.
 
-`<Project>Authentication` spells the lookup of the bound principal once, for handlers, interceptors and logging:
+`<Project>Authentication` spells the lookup of the bound principal once, for handlers and interceptors:
 
 ```swift
 extension OperationContext {
@@ -78,17 +78,6 @@ extension OperationContext {
     public var user: Principal<UserIdentity, String>? {
         get { self[PrincipalKey<UserIdentity, String>.self] }
         set { self[PrincipalKey<UserIdentity, String>.self] = newValue }
-    }
-}
-
-extension Logger.MetadataProvider {
-    /// The bound user's id on every log line of a request; nothing when no user is bound.
-    public static let user = Logger.MetadataProvider {
-        guard let user = OperationContext.current.user else {
-            return [:]
-        }
-
-        return ["userID": "\(user.identity.userID)"]
     }
 }
 ```

@@ -1,6 +1,6 @@
 # Mutual TLS
 
-How a process's gRPC transports prove both ends: `<Project>Transport`'s readers, the certificate reloader, and the interceptor that admits an internal RPC's callers. Who proves what on each hop is `SKILL.md`'s trust model.
+How a process's gRPC transports prove both ends: `<Project>Transport`'s readers and the certificate reloader. Who proves what on each hop is `SKILL.md`'s trust model.
 
 ## The readers
 
@@ -43,41 +43,6 @@ extension TimedCertificateReloader.Configuration {
 - One reloader per certificate pair: the process's pair under `tls` for gRPC, and any pair the plan's answers give Temporal or Postgres under that connection's scope (`temporal.tls`).
 - A process only reads its pair's files. A new trust root joins every trust bundle beside the old one, with a restart of each process, before any pair it signs is mounted, and the old root leaves once no mounted pair chains to it.
 - A local run uses the same mTLS, with a development authority and pairs whose DNS names hold the production identities (`loans`, `loans-worker`). No process has a plaintext or no-verification mode, so nothing that only works locally ships.
+- Between processes the certificate is the whole admission: every process the environment's authority signed may call any `XInternalService` RPC, and nothing lists an RPC's callers.
 - Internal RPCs take business input and enforce the resource's rules, never trusting the caller to have checked.
-
-## Internal callers
-
-An internal RPC admits only the processes the plan lists as its callers. `<Project>Transport`'s `InternalCallerInterceptor` holds each listed RPC's callers and is the first interceptor on every service of every server (the **grpc** skill's interceptors):
-
-```swift
-public import GRPCCore
-import GRPCNIOTransportHTTP2
-public import Logging
-import X509
-
-/// Admits to each listed RPC only the processes whose certificates name one of its callers.
-public struct InternalCallerInterceptor: ServerInterceptor {
-    private let callers: [MethodDescriptor: Set<String>]
-    private let logger: Logger
-
-    public init(callers: [MethodDescriptor: Set<String>], logger: Logger) {
-        …
-    }
-
-    public func intercept<Input: Sendable, Output: Sendable>(
-        request: StreamingServerRequest<Input>,
-        context: ServerContext,
-        next:
-            @concurrent @Sendable (
-                _ request: StreamingServerRequest<Input>,
-                _ context: ServerContext
-            ) async throws -> StreamingServerResponse<Output>
-    ) async throws -> StreamingServerResponse<Output> {
-        …  // the DNS names of `HTTP2ServerTransport.Posix.Context`'s `peerCertificate`, or `permissionDenied`
-    }
-}
-```
-
-- A listed RPC admits a peer whose certificate's DNS subject alternative names include one of its callers, compared case-insensitively, and refuses any other, or a call with no certificate, with `permissionDenied`. The common name is never read. An RPC the map doesn't list passes.
-- The executable's reader in `Configuration/` builds the map from the internal contract's descriptors, a string array per RPC under `grpc.server.internalCallers`, named for the RPC (`grpc.server.internalCallers.getBook`), whose defaults are the plan's callers: Catalog's `GetBook` lists `loans` and `loans-worker` (the **architecture** skill's plan).
-- The gateway is never a caller: it faces the internet, and an internal RPC takes the user it acts for in its input, past tokens and row-level security.
+- The gateway calls only `XService`: it faces the internet, and an internal RPC takes the user it acts for in its input, past tokens and row-level security.

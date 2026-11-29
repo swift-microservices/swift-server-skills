@@ -15,7 +15,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Providers
 
-swift-configuration reads every value through one `ConfigReader`, built first in each root; the one exception is the OpenTelemetry variables swift-otel reads itself (the **observability** skill's tracing). Nothing below a root reads configuration: the code below it takes typed values that readers build.
+swift-configuration reads every value through one `ConfigReader`, built first in each root; the one exception is the OpenTelemetry variables swift-otel reads itself (the **observability** skill's backend). Nothing below a root reads configuration: the code below it takes typed values that readers build.
 
 - Providers in order: `EnvironmentVariablesProvider()`, then `InMemoryProvider.applicationDefaults`. A value a command also takes as an option goes into an `InMemoryProvider` of the parsed options at the front. A secret is a file whose path is a key, unless the **security** skill's secrets allows an environment variable.
 
@@ -87,7 +87,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
-| [readers.md](references/readers.md) | Wiring a library's reader, writing `Type+ConfigReader.swift`, or the keys the shared readers require |
+| [readers.md](references/readers.md) | Scoping a reader in a root, wiring a library's reader, writing `Type+ConfigReader.swift`, or the keys the shared readers require |
 
 ## Instructions
 

@@ -28,8 +28,8 @@ let loanEventRelay = OutboxRelay(logger: logger) {
 }
 
 // MARK: - Lifecycle
-// loggingBackend.service, observability, certificateReloader, workerPostgresClient, identityGRPCClient,
-// catalogGRPCClient, loanEventProducer, loanEventRelay, worker
+// observability, certificateReloader, workerPostgresClient, identityGRPCClient, catalogGRPCClient,
+// loanEventProducer, loanEventRelay, worker
 ```
 
 Catalog's builds a consumer for the same topic:

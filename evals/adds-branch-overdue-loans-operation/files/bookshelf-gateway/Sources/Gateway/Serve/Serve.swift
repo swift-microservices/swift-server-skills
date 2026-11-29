@@ -30,27 +30,11 @@ struct Serve: AsyncParsableCommand {
             InMemoryProvider.applicationDefaults,
         ])
 
-        // MARK: - Logging
-        let logLevel = config.string(forKey: "logLevel", default: Logger.Level.info)
+        // MARK: - Observability
         var otelConfiguration = OTel.Configuration.default
         otelConfiguration.serviceName = "bookshelf-gateway"
-        let loggingBackend = try OTel.makeLoggingBackend(configuration: otelConfiguration)
-        LoggingSystem.bootstrap(
-            { label, metadataProvider in
-                // swift-otel's handler takes no metadata provider, so the multiplex handler holds it.
-                let exportHandler = loggingBackend.factory(label)
-                var handler = MultiplexLogHandler([exportHandler], metadataProvider: metadataProvider)
-                handler.logLevel = logLevel
-                return handler
-            },
-            metadataProvider: .user
-        )
-        let logger = Logger(label: "bookshelf-gateway")
-
-        // MARK: - Observability
-        // Logging has bootstrapped the logs.
-        otelConfiguration.logs.enabled = false
         let observability = try OTel.bootstrap(configuration: otelConfiguration)
+        let logger = Logger(label: "bookshelf-gateway")
 
         // MARK: - Infrastructure
         let tlsConfig = config.scoped(to: "tls")
@@ -104,7 +88,7 @@ struct Serve: AsyncParsableCommand {
             allowHeaders: [.accept, .authorization, .contentType],
             allowMethods: [.get]
         )
-        let requestLogging = LogRequestsMiddleware<BasicRequestContext>(logLevel)
+        let requestLogging = LogRequestsMiddleware<BasicRequestContext>(.info)
         let router = Router(context: BasicRequestContext.self)
         // First, so no middleware traces, measures or logs a probe.
         router.get("health") { _, _ in HTTPResponse.Status.ok }
@@ -123,7 +107,6 @@ struct Serve: AsyncParsableCommand {
         // MARK: - Lifecycle
         let serviceGroup = ServiceGroup(
             services: [
-                loggingBackend.service,
                 observability,
                 certificateReloader,
                 loansGRPCClient,
