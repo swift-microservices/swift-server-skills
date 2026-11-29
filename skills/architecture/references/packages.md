@@ -29,25 +29,12 @@ The targets inside a service's package, how they depend on each other, its `Pack
 A service declares only the targets its plan needs: Catalog is `CatalogCore`, `CatalogPostgres`, `CatalogGRPC`, `CatalogKafka` and `Catalog`.
 
 - Adapter targets never import each other. They meet in the executable, which hands one to another through Core's protocols: `GRPCCatalogClient` from XGRPC goes into `BorrowBookUseCase` and `LoanActivities`, which see only `any CatalogClient`.
-- Generated contract types stay in XGRPC, XKafka and the executable (descriptors for interceptors, `Client(wrapping:)`); Postgres types stay in XPostgres and the executable; Temporal types in [Core's Temporal files](#what-core-may-link) and the executable.
+- Generated contract types stay in XGRPC, XKafka and the executable (descriptors for interceptors, `Client(wrapping:)`); Postgres types stay in XPostgres and the executable; Temporal types in Core and the executable.
 - Nothing outside the package links a service, so a service has one product, its executable, and its cross-target API is `package` (the **code-style** skill's access control).
 
 ## What Core may link
 
-Core links a library that saves every service re-declaring a concept, when the library:
-- does no I/O and has nothing to `run()`;
-- has no transport, driver or engine types in its API;
-- doesn't pull full Foundation into the target;
-- is stable enough for its types to appear in use case signatures.
-
-`Persistence`, `<Project>Authentication`, `Logging`, `Authentication` for issuing credentials (Identity's `CredentialIssuer`), and `Crypto` for hashing a token qualify. `PostgresNIO`, `GRPCCore`, `Hummingbird`, `Valkey`, `Kafka`, `AsyncHTTPClient`, a provider's SDK, generated contracts and `Configuration` don't: Core declares a port, and an adapter target implements it. Core links neither `Metrics` nor `Tracing`: a use case's span is its RPC's (the **observability** skill's metrics and tracing).
-
-`Temporal` is the one deliberate exception to these criteria: Core commits to it, as it does to the standard library. A workflow is the application's orchestration, and Temporal's determinism rules and macros make a wrapper cost more than it saves. It stays in its own corner of Core, file by file, since a module's types are visible only in files that import it:
-- `import Temporal` appears only in `XCore/Workflows/**` and in the use cases that start, signal, query or update a workflow, in `XUseCase.swift` alone of their five files.
-- A file whose `package` API names Temporal's types, including what a Temporal macro on a `package` type expands to, uses `package import Temporal`; the rest use the default internal import.
-- Models, domain errors, repository protocols, ports and every other use case never import it.
-- Only the executable constructs `TemporalClient` and `TemporalWorker`, reads their configuration and adds them to the `ServiceGroup`.
-- Building Core links the SDK's prebuilt sdk-core binary, so the build machine must be able to fetch it.
+Core is the domain layer, holding the service's business rules. It links an external dependency when the project commits to it as a framework, as it commits to the standard library: `Logging` for every use case's log lines, and `Temporal` in a service with workflows, where `BorrowBook` starts its run with `TemporalClient` ([the body of a use case](use-cases.md#the-body-of-a-use-case)). What a use case only needs something from, such as the database, another service or a provider, stays behind a repository or a port that an adapter target implements.
 
 ## Package.swift template
 
@@ -224,5 +211,5 @@ bookshelf-protos/
 
 SPM checks that a target can reach what it imports, but not what a declaration should be. `scripts/check_boundaries.sh` checks the rest, printing the rule it checks above its violations and exiting non-zero if there is any, so it's run rather than read:
 
-- `scripts/check_boundaries.sh <X> <Project>`, from a service's root (`check_boundaries.sh Loans Bookshelf`) or the gateway's (`check_boundaries.sh Gateway Bookshelf`): the hard rules in `SKILL.md`, Core's links, ports, repositories and use case protocols, the conditional Foundation import, unstructured tasks and the main actor. It also lists each use of unchecked concurrency for review, without failing: every one is in an adapter target with its reason on the line above, as the **code-style** skill's concurrency allows.
+- `scripts/check_boundaries.sh <X> <Project>`, from a service's root (`check_boundaries.sh Loans Bookshelf`) or the gateway's (`check_boundaries.sh Gateway Bookshelf`): the hard rules in `SKILL.md`, ports, repositories and use case protocols, the conditional Foundation import, unstructured tasks and the main actor. It also lists each use of unchecked concurrency for review, without failing: every one is in an adapter target with its reason on the line above, as the **code-style** skill's concurrency allows.
 - The style rules a script can see are the **code-style** skill's `scripts/check_style.sh`.

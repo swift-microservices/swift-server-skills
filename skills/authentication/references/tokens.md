@@ -14,7 +14,7 @@ The access token every service verifies: who issues it, its payload, how each pr
 
 One issuer signs every access token: Identity, with the Ed25519 private key in the file at `jwt.privateKeyPath`. Every process, Identity included, verifies with `JWTAuthenticator<UserIdentity>` against the public keys in the file at `jwt.publicKeyPath` ([signing keys](#signing-keys)).
 
-- Identity's use cases issue access tokens through `any CredentialIssuer<UserIdentity, String>`, swift-authentication's protocol, which IdentityCore links as a library Core may link (the **architecture** skill's what Core may link); the executable passes the `JWTIssuer` it builds from the private key ([signing keys](#signing-keys)).
+- Identity's use cases issue access tokens through `any CredentialIssuer<UserIdentity, String>`, swift-authentication's protocol, which IdentityCore links as a framework it commits to (the **architecture** skill's what Core may link); the executable passes the `JWTIssuer` it builds from the private key ([signing keys](#signing-keys)).
 - No service asks Identity about a token it can verify: a revoked session or a changed role reaches every service once the token expires, within `SessionPolicy.accessTokenLifetime` ([sessions](sessions.md#the-session-policy)).
 
 ## The payload

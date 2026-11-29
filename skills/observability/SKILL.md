@@ -32,7 +32,7 @@ swift-otel is the backend of swift-log, swift-metrics and swift-distributed-trac
 ## Metrics and tracing
 
 - Each hop continues its caller's trace: `ClientOTelTracingInterceptor` first in every `GRPCClient`, `ServerOTelTracingInterceptor` first on every server, Hummingbird's `TracingMiddleware` and `MetricsMiddleware` on the gateway's router, and the SDK's tracing interceptors, which Temporal's configuration readers install and a root never replaces. An event carries no trace: the relay and each consumer start their own spans.
-- A service's request rate, errors and duration come from the spans its tracing interceptors export; no interceptor or use case records a metric of its own.
+- A service's request rate, errors and duration come from the spans its tracing interceptors export.
 - The interceptors keep `includeRequestMetadata` and `includeResponseMetadata` off, since request metadata holds the bearer token, and the deployment's probes record no spans.
 
 ## Health

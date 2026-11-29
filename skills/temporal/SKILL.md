@@ -34,7 +34,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Prerequisites
 
-- Network access for an XCore with workflows: its build fetches Temporal's sdk-core and its tests the test server (the **architecture** skill's Core's links).
+- Network access for an XCore with workflows: its build fetches Temporal's sdk-core and its tests the test server.
 - The **architecture** skill, whose targets and stack this skill builds on, whose use cases start and reach runs, and whose system use cases activities run; the **executable** skill, whose composition roots build the client and the worker; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts

@@ -53,7 +53,7 @@ do {
 
 ## Prerequisites
 
-- swift-format, for the lint every change passes ([formatting](references/style.md#formatting)).
+- swift-format, for the format and lint every change passes ([formatting](references/style.md#formatting)).
 
 ## Available Scripts
 
@@ -85,8 +85,8 @@ Copy the task's checklist below into the response and tick each item as it's don
 Last, in every task that changes Swift.
 
 ```
-- [ ] scripts/check_style.sh from the package's root, and swift-format lint (style.md#formatting)
-- [ ] Fix and repeat until both pass; a warning in a dependency's code is a departure (style.md#warnings-from-dependencies)
+- [ ] scripts/check_style.sh from the package's root, and swift-format's format and lint over every Swift file, Tests/ included (style.md#formatting)
+- [ ] Fix and repeat until all pass; a warning in a dependency's code is a departure (style.md#warnings-from-dependencies)
 - [ ] A check that couldn't run here, such as a missing swift-format, stays unticked, and the response says why
 ```
 

@@ -103,7 +103,12 @@ package import Foundation
 
 ## Formatting
 
-- swift-format with the repository's `.swift-format`; `swift-format lint --strict --recursive Sources Package.swift` passes.
+- swift-format with the repository's `.swift-format`, over every Swift file in the repository, `Tests/` and `Package.swift` included, as CI's Soundness runs it: formatting them in place leaves no diff, and the same files pass the strict lint.
+
+  ```
+  git ls-files -z --cached --others --exclude-standard '*.swift' | xargs -0 swift-format format --parallel --in-place
+  git ls-files -z --cached --others --exclude-standard '*.swift' | xargs -0 swift-format lint --strict --parallel
+  ```
 - `.swift-format` sets four-space indentation and 120-column lines; a line break before each argument of a call or declaration that wraps, respecting existing line breaks; trailing commas in multi-element collections; and `indentConditionalCompilationBlocks: false`, so the `FoundationEssentials` block stays flush left.
 - It sets no `rules`, so the default rules, ordered imports among them, stay on: a `rules` map turns off every rule it doesn't name.
 

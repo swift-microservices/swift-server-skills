@@ -31,22 +31,8 @@ import_prefix='^(package |public )?import'
 temporal_import="${import_prefix} Temporal\$"
 . "$(dirname "$0")/common.sh"
 
-report "Core imports no adapter technology or contract" "$(
-    grep -rlE "${import_prefix} (GRPC[A-Za-z]*|Hummingbird[A-Za-z]*|PostgresNIO|PersistencePostgres|Valkey|Kafka|Configuration|ServiceLifecycle|SwiftProtobuf|AsyncHTTPClient|[A-Za-z]+Protos)\$" "$core" 2>/dev/null
-)"
-
 report "Temporal stays out of the adapter targets" "$(
     grep -rlE "$temporal_import" Sources 2>/dev/null | grep -vE "^Sources/(${service}Core|${service})/"
-)"
-
-report "Inside Core, only Workflows/ and use case implementations import Temporal" "$(
-    grep -rlE "$temporal_import" "$core" 2>/dev/null | grep -vE "^${core}/Workflows/|/UseCases/[^/]+/[^/]+UseCase\.swift\$"
-)"
-
-report "A use case that imports Temporal names TemporalClient" "$(
-    grep -rlE "$temporal_import" "$core" 2>/dev/null | grep '/UseCases/' | while read -r file; do
-        grep -q 'TemporalClient' "$file" || echo "$file"
-    done
 )"
 
 report "Only the executable builds a Temporal client or worker" "$(

@@ -115,7 +115,7 @@ Then:
 - Only where nothing found can be brought into line is it written from scratch: in native Swift, to the standard, in this skill's shapes and the **code-style** skill's style.
 - An operation this skill's shapes fully determine, such as a list or a state change, is already established and needs no search.
 - A gateway route's path and method come from the same search, as the standard or the established APIs it found shape them.
-- A package goes in an adapter target, or in Core only if [Core may link it](packages.md#what-core-may-link), and never replaces a library [the stack](stack.md) names.
+- A package goes in an adapter target, or in Core when the project commits to it as a framework ([what Core may link](packages.md#what-core-may-link)), and never replaces a library [the stack](stack.md) names.
 - Ported code lands in the shape it belongs in, a Core value, a use case or an adapter, and leaves its source's architecture behind.
 
 ## The plan

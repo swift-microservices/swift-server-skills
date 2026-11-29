@@ -108,10 +108,8 @@ A route or RPC that needs a caller, a role or a tenant.
 Replacing an environment's key pair.
 
 ```
-- [ ] Add the new public key to every verifier's file, and deploy every verifier (tokens.md#rotating-a-key)
-- [ ] Point Identity's jwt.privateKeyPath at the new private key, and deploy Identity
-- [ ] After one access-token lifetime, remove the old public key from every file, and deploy again
-- [ ] The JWK Set, if served, lists both keys until then (tokens.md#the-jwk-set)
+- [ ] tokens.md#rotating-a-key's three steps, in order, each deployed before the next
+- [ ] The JWK Set, if served, lists both keys until the old one leaves (tokens.md#the-jwk-set)
 ```
 
 ### Review authentication

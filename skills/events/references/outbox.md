@@ -28,7 +28,7 @@ package func callAsFunction() async throws(PublishLoanEventsUseCaseError) -> Int
     do {
         // A lease rather than a lock held through the publish, so no transaction waits on Kafka.
         let events = try await database.withTransaction { scope in
-            try await scope.loanEventRepository.claim(limit: 100)
+            try await scope.loanEventRepository.claim(limit: LoanEvent.maximumBatchSize)
         }
         guard !events.isEmpty else {
             return 0
@@ -53,7 +53,7 @@ package func callAsFunction() async throws(PublishLoanEventsUseCaseError) -> Int
 }
 ```
 
-- `claim(limit:)` takes the oldest rows whose lease is unset or has expired, in id order, and leases them for longer than a batch takes to publish. Rows a stopped relay leased are claimed again once their lease expires.
+- `claim(limit:)` takes the oldest rows whose lease is unset or has expired, in id order, up to the batch size the event's model names (`LoanEvent.maximumBatchSize`), and leases them for longer than a batch takes to publish. Rows a stopped relay leased are claimed again once their lease expires.
 - `KafkaLoanEventPublisher` sends a batch in order with `sendAndAwait`, each event keyed by its loan's id, and throws `unavailable` at the first that fails; the batch's rows stay until their lease expires.
 - So a consumer may receive an event more than once, and the relays of several worker replicas may publish a resource's events out of order: every consumer deduplicates and never relies on order ([consumers](consumers.md)).
 - `OutboxRelay`, from `<Project>Events`, calls the use case again at once while it publishes, and a second after a call that published nothing or failed.

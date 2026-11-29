@@ -12,6 +12,7 @@ What a user proves and how Identity keeps it: passwords and their hashing, the s
 ## Passwords
 
 - Passwords are hashed with bcrypt in a provider target (`IdentityBcrypt`'s `BcryptPasswordHasher`, over `HummingbirdBcrypt`), behind Core's `PasswordHasher` port, off the cooperative pool (the **code-style** skill's concurrency).
+- bcrypt is the stack's maintained password hasher, and OWASP's password storage accepts it at this cost and limit; another algorithm is another provider target behind the same port.
 - The cost is a policy value, `PasswordPolicy.bcryptCost` (12), raised as hardware gets faster.
 - A password longer than 72 bytes of UTF-8 is refused as `invalidPassword` (`PasswordPolicy.maximumByteCount`): bcrypt ignores every byte after the 72nd, so two passwords that share their first 72 bytes would both sign in. The limit counts bytes, not characters.
 
