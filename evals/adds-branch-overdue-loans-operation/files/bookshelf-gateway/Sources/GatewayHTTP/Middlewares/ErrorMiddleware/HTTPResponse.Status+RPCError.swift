@@ -5,7 +5,7 @@ extension HTTPResponse.Status {
     /// The status a client reads for an upstream's gRPC status code.
     init(_ code: RPCError.Code) {
         switch code {
-        case .invalidArgument, .failedPrecondition, .outOfRange:
+        case .invalidArgument, .outOfRange:
             self = .badRequest
         case .unauthenticated:
             self = .unauthorized
@@ -13,7 +13,7 @@ extension HTTPResponse.Status {
             self = .forbidden
         case .notFound:
             self = .notFound
-        case .alreadyExists:
+        case .alreadyExists, .failedPrecondition:
             self = .conflict
         case .aborted:
             self = .preconditionFailed

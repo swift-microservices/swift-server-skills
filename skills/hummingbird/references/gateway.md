@@ -235,7 +235,7 @@ package struct LoanController: Sendable {
 - A handler makes one upstream call. An answer that needs another service's data is the owning service's to assemble, through its port and a batch read for a list (the **grpc** skill's clients for Core's ports), so the gateway never joins two services' answers.
 - A route belongs to the controller of the resource it answers with, whatever its path: `books/:id/loans` is `LoanController`'s, registered by the router under `books`.
 - A create reads its key from the IETF `Idempotency-Key` header, never a body field, with `requireIdempotencyKey()`, an extension on `HTTPFields` in `Schemas/Shared/` that answers `400` for a request without it.
-- A read of a resource that people edit answers its `etag` as the `ETag` header too, and an update reads it from `If-Match` with `requireIfMatch()`, beside `requireIdempotencyKey()`, which answers `400` without it (the **architecture** skill's transactions).
+- A read of a resource that people edit answers its `etag` as the `ETag` header too, and an update reads it from `If-Match` with `requireIfMatch()`, beside `requireIdempotencyKey()`, which answers `428` without it, as RFC 6585 gives a request that must be conditional (the **architecture** skill's transactions).
 - A query value that is present and malformed answers `400`, like a malformed body; only an absent one takes the service's default.
 - The caller's own routes send no user id upstream: the forwarded token names the caller.
 - A route's path and method come from the feature's research (the **architecture** skill's building the established way).
@@ -340,11 +340,11 @@ package struct Problem: HTTPResponseError {
 
 | `RPCError.Code` | HTTP |
 |---|---|
-| `invalidArgument`, `failedPrecondition`, `outOfRange` | `400` |
+| `invalidArgument`, `outOfRange` | `400` |
 | `unauthenticated` | `401` |
 | `permissionDenied` | `403` |
 | `notFound` | `404` |
-| `alreadyExists` | `409` |
+| `alreadyExists`, `failedPrecondition` | `409` |
 | `aborted` | `412` |
 | `resourceExhausted` | `429` |
 | `cancelled` | `499` |

@@ -11,5 +11,6 @@ What a use case's transaction holds, how it decides atomically with its writes, 
 - An idempotent create is the repository's one statement, which inserts the row or returns the one its key's first request made (the **persistence** skill's repositories and statements); the use case looks nothing up first. A rule over a count checks after the create, counting the row it returned.
 - An effect made inside the transaction is idempotent end to end. The row is keyed by the request's idempotency key and the effect by the row, so a retried request gets back its row and repeats the effect under the same key, which makes no second one (the **temporal** skill's starting a run).
 - The effect is last because the database can't take it back: it outlives a commit that fails, so it's one that does nothing without the rows, reading them before it acts.
+- While the effect waits it holds the transaction's connection, at most until the request's deadline, or the activity's timeout, ends the use case and rolls the transaction back. An outage of the effect's system stalls its role's pool for that long: the cost of all or none.
 - The scope and its repositories never outlive the closure: nothing escapes it, and no task outlives it.
 

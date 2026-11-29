@@ -7,7 +7,7 @@ description: Tests Swift server packages. Use when adding or fixing tests, a tes
 
 ## Purpose
 
-Decides how a Swift server package is tested: its test targets, what each proves and over what, and its mocks. Tests follow the module map. The **code-style** skill governs `Sources/`; the test code in `Tests/` uses Swift Testing: `@Test`, `#expect`, traits and parameterized cases.
+Decides how a Swift server package is tested: its test targets, what each proves and over what, and its mocks. Tests follow the module map. The **code-style** skill's style governs `Sources/`, and its formatting every Swift file; the test code in `Tests/` uses Swift Testing: `@Test`, `#expect`, traits and parameterized cases.
 
 ## Examples
 

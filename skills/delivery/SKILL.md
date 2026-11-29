@@ -1,6 +1,6 @@
 ---
 name: delivery
-description: Ships Swift server packages. Use when verifying a change with CI's build, test and checks, setting up a package's CI/CD, a library's release, a service's container image, a deployment to Dokploy or another platform, preparing a backend for its first production deploy, or fixing a CI failure in a Swift server package. Builds on GitHub Actions workflows from swift-microservices/ci. Not for iOS or macOS app distribution.
+description: Ships Swift server packages. Use when verifying a change with CI's build, test and checks, setting up a package's CI/CD, a library's release, a service's container image, a deployment to Dokploy or another platform, preparing a backend for its first production deploy, or fixing a CI failure in a Swift server package. Builds on GitHub Actions workflows from swift-microservices/ci. Not for iOS or macOS app distribution. Applies even when the user only says CI, deploy, ship or Dockerfile.
 ---
 
 # Delivery

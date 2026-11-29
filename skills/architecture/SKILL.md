@@ -45,9 +45,7 @@ Worker ── TLS ──► Kafka
 └── X             executable: commands, configuration defaults, migrations, composition roots
 ```
 
-A service has only the targets it needs, each importing only what [its row](references/packages.md#the-targets-of-a-service) lists. Hard rules:
-- XCore imports no driver, transport, contract, configuration or lifecycle module, so use cases test over mocks and a driver change touches one adapter ([Core's links](references/packages.md#what-core-may-link)).
-- XCore imports Temporal only in `Workflows/` and the use cases that reach a workflow, and never builds its client or worker, so the rest of Core stays free of it.
+A service has only the targets it needs, each importing only what [its row](references/packages.md#the-targets-of-a-service) lists. XCore is the domain layer, and links an external dependency when the project commits to it as a framework, such as `Logging`, or `Temporal` in a service with workflows ([what Core may link](references/packages.md#what-core-may-link)). Hard rules:
 - Adapter targets never import each other or Temporal, so each swaps or tests alone; the executable hands one to another through Core's protocols.
 - Generated contract types never leave XGRPC, XKafka, the gateway's HTTP target and executables, so a contract change touches only conversions.
 - Only an executable reads configuration, builds clients and runs the `ServiceGroup`, so wiring lives in one place and the code below it takes typed values.
@@ -79,7 +77,7 @@ Every Swift file in `Sources/` follows the **code-style** skill. Load it before 
 
 - A target that imports a module it reaches only through another dependency, such as `GRPCCore` through `LoansCore`, builds until that dependency drops it, then fails ([Package.swift template](references/packages.md#packageswift-template)).
 - A Foundation trait left on in one package's declaration of a dependency turns it on for the whole graph, since traits unify, and links full Foundation into every binary ([traits and Foundation](references/packages.md#traits-and-foundation)).
-- A remote call inside `withTransaction` holds a pooled connection for as long as the call waits, so a slow upstream drains the pool and every request stalls ([transactions](references/transactions.md)).
+- A remote call inside `withTransaction`, other than the durable effect last in it, holds a pooled connection for as long as the call waits, so a slow upstream drains the pool and every request stalls ([transactions](references/transactions.md)).
 - A rule over a count, such as the loan limit, without the lock lets two concurrent requests both pass: `SELECT … FOR UPDATE` locks only rows that already exist ([transactions](references/transactions.md)).
 
 ## Prerequisites

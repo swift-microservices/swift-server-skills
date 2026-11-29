@@ -14,7 +14,7 @@ How each process reaches Temporal: the client that serve's use cases and the wor
 
 - `TemporalClient` is concrete: the use cases that start or reach runs hold it as it is, with the task queue as a `String` ([starting a run](workflows.md#starting-a-run-from-a-use-case)), and their tests run on `TemporalTestKit`'s test server (the **testing** skill's test targets).
 - The serve process builds one client, from `TemporalClient.Configuration(configReader:)` over the `temporal` scope, and passes it to every use case that needs it.
-- Only an executable builds a client or a worker (the **architecture** skill's what Core may link).
+- Only an executable builds a client or a worker (the **architecture** skill's hard rules).
 
 ## The worker
 
