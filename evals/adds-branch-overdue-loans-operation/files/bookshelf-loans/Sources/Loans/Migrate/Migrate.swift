@@ -30,7 +30,6 @@ struct Migrate: AsyncParsableCommand {
         // MARK: - Infrastructure
         let postgresConfig = config.scoped(to: "postgres")
         let ownerPostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "owner")
-        let database = try postgresConfig.requiredString(forKey: "db")
         let serviceRole = try postgresConfig.requiredString(forKey: "service.user")
         let internalRole = try postgresConfig.requiredString(forKey: "internal.user")
 
@@ -38,7 +37,6 @@ struct Migrate: AsyncParsableCommand {
         try await PostgresClient.withClient(configuration: ownerPostgresConfiguration, logger: logger) { client in
             let migrations = Migrations(
                 client: client,
-                database: database,
                 serviceRole: serviceRole,
                 internalRole: internalRole,
                 logger: logger

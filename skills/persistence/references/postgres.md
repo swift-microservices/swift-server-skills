@@ -33,7 +33,7 @@ Each service's database has an owner and a role per purpose (the **architecture*
 
 A service declares only the roles it uses (the **architecture** skill's data placement): Catalog has no tenant table and runs everything as `catalog_service`; its worker connects as that role too, so that role's scope also adopts the scope protocols of its system use cases. A use case runs on its role's `PostgresDatabase`: the tenant database (`<x>_service`), the internal database or the worker's database.
 
-Row-level security holds while the role a caller's transaction runs as isn't a superuser, has no `BYPASSRLS` and doesn't own the table, and the caller is bound per transaction ([binding the tenant](#binding-the-tenant)). `CreateServiceRole` creates such roles; [Postgres logins](transport.md#postgres-logins) names the commands that log in as the owner.
+Row-level security holds while the role a caller's transaction runs as isn't a superuser, has no `BYPASSRLS` and doesn't own the table, and the caller is bound per transaction ([binding the tenant](#binding-the-tenant)). [Postgres logins](transport.md#postgres-logins) says who creates the roles and names the commands that log in as the owner.
 
 The internal and worker roles see every row, so a query on them that acts for one user, a system use case's read for one user included, names that user in its own `WHERE`, and a write there names the tenant the same way, in its `WHERE` or its values. A read by id that relies on the tenant policy confines nothing there.
 
@@ -72,7 +72,7 @@ CREATE POLICY internal_all ON loans TO "loans_internal" USING (true);
 CREATE POLICY worker_all ON loans TO "loans_worker" USING (true);
 ```
 
-- `CreateLoansRLSPolicy(internalRole:workerRole:)` takes the role names from configuration, as `CreateServiceRole(role:database:)` does ([migrations](#migrations)), and quotes each as an identifier.
+- `CreateLoansRLSPolicy(internalRole:workerRole:)` takes the role names from configuration, as `GrantServiceRolePrivileges(role:)` does ([migrations](#migrations)), and quotes each as an identifier.
 - The tenant policy is a predicate on the tenant and nothing else. Whether a caller is an administrator is decided in the use case, which runs on the internal role; a policy that reads a role is authorization in SQL, where the domain's rules can't see it.
 - `NULLIF(…, '')` is required: once a pooled connection has carried the setting, reading it in a later transaction yields `''` rather than `NULL`, and `''::uuid` is an error rather than a non-match.
 - Nothing bound means nothing visible: with no caller set, the tenant policy matches no row.
@@ -243,25 +243,20 @@ package struct CreateLoansTable: DatabaseMigration {
 }
 ```
 
-- One migration per change, each its own type named for what it does, since postgres-migrations records a migration by its type's name: `CreateServiceRole`, `CreateInternalRole`, `CreateWorkerRole`, `CreateLoansTable`, `CreateLoansRLSPolicy`, `AddLoansReturnDate`. The roles come first, since a policy's `TO` names them.
+- One migration per change, each its own type named for what it does, since postgres-migrations records a migration by its type's name: `GrantServiceRolePrivileges`, `GrantInternalRolePrivileges`, `GrantWorkerRolePrivileges`, `CreateLoansTable`, `CreateLoansRLSPolicy`, `AddLoansReturnDate`.
 - A migration keeps the schema usable by the image before it, since a rollback runs that image on the current schema (the **delivery** skill's deployment contract): it expands now and contracts in a later deploy, and a change that renames or moves data ships with code that reads both shapes.
-- Migrations create the roles, since the database and its owner exist before the service first deploys; the owner has `CREATEROLE` for them. Role names are cluster-wide, so they carry the service's name (`loans_service`). `CreateServiceRole(role:database:)` creates the login role and grants it `CONNECT`, schema usage, `SELECT, INSERT, UPDATE, DELETE` on tables and `USAGE` on sequences, and the same for future tables through default privileges; never `ALL`, since `TRUNCATE` ignores row-level security. How a role logs in is the plan's answer ([Postgres logins](transport.md#postgres-logins)); when it's a password, `Migrations.apply()` runs the list and then sets each role's password from its file (`ALTER ROLE … PASSWORD`), since a migration runs once, and rotating one is a configuration change and a deploy. Role names, and any passwords, come from configuration and are quoted into `PostgresQuery(unsafeSQL:)`, since a statement that names a role takes no bindings.
+- The deployment creates the roles ([Postgres logins](transport.md#postgres-logins)); migrations grant each what it may do. Role names are cluster-wide, so they carry the service's name (`loans_service`). `GrantServiceRolePrivileges(role:)` grants schema usage, `SELECT, INSERT, UPDATE, DELETE` on tables and `USAGE` on sequences, and the same for future tables through default privileges; never `ALL`, since `TRUNCATE` ignores row-level security. Role names come from configuration and are quoted into `PostgresQuery(unsafeSQL:)`, since a statement that names a role takes no bindings.
 - XPostgres states the order once, in `Migrations/LoansMigrations.swift`, so the executable and `XPostgresTests` apply the same list:
 
 ```swift
 /// Every migration of Loans' database, in applied order. Append only.
 package enum LoansMigrations {
-    package static func all(
-        database: String,
-        serviceRole: String,
-        internalRole: String,
-        workerRole: String
-    ) -> [any DatabaseMigration] {
-        let createServiceRole = CreateServiceRole(role: serviceRole, database: database)
+    package static func all(serviceRole: String, internalRole: String, workerRole: String) -> [any DatabaseMigration] {
+        let grantServiceRolePrivileges = GrantServiceRolePrivileges(role: serviceRole)
         …
         let createLoansTable = CreateLoansTable()
         let createLoansRLSPolicy = CreateLoansRLSPolicy(internalRole: internalRole, workerRole: workerRole)
-        return [createServiceRole, …, createLoansTable, createLoansRLSPolicy]
+        return [grantServiceRolePrivileges, …, createLoansTable, createLoansRLSPolicy]
     }
 }
 ```

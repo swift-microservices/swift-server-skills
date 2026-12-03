@@ -2,27 +2,21 @@ package import Logging
 package import PostgresMigrations
 package import PostgresNIO
 
-/// Creates `loans_service`, the role `serve` connects as for the caller's own RPCs.
+/// Grants `loans_service`, the role `serve` connects as for the caller's own RPCs, what it may do on Loans' tables.
 ///
-/// It owns nothing and has no `BYPASSRLS`, so the tenant policies narrow every statement it runs;
-/// it never gets `TRUNCATE`, which ignores row-level security.
-package struct CreateServiceRole: DatabaseMigration {
+/// The deployment creates the role owning nothing and without `BYPASSRLS`, so the tenant policies narrow every
+/// statement it runs; it never gets `TRUNCATE`, which ignores row-level security.
+package struct GrantServiceRolePrivileges: DatabaseMigration {
     private let role: String
-    private let database: String
 
-    package init(role: String, database: String) {
+    package init(role: String) {
         self.role = role
-        self.database = database
     }
 
     package func apply(connection: PostgresConnection, logger: Logger) async throws {
         let escapedRole = role.replacing("\"", with: "\"\"")
         let quotedRole = "\"\(escapedRole)\""
-        let escapedDatabase = database.replacing("\"", with: "\"\"")
-        let quotedDatabase = "\"\(escapedDatabase)\""
         let statements = [
-            "CREATE ROLE \(quotedRole) LOGIN NOSUPERUSER NOBYPASSRLS",
-            "GRANT CONNECT ON DATABASE \(quotedDatabase) TO \(quotedRole)",
             "GRANT USAGE ON SCHEMA public TO \(quotedRole)",
             "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO \(quotedRole)",
             "GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO \(quotedRole)",
@@ -40,8 +34,11 @@ package struct CreateServiceRole: DatabaseMigration {
         let escapedRole = role.replacing("\"", with: "\"\"")
         let quotedRole = "\"\(escapedRole)\""
         let statements = [
-            "DROP OWNED BY \(quotedRole)",
-            "DROP ROLE IF EXISTS \(quotedRole)",
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM \(quotedRole)",
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM \(quotedRole)",
+            "REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM \(quotedRole)",
+            "REVOKE ALL ON ALL TABLES IN SCHEMA public FROM \(quotedRole)",
+            "REVOKE USAGE ON SCHEMA public FROM \(quotedRole)",
         ]
 
         for sql in statements {

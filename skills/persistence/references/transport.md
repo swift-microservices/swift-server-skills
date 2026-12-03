@@ -8,8 +8,8 @@ How each role logs in, the TLS mode, and the rest of a service's Postgres setup 
 
 - `<Project>Persistence`'s reader, `PostgresClient.Configuration(config:role:)`, takes what the answer needs, such as a certificate reloader or a password's file, and every role's client is built through it ([connections and timeouts](#connections-and-timeouts)).
 - Only `migrate` and `build-indexes` log in as the owner, so no process that serves requests or runs activities holds the owner's credentials.
-- The deployment provides the server's side of the answer; the service names the database and its roles ([naming](../SKILL.md#naming)).
-- On an instance several services share (the **architecture** skill's data placement), a role migration revokes `CONNECT` on the service's database from `PUBLIC` and grants it to the service's own roles: Postgres lets every role connect to a new database, so another service's leaked login would otherwise reach it.
+- Before the service first deploys, the deployment creates the database, its owner and each of the service's roles, each logging in as the answer sets, and provides the server's side of the answer. The service names them ([naming](../SKILL.md#naming)) and its migrations grant each role its privileges ([migrations](postgres.md#migrations)), so `migrate` holds only the owner's login.
+- On an instance several services share (the **architecture** skill's data placement), the deployment revokes `CONNECT` on each service's database from `PUBLIC` and grants it to the service's own roles: Postgres lets every role connect to a new database, so another service's leaked login would otherwise reach it.
 
 ## Connections and timeouts
 

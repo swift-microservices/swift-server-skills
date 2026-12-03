@@ -150,7 +150,7 @@ A new service.
 - [ ] <project>-protos: XProtos with XService, and XInternalService if processes call in, released and tagged before the service depends on it (the grpc skill's contracts in the protos package)
 - [ ] Package <project>-x from packages.md#packageswift-template, with only the targets the plan names
 - [ ] XCore: models, errors, repositories, ports (models.md), a use case per RPC (use-cases.md)
-- [ ] XPostgres: roles, tables, row-level security, statements, a scope per role (the persistence skill)
+- [ ] XPostgres: each role's privileges, tables, row-level security, statements, a scope per role (the persistence skill)
 - [ ] XGRPC: proto services over the use cases, conversions, clients for ports (the grpc skill)
 - [ ] XCore's Workflows/ (the temporal skill), XValkey (the persistence skill), XKafka (the events skill), X<Provider> behind its port (models.md#ports), as the plan needs
 - [ ] X: commands, Migrations over XPostgres' lists, Migrate, Serve with grpc.health.v1, BuildIndexes, and Run with a worker (the executable skill); its defaults and readers (the configuration skill); logging, tracing and health (the observability skill); its processes' certificates (the security skill's mutual TLS)
