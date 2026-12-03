@@ -78,7 +78,7 @@ A few packages in the stack link full Foundation on Linux whatever their traits,
 ## Choosing versions
 
 - A new package depends on each library from its latest release, never a version copied from an example.
-- A library from 1.0, such as the swift-microservices libraries, is `from:`, a lower bound up to the next major, so resolution picks up fixes and additions; raise it when the code needs a newer API, or to the version from which a package stops linking full Foundation ([full Foundation](#full-foundation)).
+- A library from 1.0, such as swift-persistence, is `from:`, a lower bound up to the next major, so resolution picks up fixes and additions; raise it when the code needs a newer API, or to the version from which a package stops linking full Foundation ([full Foundation](#full-foundation)).
 - A library below 1.0 is `.upToNextMinor(from:)`, since its next minor may change its API. Moving to that minor is a change of its own, made by hand.
 - A service's package commits `Package.resolved`; a library's ignores it.
 - The gateway requires swift-openapi-generator `from: "1.14.3"`, whose generated imports don't warn.

@@ -149,7 +149,7 @@ FNR == 1 { opened = 0 }
         key = argument
         if (key ~ /^"[^"]*"$/) {
             key = substr(key, 2, length(key) - 2)
-            if (key ~ /^(logLevel|host|hostname|port|db|topics\.[A-Za-z]+|worker\.(taskqueue|gracefulShutdownPeriodSeconds))$/) continue
+            if (key ~ /^(logLevel|host|hostname|port|db|events\.topics\.[A-Za-z]+|events\.retention\.[A-Za-z]+Seconds|worker\.(taskqueue|gracefulShutdownPeriodSeconds))$/) continue
             if (key ~ /(^|\.)user$/) continue
         }
         print FILENAME ":" FNR ": " argument
