@@ -151,7 +151,7 @@ A new reference file gets a lowercase name for its topic, never its skill's own 
 
 ## Evals
 
-`evals/` holds the plugin's behavioural tests, in the layout `claude plugin eval` reads: three end-to-end cases, the same three the single skill this plugin replaces was tested with, so the two compare on one set. Planning a clinic booking backend reaches `architecture`; adding a paged list for a branch's librarians crosses `architecture`, `grpc`, `persistence`, `hummingbird`, `testing` and `delivery`; reviewing a seeded Loans package crosses `architecture`, `code-style`, `executable` and `security`. Each case's `llm` graders state the rules a good answer follows, and its `tool_used` graders check that the task loads each skill it hands over to.
+`evals/` holds the plugin's behavioural tests, in the layout `claude plugin eval` reads: three end-to-end cases, the same three the single skill this plugin replaces was tested with, so the two compare on one set. Planning a clinic booking backend reaches `architecture`; adding a paged list for a branch's librarians crosses `architecture`, `grpc`, `persistence`, `hummingbird`, `testing` and `delivery`; reviewing a seeded Loans package crosses `architecture`, `code-style`, `executable`, `security` and `temporal`. Each case's `llm` graders state the rules a good answer follows, and its `tool_used` graders check that the task loads each skill it hands over to.
 
 - The suite stays small: a new case replaces one, and needs a gap a run without the plugin shows.
 - Runs are paid, so they run only when asked, once per case, on Sonnet at high effort, with no baseline arm.
