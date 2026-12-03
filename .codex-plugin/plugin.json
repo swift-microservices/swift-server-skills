@@ -1,6 +1,6 @@
 {
   "name": "swift-server-skills",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Architecture, use cases, code style, persistence, gRPC, events, Temporal, Hummingbird, executables, configuration, observability, testing, delivery, authentication and security for Swift server backends: gRPC microservices behind a Hummingbird gateway, with Postgres row-level security, Valkey and Temporal.",
   "author": {
     "name": "Zaid Rahhawi"
