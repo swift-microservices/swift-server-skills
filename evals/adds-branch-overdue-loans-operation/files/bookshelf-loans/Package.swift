@@ -106,6 +106,29 @@ let package = Package(
             ],
             swiftSettings: swiftSettings
         ),
+        .testTarget(
+            name: "LoansCoreTests",
+            dependencies: [
+                "LoansCore",
+                .product(name: "BookshelfAuthentication", package: "bookshelf-core"),
+                .product(name: "BookshelfTesting", package: "bookshelf-core"),
+                .product(name: "Logging", package: "swift-log"),
+            ],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "LoansGRPCTests",
+            dependencies: [
+                "LoansCore",
+                "LoansGRPC",
+                .product(name: "Authentication", package: "swift-authentication"),
+                .product(name: "BookshelfAuthentication", package: "bookshelf-core"),
+                .product(name: "GRPCCore", package: "grpc-swift-2"),
+                .product(name: "LoansProtos", package: "bookshelf-protos"),
+                .product(name: "OperationContext", package: "swift-operation-context"),
+            ],
+            swiftSettings: swiftSettings
+        ),
     ],
     swiftLanguageModes: [.v6]
 )

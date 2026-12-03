@@ -65,7 +65,7 @@ None of its own: the **delivery** skill's Verify builds and tests what this skil
 
 ## Instructions
 
-Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service and the **delivery** skill's Prepare for production name it.
+Copy the checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service and the **delivery** skill's Prepare for production name it.
 
 ### Instrument a process
 
