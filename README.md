@@ -63,11 +63,12 @@ skills/
 ├── hummingbird/       SKILL.md, agents/openai.yaml, references/ (gateway.md, transport.md)
 ├── executable/        SKILL.md, agents/openai.yaml, references/ (roots.md)
 ├── configuration/     SKILL.md, agents/openai.yaml, references/ (readers.md)
-├── observability/     SKILL.md, agents/openai.yaml
+├── observability/     SKILL.md, agents/openai.yaml, references/
 ├── testing/           SKILL.md, agents/openai.yaml, references/ (test-targets.md)
 ├── security/          SKILL.md, agents/openai.yaml, references/ (mutual-tls.md)
 ├── delivery/          SKILL.md, agents/openai.yaml, scripts/ (swift_ci.sh), references/ (dokploy.md)
 └── authentication/    SKILL.md, agents/openai.yaml, references/ (tokens.md, sessions.md, credentials.md)
+                       every skill's references/ also holds checklists.md, its tasks' checklists
 evals/                              end-to-end cases in the layout `claude plugin eval` reads
 CLAUDE.md                           the rules for changing the skills
 ```

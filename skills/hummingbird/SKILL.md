@@ -41,22 +41,14 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
+| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [gateway.md](references/gateway.md) | A route or its breaking change, a request context, controller or error mapping |
 | [transport.md](references/transport.md) | The gateway's upstream clients, the edge in front of it, CORS |
 
 ## Instructions
 
-Copy the task's checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. A route added with an operation follows the **architecture** skill's Add an operation, whose gateway line reads [gateway.md](references/gateway.md)'s OpenAPI types, request contexts and tiers, controllers, conversions and errors. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. A route added with an operation follows the **architecture** skill's Add an operation, whose gateway line reads [gateway.md](references/gateway.md)'s OpenAPI types, request contexts and tiers, controllers, conversions and errors. The `.md` files a checklist names are in `references/`.
 
-### Add the gateway
-
-The public HTTP API.
-
-```
-- [ ] Package <project>-gateway (the architecture skill's gateway package)
-- [ ] GatewayHTTP: openapi.yaml first, then each route's tier, controller, conversions and errors (gateway.md)
-- [ ] Gateway: its command and Serve root (transport.md#the-gateways-root)
-- [ ] GatewayHTTPTests over mocks (the testing skill)
-- [ ] The delivery skill's Set up CI/CD, as a service
-- [ ] The delivery skill's Verify
-```
+| Checklist | When |
+|---|---|
+| [Add the gateway](references/checklists.md#add-the-gateway) | The public HTTP API |

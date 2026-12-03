@@ -87,21 +87,13 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
+| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [readers.md](references/readers.md) | Scoping a reader in a root, wiring a library's reader, writing `Type+ConfigReader.swift`, or the keys the shared readers require |
 
 ## Instructions
 
-Copy the checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
 
-### Add a setting
-
-A value an operator or a deployment sets.
-
-```
-- [ ] The key, named as Keys gives it, in the scope of the type it configures
-- [ ] Its reader: the library's own, read from its source for the resolved release, or Type+ConfigReader.swift with its keys in its doc comment (readers.md)
-- [ ] A deployment's layout or a tuning value in InMemoryProvider.applicationDefaults; a host of another system or a secret left required (Defaults)
-- [ ] A secret as a file whose path is the key (the security skill's secrets)
-- [ ] The value built in the root's section for its type, and passed down as a typed value (the executable skill's composition root)
-- [ ] The delivery skill's Verify
-```
+| Checklist | When |
+|---|---|
+| [Add a setting](references/checklists.md#add-a-setting) | A value an operator or a deployment sets |

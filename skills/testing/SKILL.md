@@ -57,21 +57,13 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
+| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [test-targets.md](references/test-targets.md) | Adding or reviewing a test target: what it proves and over what, the Postgres harness, `<project>-core`'s tests |
 
 ## Instructions
 
-Copy the checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service and Add an operation, and the **temporal**, **events** and **hummingbird** skills' checklists, name this skill at their test lines; tests added or fixed on their own run the checklist below. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service and Add an operation, and the **temporal**, **events** and **hummingbird** skills' checklists, name this skill at their test lines; tests added or fixed on their own run Add tests. The `.md` files a checklist names are in `references/`.
 
-### Add tests
-
-Tests for a module, a use case, a handler, a workflow or a repository.
-
-```
-- [ ] The module's test target, depending only on what test targets allows, with Mocks/ and Support/ (test targets)
-- [ ] A file per tested type, proving what its row lists, over what that row names (test-targets.md)
-- [ ] Postgres or Valkey tests: the shared harness, against the server the test run starts (test-targets.md#a-services-test-targets)
-- [ ] Workflow tests on TemporalTestKit's test server, and a changed workflow's replay of its recorded histories (test-targets.md#a-services-test-targets)
-- [ ] A hand-written mock per protocol it needs, or the shared one from <Project>Testing (mocks)
-- [ ] The delivery skill's Verify
-```
+| Checklist | When |
+|---|---|
+| [Add tests](references/checklists.md#add-tests) | Tests for a module, a use case, a handler, a workflow or a repository |

@@ -68,21 +68,13 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
+| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [roots.md](references/roots.md) | Writing or reviewing the command, a short-lived command's root, Serve's root or the worker's |
 
 ## Instructions
 
-Copy the checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
 
-### Add a command
-
-A short-lived operation an operator runs, such as a repair, a backfill or a one-off export.
-
-```
-- [ ] A subcommand of the executable, never an administrators' RPC, in Sources/X/<Command>/<Command>.swift (Commands)
-- [ ] The system use case it runs (the architecture skill's system use cases), on the internal database, whose scope adopts the use case's scope
-- [ ] Its operands as @Options, passed into the use case's input; a secret read from the file its configuration names
-- [ ] run(): Configuration, Logging, Infrastructure and Composition, its client opened with PostgresClient.withClient (roots.md#a-short-lived-command)
-- [ ] Its result in its log line and exit status; standard output only for a value the operator must read
-- [ ] The delivery skill's Verify
-```
+| Checklist | When |
+|---|---|
+| [Add a command](references/checklists.md#add-a-command) | A short-lived operation an operator runs, such as a repair, a backfill or a one-off export |
