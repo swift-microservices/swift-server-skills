@@ -2,15 +2,11 @@ package import PostgresMigrations
 
 /// Every migration of Loans' database, in applied order. Append only.
 package enum LoansMigrations {
-    package static func all(
-        database: String,
-        serviceRole: String,
-        internalRole: String
-    ) -> [any DatabaseMigration] {
-        let createServiceRole = CreateServiceRole(role: serviceRole, database: database)
-        let createInternalRole = CreateInternalRole(role: internalRole, database: database)
+    package static func all(serviceRole: String, internalRole: String) -> [any DatabaseMigration] {
+        let grantServiceRolePrivileges = GrantServiceRolePrivileges(role: serviceRole)
+        let grantInternalRolePrivileges = GrantInternalRolePrivileges(role: internalRole)
         let createLoansTable = CreateLoansTable()
         let createLoansRLSPolicy = CreateLoansRLSPolicy(internalRole: internalRole)
-        return [createServiceRole, createInternalRole, createLoansTable, createLoansRLSPolicy]
+        return [grantServiceRolePrivileges, grantInternalRolePrivileges, createLoansTable, createLoansRLSPolicy]
     }
 }

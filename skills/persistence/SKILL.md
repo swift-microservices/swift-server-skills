@@ -19,7 +19,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 |---|---|---|
 | Postgres scopes | `Postgres<X>Scope`, `Postgres<X>InternalScope`, `Postgres<X>WorkerScope` | `PostgresLoansScope` |
 | Statement | What it does + `Statement` | `CreateLoanStatement`, `ActiveLoansByUserIDStatement` |
-| Migration | What it changes; the ordered list `<Service>Migrations` | `CreateLoansTable`, `CreateLoansRLSPolicy`, `CreateServiceRole` |
+| Migration | What it changes; the ordered list `<Service>Migrations` | `CreateLoansTable`, `CreateLoansRLSPolicy`, `GrantServiceRolePrivileges` |
 | Database, roles, policies | `<project>_<x>`; `<x>_owner`, `<x>_service`, `<x>_internal`, `<x>_worker`; `tenant_isolation`, `organization_isolation`, `everyone_read`, `<role>_all` | `bookshelf_loans`, `loans_service`, `internal_all` |
 | Columns | The snake_case of the Swift property; a stored date is a noun, never `…At` | `creation_date` for `creationDate`, `due_date`; not `created_at` |
 | Indexes unique while active | `<table>_active_<columns>_key` | `loans_active_user_id_book_id_key` |
