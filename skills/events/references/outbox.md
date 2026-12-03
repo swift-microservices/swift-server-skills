@@ -12,7 +12,11 @@ let loan = try await database.withTransaction { scope in
         …  // the use case's case: no such loan, or returned already
     }
 
-    let eventCommand = RecordLoanEventCommand(loanID: returnedLoan.id, bookID: returnedLoan.bookID, kind: .returned)
+    let eventCommand = RecordLoanEventCommand(
+        loanID: returnedLoan.id,
+        bookID: returnedLoan.bookID,
+        kind: .returned
+    )
     try await scope.loanEventRepository.record(eventCommand)
     return returnedLoan
 }
@@ -47,7 +51,7 @@ package func callAsFunction() async throws(PublishLoanEventsUseCaseError) -> Int
     } catch is CancellationError {
         throw .unknown
     } catch {
-        logger.error("Publishing loan events failed", metadata: ["error": "\(error)"])
+        logger.error("Publishing loan events failed: unknown error", metadata: ["error": "\(error)"])
         throw .unknown
     }
 }
@@ -64,6 +68,7 @@ The encoder is the event's conversion (the **grpc** skill's conversions), in XKa
 package import Events
 package import LoansCore
 import LoansProtos
+import SwiftProtobuf
 
 package struct ProtobufLoanEventEncoder: LoanEventEncoder {
     package init() {}

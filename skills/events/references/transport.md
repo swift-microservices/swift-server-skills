@@ -83,7 +83,11 @@ let loanEventSubscriber = KafkaEventSubscriber(
 The driver borrows the worker's one `ValkeyClient`, built as the **persistence** skill's transport gives it. A topic is a stream whose key is the topic's name:
 
 ```swift
-let loanEventPublisher = ValkeyEventPublisher(client: valkeyClient, topic: loanEventsTopic, retention: loanEventsRetention)
+let loanEventPublisher = ValkeyEventPublisher(
+    client: valkeyClient,
+    topic: loanEventsTopic,
+    retention: loanEventsRetention
+)
 ```
 
 ```swift
@@ -97,7 +101,7 @@ let loanEventSubscriber = ValkeyEventSubscriber(
 ```
 
 - A group is one subscriber, so the worker of a service that consumes runs as one replica, stopped before its replacement starts. A service whose worker must scale out is a reason to choose Kafka.
-- `retention` is the plan's for the topic, read from `events.retention.loanEvents`. Entries older than it are trimmed whether or not every group has read them, so it exceeds the longest a consumer may stay down.
+- `retention` is the plan's for the topic, read from `events.retention.loanEventsSeconds`. Entries older than it are trimmed whether or not every group has read them, so it exceeds the longest a consumer may stay down.
 - A service's ACL user also reaches the streams of the topics the plan lists for it, its own and the ones it consumes, beside its own keys.
 - The instance that carries events keeps them until they're read, unlike the short-lived values beside them: its eviction policy, persistence and replication are the deployment's, set as the driver's documentation gives them.
 - A subscriber holds one pooled connection while it waits, and logs a Valkey fault and reads again, so a fault that doesn't pass shows as a repeating error line.

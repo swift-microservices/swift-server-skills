@@ -7,8 +7,9 @@ A service reacts to another service's topic with a handler in its XKafka, swift-
 ```swift
 package import CatalogCore
 package import Events
-package import Logging
 import LoansProtos
+package import Logging
+import SwiftProtobuf
 
 /// Counts each book's borrows from Loans' loan events, for the catalog's most-borrowed order.
 package struct LoanEventHandler: EventHandler {
