@@ -52,7 +52,7 @@ Read a reference only when the task reaches its row.
 
 ## Instructions
 
-Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service and Add an operation name this skill at their contract and XGRPC lines; a change to a contract or the gRPC layer alone, with no new use case, runs the checklist below. The `.md` files a checklist names are in `references/`.
+Copy the checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service and Add an operation name this skill at their contract and XGRPC lines; a change to a contract or the gRPC layer alone, with no new use case, runs the checklist below. The `.md` files a checklist names are in `references/`.
 
 ### Change a contract
 

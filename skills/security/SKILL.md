@@ -67,7 +67,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the checklist below into the response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Start a project, the **delivery** skill's Prepare for production, and each skill's transport lines name this skill; a new process, or a change to what one presents, runs the checklist below. The `.md` files a checklist names are in `references/`.
+Copy the checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Start a project, the **delivery** skill's Prepare for production, and each skill's transport lines name this skill; a new process, or a change to what one presents, runs the checklist below. The `.md` files a checklist names are in `references/`.
 
 ### Secure a process
 

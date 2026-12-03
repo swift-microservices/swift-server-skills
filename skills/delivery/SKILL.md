@@ -121,7 +121,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist below into the response, with Verify's lines in place of its final `Verify` item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, such as **architecture**, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist below into the final response, with Verify's lines in place of its final `Verify` item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, such as **architecture**, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
 
 ### Verify
 

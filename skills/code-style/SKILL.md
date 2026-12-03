@@ -78,7 +78,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist below into the response and tick each item as it's done. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist below into the final response and tick each item as it's done. The `.md` files a checklist names are in `references/`.
 
 ### Verify
 
