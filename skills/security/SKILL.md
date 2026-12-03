@@ -24,7 +24,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 | A process to Temporal | As the plan's answer sets (the **temporal** skill's connecting) | The process, admitted to its service's namespace only |
 | A process to Postgres | As the plan's answers set (the **persistence** skill's Postgres logins) | The process, as one of its service's roles |
 | A process to Valkey | TLS, required, against the environment's authority, as its service's ACL user (`authentication.*`; the **persistence** skill's transport) | The server by certificate; the process by its password, admitted to its service's keys only |
-| A worker to Kafka | TLS, required, against the environment's authority, as its service's Kafka user, by SCRAM-SHA-512 (`kafka.authentication.*`; the **events** skill's transport) | The server by certificate; the process by its password, admitted to write its service's topics and read the ones the plan lists for it |
+| A worker to Kafka, on the Kafka driver | TLS, required, against the environment's authority, as its service's Kafka user, by SCRAM-SHA-512 (`kafka.authentication.*`; the **events** skill's transport) | The server by certificate; the process by its password, admitted to write its service's topics and read the ones the plan lists for it |
 | Inside the database | Row-level security | The tenant, by the setting bound to the transaction |
 
 ## Mutual TLS

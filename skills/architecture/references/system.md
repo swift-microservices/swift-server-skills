@@ -68,7 +68,7 @@ Message rules and the package layout: the **grpc** skill's contracts in the prot
 | An answer now from the owner of the data | Unary gRPC to its `XInternalService`, over mTLS, as the calling process |
 | A person's request | The gateway, which forwards the caller's token to the owning service's `XService` (the **hummingbird** skill's gateway) |
 | Work that must happen eventually, waits for time or a signal, retries, or touches several services | A Temporal workflow in Core, started by a use case (the **temporal** skill's workflows) |
-| A fact about a service's data that other services react to, each on its own | An event on Kafka, recorded in the transaction that makes the change (the **events** skill's events) |
+| A fact about a service's data that other services react to, each on its own | An event on a topic, recorded in the transaction that makes the change (the **events** skill's events) |
 
 - The **events** skill's choosing a mechanism decides between a call, a workflow and an event.
 - Calls between services form no cycle. Break one by moving ownership, extracting a third capability, or making one direction a workflow or an event.
@@ -94,7 +94,7 @@ Besides the swift-microservices libraries ([stack](stack.md)), every service and
 | `<Project>Authentication` | `UserIdentity` (the token's claims), `UserRole`, `OperationContext.user`, `JWTIssuer(privateKey:)` and `JWTAuthenticator(publicKeys:)` |
 | `<Project>Persistence` | `PostgresSettings.user(_:)`, `UserSettingsInterceptor`, `PostgresClient.Configuration(config:role:)`, shaped by the plan's answer on how roles log in |
 | `<Project>Transport` | The configuration readers every executable shares: mTLS transport security, the certificate reloader's configuration, HTTP/2 transport tuning, `ServiceConfig`, the token authenticator |
-| `<Project>Events` | The Kafka readers, `OutboxRelay`, `EventHandler`, `EventRejection` and `EventConsumer`, for a service with events (the **events** skill) |
+| `<Project>Events` | `OutboxRelay`, and on Kafka the Kafka readers, for a service with events (the **events** skill) |
 | `<Project>Testing` | The mocks every service would write alike: `MockDatabase<Scope>`, `MockAuthenticator` (the **testing** skill's mocks) |
 
 It holds none of these: a service's models, repositories, scopes or migrations; contracts; deployment defaults such as mount paths, ports and role names, which stay in each executable's `InMemoryProvider` defaults; generic abstractions, which belong to the swift-microservices libraries; a process identity or service token, since certificates prove processes.
@@ -143,7 +143,7 @@ The plan stays current: each Build order line is ticked once its checklist is do
 |---|---|
 - Commands: `serve`, `worker run`, `migrate`, `build-indexes`
 - Data: its Postgres instance, the database roles and the use cases each runs
-- Calls out to: other services' internal RPCs, providers, Temporal, Valkey, Kafka
+- Calls out to: other services' internal RPCs, providers, Temporal, Valkey, the events' driver
 
 ## Shared packages
 - <project>-core: each product and what it holds
@@ -166,7 +166,7 @@ The plan stays current: each Build order line is ticked once its checklist is do
 - How each process connects to Temporal, each service's namespace and its retention: the user's answers (the **temporal** skill's connecting, and its namespaces and task queues)
 - Backups and point-in-time recovery of Postgres and Temporal's store, and whether Temporal's authorizer confines each identity to its namespace: the user's answers
 - Each environment's certificate authority, a developer's machine included, and how a developer runs Postgres, Valkey and Temporal: the user's answers
-- Each topic's partitions and retention, for a service with events (the **events** skill's events)
+- The events' driver, Kafka or Valkey: the user's answer, with no default; each topic's retention, and on Kafka its partitions (the **events** skill's transport)
 
 ## Build order
 1. [ ] <project>-core and <project>-protos: Start a project

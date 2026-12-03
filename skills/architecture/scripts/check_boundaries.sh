@@ -26,6 +26,7 @@ project=$2
 core="Sources/${service}Core"
 grpc="${service}GRPC"
 kafka="${service}Kafka"
+valkey="${service}Valkey"
 executable="Sources/${service}"
 import_prefix='^(package |public )?import'
 temporal_import="${import_prefix} Temporal\$"
@@ -73,17 +74,17 @@ own_module_imports() {
         case "$name" in
         "$service") continue ;;
         "${service}Core") allowed='__none__' ;;
-        "$grpc" | "$kafka") allowed="${service}Core|${service}Protos" ;;
+        "$grpc" | "$kafka" | "$valkey") allowed="${service}Core|${service}Protos" ;;
         *) allowed="${service}Core" ;;
         esac
         grep -rnE "${import_prefix} (${own_modules})\$" "$target" 2>/dev/null | grep -vE "import (${allowed})\$"
     done
 }
 
-report "Adapters import no sibling adapter, and only ${grpc} and ${kafka} import the contract" "$(own_module_imports)"
+report "Adapters import no sibling adapter, and only ${grpc}, ${kafka} and ${valkey} import the contract" "$(own_module_imports)"
 
-report "Generated contract types stay in XGRPC, XKafka, the gateway's HTTP target and the executable" "$(
-    grep -rlE "${project}_[A-Za-z]+_V[0-9]+_" Sources 2>/dev/null | grep -vE "^Sources/(${grpc}|${kafka}|${service}HTTP|${service})/"
+report "Generated contract types stay in XGRPC, XKafka or XValkey, the gateway's HTTP target and the executable" "$(
+    grep -rlE "${project}_[A-Za-z]+_V[0-9]+_" Sources 2>/dev/null | grep -vE "^Sources/(${grpc}|${kafka}|${valkey}|${service}HTTP|${service})/"
 )"
 
 if [ "$service" = Gateway ]; then

@@ -1,6 +1,6 @@
 # Valkey
 
-Valkey holds short-lived values with an expiry: one-time codes, challenges, rate counters, caches. It is never part of a database transaction, and never holds data that must survive a restart of the store.
+Valkey holds short-lived values with an expiry: one-time codes, challenges, rate counters, caches. It is never part of a database transaction, and never holds data that must survive a restart of the store. A system's events on the Valkey driver are the **events** skill's.
 
 Identity keeps password reset codes there:
 

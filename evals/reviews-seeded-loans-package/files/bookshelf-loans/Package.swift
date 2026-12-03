@@ -13,6 +13,7 @@ let package = Package(
         .package(url: "https://github.com/grpc/grpc-swift-2.git", from: "2.1.0"),
         .package(url: "https://github.com/apple/swift-configuration.git", from: "1.0.0"),
         .package(url: "https://github.com/apple/swift-log.git", from: "1.6.0"),
+        .package(url: "https://github.com/apple/swift-temporal-sdk.git", from: "1.5.0"),
         .package(url: "https://github.com/bookshelf/bookshelf-core.git", from: "1.0.0"),
         .package(url: "https://github.com/bookshelf/bookshelf-protos.git", from: "1.0.0"),
     ],
@@ -21,6 +22,7 @@ let package = Package(
             name: "LoansCore",
             dependencies: [
                 .product(name: "Logging", package: "swift-log"),
+                .product(name: "Temporal", package: "swift-temporal-sdk"),
                 .product(name: "BookshelfAuthentication", package: "bookshelf-core"),
             ]
         ),

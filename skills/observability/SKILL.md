@@ -42,7 +42,7 @@ Each serve process reports its health over gRPC, and the gateway over HTTP, so t
 - Serve registers grpc-swift-extras' `HealthService` (`grpc.health.v1`) beside its services and marks the server serving as it builds it (the **executable** skill's composition root). No interceptor applies to its descriptor, so a probe needs no token.
 - The gateway answers `GET /health` with `200 OK`, outside `/v1` and every tier, on a route registered before the router's middleware, which applies only to the routes added after it (the **hummingbird** skill's gateway's root).
 - Health reports the process, never its dependencies: a status that followed Postgres or an upstream would mark every replica unhealthy when one dependency fails, and the platform would restart them all at once.
-- The worker serves nothing and has no health check; Temporal shows whether it polls, and a consumer's lag whether it consumes (the **events** skill's worker).
+- The worker serves nothing and has no health check; Temporal shows whether it polls, and the events' driver whether a consumer keeps up (the **events** skill's transport).
 
 ## Troubleshooting
 
