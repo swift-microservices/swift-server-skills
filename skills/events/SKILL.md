@@ -82,6 +82,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
+| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [contract.md](references/contract.md) | An event's message, its kinds, its topic, what it carries |
 | [outbox.md](references/outbox.md) | Recording an event in a use case's transaction; the relay, its publisher and its encoder |
 | [consumers.md](references/consumers.md) | An event handler, the use case it runs, what it skips |
@@ -89,16 +90,8 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
 
-### Add an event
-
-A fact other services react to.
-
-```
-- [ ] An event, not a workflow or RPC (choosing a mechanism), in the plan's Events, on the plan's driver (transport.md#the-driver)
-- [ ] Publisher: its contract (contract.md), outbox and relay (outbox.md)
-- [ ] Each consumer: a system use case safe to run twice (the architecture skill's system use cases), its handler (consumers.md)
-- [ ] Worker roots (transport.md#the-worker); tests over mocks (the testing skill)
-- [ ] The delivery skill's Verify
-```
+| Checklist | When |
+|---|---|
+| [Add an event](references/checklists.md#add-an-event) | A fact other services react to |

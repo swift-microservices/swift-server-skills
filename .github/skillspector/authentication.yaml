@@ -16,3 +16,7 @@ rules:
     path: "references/sessions.md"
     message: "access token*"
     reason: "Reviewed: names the JWTs a session's refresh renews, not a credential file."
+  - id: "PE3"
+    path: "references/checklists.md"
+    message: "access token*"
+    reason: "Reviewed: Add Identity asks whether APIs outside the system verify the JWTs Identity issues, not a credential file."

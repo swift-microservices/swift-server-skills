@@ -63,20 +63,13 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
+| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [mutual-tls.md](references/mutual-tls.md) | `<Project>Transport`'s TLS and mTLS readers, the certificate reloader and trust roots |
 
 ## Instructions
 
-Copy the checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Start a project, the **delivery** skill's Prepare for production, and each skill's transport lines name this skill; a new process, or a change to what one presents, runs the checklist below. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Start a project, the **delivery** skill's Prepare for production, and each skill's transport lines name this skill; a new process, or a change to what one presents, runs Secure a process. The `.md` files a checklist names are in `references/`.
 
-### Secure a process
-
-A new process, its certificate, or a secret it reads.
-
-```
-- [ ] What each of its hops proves, from the trust model (the trust model)
-- [ ] Its certificate and key from the environment's authority, its identity among the DNS names; a development authority for local runs (mutual TLS)
-- [ ] Build its gRPC servers and clients over mTLS from <Project>Transport's readers, and add the reloader to the ServiceGroup (mutual-tls.md#the-readers; the executable skill's ServiceGroup)
-- [ ] Each secret it reads is a mounted file, its key the file's path (secrets; the configuration skill)
-- [ ] The delivery skill's Verify
-```
+| Checklist | When |
+|---|---|
+| [Secure a process](references/checklists.md#secure-a-process) | A new process, its certificate, or a secret it reads |

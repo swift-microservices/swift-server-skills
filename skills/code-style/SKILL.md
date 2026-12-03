@@ -74,29 +74,14 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
+| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [style.md](references/style.md) | Writing or reviewing any Swift |
 
 ## Instructions
 
-Copy the task's checklist below into the final response and tick each item as it's done. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, tick each item as it's done, and end the final response with it. The `.md` files a checklist names are in `references/`.
 
-### Verify
-
-Last, in every task that changes Swift.
-
-```
-- [ ] scripts/check_style.sh from the package's root, and swift-format's format and lint over every Swift file, Tests/ included (style.md#formatting)
-- [ ] Fix and repeat until all pass; a warning in a dependency's code is a departure (style.md#warnings-from-dependencies)
-- [ ] A check that couldn't run here, such as a missing swift-format, stays unticked, and the response says why
-```
-
-### Review code style
-
-Reviewing a package's code style.
-
-```
-- [ ] scripts/check_style.sh from every package's root
-- [ ] Each use case: typed throws, one catch per case, no helpers (style.md#errors)
-- [ ] Package access and imports (style.md#access-control-and-imports); actors, Mutexes and unchecked concurrency (style.md#concurrency)
-- [ ] Findings, each with a file and line or an empty grep, the rule and the fix; change code only when asked
-```
+| Checklist | When |
+|---|---|
+| [Verify](references/checklists.md#verify) | Last, in every task that changes Swift |
+| [Review code style](references/checklists.md#review-code-style) | Reviewing a package's code style |

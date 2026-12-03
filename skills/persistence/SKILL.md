@@ -49,25 +49,15 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
+| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [postgres.md](references/postgres.md) | A scope, statement, migration, index, policy or tenant table |
 | [valkey.md](references/valkey.md) | A repository for short-lived values in Valkey |
 | [transport.md](references/transport.md) | How a role logs in, pools and timeouts, Valkey's client, TLS and user |
 
 ## Instructions
 
-Copy the checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service names this skill at its XPostgres and XValkey lines, and Add an operation at its XPostgres line; a change to the data alone runs the checklist below. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service names this skill at its XPostgres and XValkey lines, and Add an operation at its XPostgres line; a change to the data alone runs Change the schema. The `.md` files a checklist names are in `references/`.
 
-### Change the schema
-
-A table, a column, an index, a policy or a short-lived value.
-
-```
-- [ ] A migration per change in Migrations/<Area>/, in XPostgres' ordered list, usable by the image before it (postgres.md#migrations)
-- [ ] A tenant table: row-level security and its policies, the internal and worker roles' too (postgres.md#row-level-security)
-- [ ] An index under each column a policy or a list filters on; on a table that holds rows, built concurrently by build-indexes (postgres.md#migrations)
-- [ ] The statements and the repository's methods; a state change is one conditional write (postgres.md#repositories-and-statements)
-- [ ] A list's statement pages by number or by key (postgres.md#paged-statements)
-- [ ] The scopes of the roles that run it adopt the use cases' scopes (postgres.md#database-roles)
-- [ ] A short-lived value: its key, its expiry and its repository in XValkey (valkey.md)
-- [ ] The delivery skill's Verify
-```
+| Checklist | When |
+|---|---|
+| [Change the schema](references/checklists.md#change-the-schema) | A table, a column, an index, a policy or a short-lived value |

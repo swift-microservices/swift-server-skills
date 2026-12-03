@@ -53,77 +53,19 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
+| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [tokens.md](references/tokens.md) | The token's payload, issuing or verifying it, the caller in `OperationContext`, the key files, a rotation, the JWK Set |
 | [sessions.md](references/sessions.md) | The session policy, refresh tokens, sign-out, the routes without a caller |
 | [credentials.md](references/credentials.md) | Passwords, the secrets Identity issues, reset codes, attempt limits, answers that reveal nothing |
 
 ## Instructions
 
-Copy the task's checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
 
-### Add Identity
-
-A new backend's token issuer, before the services that verify its tokens.
-
-```
-- [ ] Ask the user: will APIs outside this system verify these access tokens? Record the answer in the plan's Decisions
-- [ ] Identity: accounts, credentials, sessions, organizations and who belongs to each (the architecture skill's Add a service)
-- [ ] <project>-core: UserIdentity, UserRole, OperationContext.user and JWT+EdDSA.swift (tokens.md)
-- [ ] Key files: Identity's jwt.privateKeyPath, every verifier's jwt.publicKeyPath (tokens.md#signing-keys)
-- [ ] SessionPolicy and PasswordPolicy with their starting values, from configuration (sessions.md#the-session-policy)
-- [ ] Only if other APIs verify the tokens: GET /.well-known/jwks.json on the gateway (tokens.md#the-jwk-set)
-- [ ] The delivery skill's Verify
-```
-
-### Add sign-in
-
-Sign-in, and each of refresh, sign-out and password reset.
-
-```
-- [ ] Search online for its standard, then an implementation to adopt; invent nothing (the architecture skill's building the established way)
-- [ ] Sign-in: the account found by its address, its attempt limit checked before the password (credentials.md#attempt-limits), the password checked (credentials.md#passwords), a session and its tokens issued (tokens.md#one-issuer)
-- [ ] Refresh: the presented token rotated in one transaction, a reused one ending its session (sessions.md#refresh-tokens)
-- [ ] Sign-out: the one session the refresh token belongs to ends (sessions.md#refresh-tokens)
-- [ ] Password reset: a code kept as its digest in Valkey, redeemed under its attempt limit, the same answer for an unknown address (credentials.md#reset-codes, credentials.md#answers-that-reveal-nothing)
-- [ ] Routes in the no-caller tier (sessions.md#routes-without-a-caller); every case's status (the grpc skill's status codes)
-- [ ] Tests (the testing skill)
-- [ ] The delivery skill's Verify
-```
-
-### Protect a route or an RPC
-
-A route or RPC that needs a caller, a role or a tenant.
-
-```
-- [ ] The route's tier (the hummingbird skill's request contexts and tiers)
-- [ ] The handler's requireUser() before converting the request (Authorization in layers, above)
-- [ ] The use case's rule: the role, the resource's ownership and state (the architecture skill's authorization)
-- [ ] Row-level security under the tenant's rows (the persistence skill's row-level security)
-- [ ] Another user's resource answers as a missing one does
-- [ ] The delivery skill's Verify
-```
-
-### Rotate a signing key
-
-Replacing an environment's key pair.
-
-```
-- [ ] tokens.md#rotating-a-key's three steps, in order, each deployed before the next
-- [ ] The JWK Set, if served, lists both keys until the old one leaves (tokens.md#the-jwk-set)
-```
-
-### Review authentication
-
-Reviewing a backend's authentication.
-
-```
-- [ ] One issuer; the gateway and each service verify every token (tokens.md)
-- [ ] The token carries identity only (tokens.md#the-payload)
-- [ ] Refresh tokens rotate, and a reused one ends its session (sessions.md#refresh-tokens)
-- [ ] Passwords hashed off the cooperative pool, over 72 bytes refused (credentials.md#passwords)
-- [ ] Attempt limits before the secret is checked; a failed count fails the request (credentials.md#attempt-limits)
-- [ ] Anonymous answers reveal nothing (credentials.md#answers-that-reveal-nothing)
-- [ ] The JWK Set served only if the plan says other APIs verify the tokens (tokens.md#the-jwk-set)
-- [ ] Findings, each with a file and line or an empty grep, the rule and the fix; change code only when asked
-- [ ] The delivery skill's Verify's build and tests; report each result
-```
+| Checklist | When |
+|---|---|
+| [Add Identity](references/checklists.md#add-identity) | A new backend's token issuer, before the services that verify its tokens |
+| [Add sign-in](references/checklists.md#add-sign-in) | Sign-in, and each of refresh, sign-out and password reset |
+| [Protect a route or an RPC](references/checklists.md#protect-a-route-or-an-rpc) | A route or RPC that needs a caller, a role or a tenant |
+| [Rotate a signing key](references/checklists.md#rotate-a-signing-key) | Replacing an environment's key pair |
+| [Review authentication](references/checklists.md#review-authentication) | Reviewing a backend's authentication |

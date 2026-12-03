@@ -63,18 +63,18 @@ None of its own: the **delivery** skill's Verify builds and tests what this skil
 
 - The collector that receives OTLP, what stores and shows its data, dashboards and alerts are outside this skill, as the **architecture** skill's out of scope lists.
 
+## References
+
+Read a reference only when the task reaches its row.
+
+| Reference | Read when |
+|---|---|
+| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
+
 ## Instructions
 
-Copy the checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service and the **delivery** skill's Prepare for production name it.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The **architecture** skill's Add a service and the **delivery** skill's Prepare for production name it.
 
-### Instrument a process
-
-A long-running root's logs, metrics, traces and health.
-
-```
-- [ ] Bootstrap swift-otel once in the Observability section, first after configuration; its service first in the ServiceGroup, the logger created after it (The backend)
-- [ ] Put the tracing interceptors and middleware at every hop, with request and response metadata off (Metrics and tracing)
-- [ ] Register grpc.health.v1 in Serve, or GET /health first on the gateway's router (Health)
-- [ ] Check each log line holds nothing the never-logged list names (Logging)
-- [ ] The delivery skill's Verify
-```
+| Checklist | When |
+|---|---|
+| [Instrument a process](references/checklists.md#instrument-a-process) | A long-running root's logs, metrics, traces and health |

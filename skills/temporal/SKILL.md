@@ -51,26 +51,15 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
+| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [workflows.md](references/workflows.md) | A workflow, its waits and handlers; starting or reaching a run; determinism, cancellation, long-lived runs, changing a workflow, schedules |
 | [activities.md](references/activities.md) | An activity container, an activity's errors and retries, options, heartbeats, running twice |
 | [transport.md](references/transport.md) | The client and the worker: connecting, namespaces, task queues, the readers' keys |
 
 ## Instructions
 
-Copy the task's checklist below into the final response, with the **delivery** skill's Verify lines in place of its final item, and tick each item as it's done. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
 
-### Add a durable process
-
-Work that waits, retries or spans services.
-
-```
-- [ ] Before designing, search online for its standard, then an implementation to adopt; invent nothing (the architecture skill's building the established way)
-- [ ] Design the workflow: waiting, handlers, compensation, versioning (workflows.md#changing-a-workflow)
-- [ ] Each person's change: its use case writes it and signals the run in one transaction, or sends an update if only the run decides (workflows.md#reaching-a-run)
-- [ ] XCore: the system use cases its activities run, adopted by the worker scope (the architecture skill's system use cases)
-- [ ] XCore/Workflows/<WorkflowName>/: the workflow, its activity container over use case and port protocols, named ActivityOptions (workflows.md, activities.md)
-- [ ] The use case that starts it, holding TemporalClient and the task queue, last inside its transaction, by a deterministic id
-- [ ] Executable: TemporalClient and the task queue into Serve's use cases; the worker group and its Run root (transport.md)
-- [ ] Tests: the workflow and the starting use case on the test server, its activities over mocks (the testing skill)
-- [ ] The delivery skill's Verify
-```
+| Checklist | When |
+|---|---|
+| [Add a durable process](references/checklists.md#add-a-durable-process) | Work that waits, retries or spans services |

@@ -6,9 +6,9 @@ Run from anywhere after every change to a skill, and fix until it passes:
     python3 .github/scripts/check_skill.py
 
 For each skill in skills/ it checks what a script can: the frontmatter, SKILL.md's size, the
-references and their Contents lists, links and anchors, the references and scripts its checklists
-name, pinned package-runner commands, Codex's agents/openai.yaml and the code style of every Swift
-example. Across the skills it checks that no link reaches into a sibling's folder, that no two
+references and their Contents lists, links and anchors, that its Instructions route to each checklist
+in references/checklists.md, the references and scripts its checklists name, pinned package-runner
+commands, Codex's agents/openai.yaml and the code style of every Swift example. Across the skills it checks that no link reaches into a sibling's folder, that no two
 descriptions claim the same task, and that the skills each checklist names fit together in what
 compaction keeps. It also checks the manifests, including that the marketplace
 lists exactly the skills in skills/, runs skill-creator's quick_validate.py on each skill when
@@ -307,19 +307,36 @@ def check_descriptions_apart(descriptions: dict[str, str]) -> None:
 # MARK: - Checklists' skills
 
 
-def checklists(skill_text: str) -> dict[str, list[str]]:
-    """Each checklist under Instructions: its ### title and its items."""
+def checklists(checklists_text: str) -> dict[str, list[str]]:
+    """Each checklist in a skill's references/checklists.md: its ## title and its items."""
     found: dict[str, list[str]] = {}
     title, in_fence = "", False
-    for line in section(skill_text, "Instructions").splitlines():
-        if line.startswith("### "):
-            title, in_fence = line[4:].strip(), False
+    for line in checklists_text.splitlines():
+        if line.startswith("## ") and line != "## Contents":
+            title, in_fence = line[3:].strip(), False
             found[title] = []
         elif line.startswith("```"):
             in_fence = not in_fence
         elif in_fence and title and line.startswith("- ["):
             found[title].append(line)
     return found
+
+
+def check_instructions(skill: Path, skill_text: str) -> str:
+    """Checks that the skill has checklists and that its Instructions route to each; returns the checklists' text."""
+    path = skill / "references" / "checklists.md"
+    if not path.exists():
+        fail(f"{relative(path)}: missing; every skill has a checklist for the task it's invoked for alone")
+        return ""
+    text = read(path)
+    found = checklists(text)
+    if not found or not all(found.values()):
+        fail(f"{relative(path)}: each ## section holds one checklist, in a fence of - [ ] items")
+    instructions = section(skill_text, "Instructions")
+    for title in found:
+        if f"](references/checklists.md#{slug(title)})" not in instructions:
+            fail(f"{relative(skill / 'SKILL.md')}: Instructions has no row for {title}")
+    return text
 
 
 def named_skills(items: list[str], names: set[str]) -> set[str]:
@@ -333,16 +350,16 @@ def named_skills(items: list[str], names: set[str]) -> set[str]:
     return named
 
 
-def check_checklist_budgets(skill_texts: dict[str, str]) -> None:
+def check_checklist_budgets(skill_texts: dict[str, str], checklists_texts: dict[str, str]) -> None:
     """Checks that the skills a checklist loads fit in what compaction keeps across every invoked skill (CLAUDE.md)."""
     names = set(skill_texts)
     tokens = {name: len(text) / CHARS_PER_TOKEN for name, text in skill_texts.items()}
     # A checklist that ends in delivery's Verify loads the skills Verify names too.
-    verify_items = checklists(skill_texts.get("delivery", "")).get("Verify", [])
+    verify_items = checklists(checklists_texts.get("delivery", "")).get("Verify", [])
     verify = named_skills(verify_items, names) | {"delivery"} if verify_items else set()
 
     largest = (0.0, "")
-    for name, text in sorted(skill_texts.items()):
+    for name, text in sorted(checklists_texts.items()):
         for title, items in checklists(text).items():
             loaded = named_skills(items, names) | {name}
             if "delivery" in loaded:
@@ -351,7 +368,7 @@ def check_checklist_budgets(skill_texts: dict[str, str]) -> None:
             largest = max(largest, (total, f"{name}'s {title}, {len(loaded)} skills"))
             if total > MAX_CHECKLIST_TOKENS:
                 fail(
-                    f"skills/{name}/SKILL.md: {title} loads {len(loaded)} skills, about {total:.0f} tokens of SKILL.md, "
+                    f"skills/{name}/references/checklists.md: {title} loads {len(loaded)} skills, about {total:.0f} tokens of SKILL.md, "
                     f"under {MAX_CHECKLIST_TOKENS}: move detail into references ({', '.join(sorted(loaded))})"
                 )
     print(f"checklists: the largest is {largest[1]}, about {largest[0]:.0f} tokens")
@@ -517,6 +534,7 @@ def main() -> int:
 
     descriptions: dict[str, str] = {}
     skill_texts: dict[str, str] = {}
+    checklists_texts: dict[str, str] = {}
     for skill in skills:
         skill_text = read(skill / "SKILL.md")
         skill_texts[skill.name] = skill_text
@@ -524,12 +542,13 @@ def main() -> int:
         check_skill_size(skill, skill_text)
         check_references(skill, skill_text, readme_text)
         check_links_stay_inside(skill)
+        checklists_texts[skill.name] = check_instructions(skill, skill_text)
         check_checklist_references(skill, skill_text)
         check_swift_examples(skill)
         documents.extend(sorted(skill.rglob("*.md")))
 
     check_descriptions_apart(descriptions)
-    check_checklist_budgets(skill_texts)
+    check_checklist_budgets(skill_texts, checklists_texts)
     check_links(documents)
     check_pinned_commands(documents)
     check_manifests(skills)
