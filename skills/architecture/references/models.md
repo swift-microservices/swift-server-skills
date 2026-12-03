@@ -126,7 +126,7 @@ package struct KeyedPage<Item: Sendable>: Sendable {
 
 ## Ports
 
-A port is what Core needs from outside the service's database: another service, a provider, or a store outside the transaction. Temporal is no port: Core uses it directly ([what Core may link](packages.md#what-core-may-link)).
+A port is what Core needs from outside the service's database: another service, a provider, or a store outside the transaction. Temporal and swift-events' `EventPublisher` are no ports of the service's: Core uses them directly ([what Core may link](packages.md#what-core-may-link)).
 
 ```swift
 /// What Loans needs from Catalog: a book by id, in Loans' terms.
@@ -145,7 +145,7 @@ package enum CatalogClientError: Error, Equatable {
 | Another service | `CatalogClient` | XGRPC |
 | A provider | `NoticeSender`, `PasswordHasher` | `X<Provider>` |
 | A store outside the database | `ResetCodeRepository` | XValkey |
-| Kafka, for the outbox's relay | `LoanEventPublisher` | XKafka |
+| An event's encoding, for the outbox's relay | `LoanEventEncoder` | XKafka |
 
 Ports and their implementations are named as [naming](#naming) gives them.
 

@@ -18,23 +18,23 @@ The targets inside a service's package, how they depend on each other, its `Pack
 
 | Target | Holds | Imports |
 |---|---|---|
-| `XCore` | Domain models, errors, repository protocols and commands, ports, use cases, workflows and activity containers | `Persistence`, `<Project>Authentication`, `Logging`, `Temporal` in a service with workflows, and what else [Core may link](#what-core-may-link) |
+| `XCore` | Domain models, errors, repository protocols and commands, ports, use cases, workflows and activity containers | `Persistence`, `<Project>Authentication`, `Logging`, `Temporal` in a service with workflows, `Events` in a service that publishes events, and what else [Core may link](#what-core-may-link) |
 | `XPostgres` | A scope per database role, repositories, prepared statements, row decoding, migrations | `XCore`, `PersistencePostgres`, `PostgresNIO`, `PostgresMigrations`, `AsyncAlgorithms`, `Logging`; `<Project>Authentication` where a table stores a `UserRole` |
 | `XGRPC` | The service's proto services, `Protobuf/` conversions, gRPC clients for Core's ports | `XCore`, its own and its callees' `XProtos`, `GRPCCore`, `SwiftProtobuf`, `Authentication`, `OperationContext`, `<Project>Authentication` |
-| `XValkey` | Repositories over Valkey | `XCore`, `Valkey` |
-| `XKafka` | Handlers for the topics it consumes, publishers for Core's event ports, `Protobuf/` conversions of events (the **events** skill's events) | `XCore`, its own and its producers' `XProtos`, `Kafka`, `SwiftProtobuf`, `<Project>Events` |
+| `XValkey` | Repositories over Valkey; on the Valkey driver, what XKafka holds | `XCore`, `Valkey`; then XKafka's imports |
+| `XKafka` | Handlers for the topics it consumes, encoders for Core's event ports, `Protobuf/` conversions of events (the **events** skill's events) | `XCore`, its own and its producers' `XProtos`, `Events`, `SwiftProtobuf`, `Logging` |
 | `X<Provider>` | A third-party API behind a Core port (`LoansResend`) | `XCore`, the provider's SDK; `NIOPosix` for work on `NIOThreadPool` |
-| `X` | The executable: commands, configuration defaults and readers, applying the migrations, composition roots | Every target above, `<Project>Transport`, `<Project>Persistence`, drivers, transports, `Configuration`, `ServiceLifecycle`, `ArgumentParser`; `NIOSSL` with Valkey; `<Project>Events` with Kafka |
+| `X` | The executable: commands, configuration defaults and readers, applying the migrations, composition roots | Every target above, `<Project>Transport`, `<Project>Persistence`, drivers, transports, `Configuration`, `ServiceLifecycle`, `ArgumentParser`; `NIOSSL` with Valkey; `<Project>Events` and the events' driver, `EventsKafka` with `Kafka` or `EventsValkey`, in a service with events |
 
 A service declares only the targets its plan needs: Catalog is `CatalogCore`, `CatalogPostgres`, `CatalogGRPC`, `CatalogKafka` and `Catalog`.
 
 - Adapter targets never import each other. They meet in the executable, which hands one to another through Core's protocols: `GRPCCatalogClient` from XGRPC goes into `BorrowBookUseCase` and `LoanActivities`, which see only `any CatalogClient`.
-- Generated contract types stay in XGRPC, XKafka and the executable (descriptors for interceptors, `Client(wrapping:)`); Postgres types stay in XPostgres and the executable; Temporal types in Core and the executable.
+- Generated contract types stay in XGRPC, XKafka, or XValkey in its place, and the executable (descriptors for interceptors, `Client(wrapping:)`); Postgres types stay in XPostgres and the executable; Temporal types in Core and the executable.
 - Nothing outside the package links a service, so a service has one product, its executable, and its cross-target API is `package` (the **code-style** skill's access control).
 
 ## What Core may link
 
-Core is the domain layer, holding the service's business rules. It links an external dependency when the project commits to it as a framework, as it commits to the standard library: `Logging` for every use case's log lines, and `Temporal` in a service with workflows, where `BorrowBook` starts its run with `TemporalClient` ([the body of a use case](use-cases.md#the-body-of-a-use-case)). What a use case only needs something from, such as the database, another service or a provider, stays behind a repository or a port that an adapter target implements.
+Core is the domain layer, holding the service's business rules. It links an external dependency when the project commits to it as a framework, as it commits to the standard library: `Logging` for every use case's log lines, `Events` for the events a use case publishes, and `Temporal` in a service with workflows, where `BorrowBook` starts its run with `TemporalClient` ([the body of a use case](use-cases.md#the-body-of-a-use-case)). What a use case only needs something from, such as the database, another service or a provider, stays behind a repository or a port that an adapter target implements.
 
 ## Package.swift template
 
@@ -91,7 +91,7 @@ let package = Package(
 - Every target lists each module it imports, product by product. CI's `--explicit-target-dependency-import-check error` fails only an import the target can't reach (the **delivery** skill's gate), so listing a module reached through another dependency, such as `GRPCCore` through `LoansCore`, is kept by review.
 - Each requirement follows [choosing versions](stack.md#choosing-versions).
 - A target joins `Package.swift` when its first source file is written: SPM refuses a target with no sources, so a package builds target by target, Core first.
-- A provider target (`LoansResend`), a Kafka target (`LoansKafka`) and test targets follow the same form, and the executable lists each. No target sets `.treatAllWarnings(as: .error)`: warnings fail CI's test builds (the **delivery** skill's gate), so a local or release build never stops on one.
+- A provider target (`LoansResend`), an XKafka target (`LoansKafka`) and test targets follow the same form, and the executable lists each. No target sets `.treatAllWarnings(as: .error)`: warnings fail CI's test builds (the **delivery** skill's gate), so a local or release build never stops on one.
 
 ## Swift settings
 
@@ -132,8 +132,7 @@ bookshelf-loans/
     │   ├── Identity/               Member.swift
     │   ├── Paging/                 Page.swift, KeyedPage.swift
     │   └── Ports/                  CatalogClient.swift, CatalogClientError.swift, IdentityClient.swift, IdentityClientError.swift,
-    │                               NoticeSender.swift, LoanEventPublisher.swift,
-    │                               LoanEventPublisherError.swift
+    │                               NoticeSender.swift, LoanEventEncoder.swift
     ├── LoansPostgres/
     │   ├── Scopes/                 PostgresLoansScope.swift, PostgresLoansInternalScope.swift, PostgresLoansWorkerScope.swift
     │   ├── Repositories/Loans/     PostgresLoanRepository.swift
@@ -145,7 +144,7 @@ bookshelf-loans/
     │   ├── Loans/                  LoanService.swift, Protobuf/BorrowBookUseCaseInput+Protobuf.swift, Protobuf/Loan+Protobuf.swift
     │   └── Clients/                GRPCCatalogClient.swift, GRPCIdentityClient.swift, Protobuf/Book+Protobuf.swift
     ├── LoansResend/                ResendNoticeSender.swift
-    ├── LoansKafka/                 KafkaLoanEventPublisher.swift, Protobuf/LoanEvent+Protobuf.swift
+    ├── LoansKafka/                 ProtobufLoanEventEncoder.swift, Protobuf/LoanEvent+Protobuf.swift
     └── Loans/
         ├── Loans.swift             the @main command
         ├── Configuration/          InMemoryProvider+ApplicationDefaults.swift, LoanPolicy+ConfigReader.swift
@@ -173,13 +172,13 @@ bookshelf-core/
     │                               HTTP2ServerTransport.Posix.Config+ConfigReader.swift,
     │                               HTTP2ClientTransport.Posix.Config+ConfigReader.swift,
     │                               ServiceConfig+ConfigReader.swift, JWTAuthenticator+ConfigReader.swift
-    ├── BookshelfEvents/            KafkaProducerConfig+ConfigReader.swift, KafkaConsumerConfig+ConfigReader.swift,
-    │                               OutboxRelay.swift, EventHandler.swift, EventRejection.swift, EventConsumer.swift
+    ├── BookshelfEvents/            OutboxRelay.swift; on Kafka, KafkaProducerConfig+ConfigReader.swift,
+    │                               KafkaConsumerConfig+ConfigReader.swift
     └── BookshelfTesting/           MockDatabase.swift, MockAuthenticator.swift
 ```
 
 - One product per target, each its own dependency set: a Core target that links `BookshelfAuthentication` acquires no transport, driver or configuration module.
-- `BookshelfAuthentication` depends on swift-authentication, swift-authentication-jwt and jwt-kit for the issuer's and authenticator's initializers (the **authentication** skill's signing keys), and swift-operation-context. `BookshelfPersistence` adds swift-persistence-postgres, postgres-nio, swift-nio-ssl for the TLS configuration, grpc-swift-2 for the interceptor, and swift-configuration; executables link it, and `XPostgresTests` for the settings it binds. `BookshelfTransport` adds grpc-swift-2 for `ServiceConfig`, grpc-swift-nio-transport, swift-nio-extras, swift-configuration, and swift-authentication-jwt for the authenticator's reader. `BookshelfEvents` depends on swift-kafka-client, swift-protobuf for the handlers' events, swift-configuration, swift-service-lifecycle and swift-log; only the services with events (the **events** skill) link it, so no other service builds librdkafka.
+- `BookshelfAuthentication` depends on swift-authentication, swift-authentication-jwt and jwt-kit for the issuer's and authenticator's initializers (the **authentication** skill's signing keys), and swift-operation-context. `BookshelfPersistence` adds swift-persistence-postgres, postgres-nio, swift-nio-ssl for the TLS configuration, grpc-swift-2 for the interceptor, and swift-configuration; executables link it, and `XPostgresTests` for the settings it binds. `BookshelfTransport` adds grpc-swift-2 for `ServiceConfig`, grpc-swift-nio-transport, swift-nio-extras, swift-configuration, and swift-authentication-jwt for the authenticator's reader. `BookshelfEvents` depends on swift-service-lifecycle and swift-log, and on Kafka swift-kafka-client and swift-configuration for its readers; only the services with events (the **events** skill) link it, so no other service builds librdkafka.
 - Its API is `public`, with `public import` for every module whose types it exposes.
 - It releases with semantic versions; services depend on a release of it, never a branch or `.package(path:)`. A change to it, or to `<project>-protos`, is released and tagged first; each service and the gateway then raise their requirement. Before the shared packages have a remote, each is a local repository with its releases tagged, and a dependent names it by its `file://` URL and the same `from:`, which resolves as a release does; the URL becomes the remote's in one change once it exists.
 

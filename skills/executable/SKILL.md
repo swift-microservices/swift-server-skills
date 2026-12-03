@@ -37,7 +37,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 A root lists its long-lived components in one `ServiceGroup` and nothing else: no detached tasks, shutdown calls, `defer` blocks or ordering code.
 
-- Every owned component with a `run()` is in the root's one `ServiceGroup`: `PostgresClient`, `ValkeyClient`, `GRPCClient` and `GRPCServer` (through `GRPCServiceLifecycle`), Hummingbird's `Application`, `TimedCertificateReloader`, `TemporalClient`, `TemporalWorker`, `KafkaProducer`, `KafkaConsumer`, `OutboxRelay`, `EventConsumer`.
+- Every owned component with a `run()` is in the root's one `ServiceGroup`: `PostgresClient`, `ValkeyClient`, `GRPCClient` and `GRPCServer` (through `GRPCServiceLifecycle`), Hummingbird's `Application`, `TimedCertificateReloader`, `TemporalClient`, `TemporalWorker`, `OutboxRelay`, and the events' driver's clients and subscribers, such as `KafkaProducer`, `KafkaConsumer` and `KafkaEventSubscriber`.
 - `TimedCertificateReloader` is a `Service` itself and joins the group as it is: no type of the service's own wraps a reloader or turns TLS on or off.
 - Order is dependency order: the observability service first, so it flushes last, then certificate reloaders, database clients, upstream and Valkey clients, the Temporal client, and the server, application or worker last, so it drains before the clients it uses close.
 - `gracefulShutdownSignals: [.sigterm, .sigint]`, from `UnixSignals`. Running the group is the root's last line.

@@ -11,7 +11,7 @@ The libraries the architecture is built on, what each provides, which targets li
 
 ## The swift-microservices libraries
 
-Small libraries that give every service the same shape for identity, request-scoped context and transactions, each over one concern so a target links only what it uses:
+Small libraries that give every service the same shape for identity, request-scoped context, transactions and events, each over one concern so a target links only what it uses:
 
 | Package | Product | Provides | Linked by |
 |---|---|---|---|
@@ -22,6 +22,9 @@ Small libraries that give every service the same shape for identity, request-sco
 | [swift-authentication-hummingbird](https://github.com/swift-microservices/swift-authentication-hummingbird) | `AuthenticationHummingbird` | `BearerAuthenticationMiddleware<Context>`, which sets the context's identity and binds the principal in `OperationContext` | The gateway |
 | [swift-persistence](https://github.com/swift-microservices/swift-persistence) | `Persistence` | `Database<Scope>` and `withTransaction(_:)`: the transaction boundary and the scope of repositories a unit of work may touch | XCore, `<Project>Testing` |
 | [swift-persistence-postgres](https://github.com/swift-microservices/swift-persistence-postgres) | `PersistencePostgres` | `PostgresDatabase<Scope>`, `PostgresScope`, `PostgresSettings` (transaction-local `set_config`, read from `OperationContext`), `PostgresClient.withClient` | XPostgres, `<Project>Persistence`, executables |
+| [swift-events](https://github.com/swift-microservices/swift-events) | `Events` | `Event`, a key and a payload of bytes; `EventPublisher` and `EventHandler`; `InProcessEventPublisher`, which calls its handlers in the same process | XCore in a service that publishes events, XKafka, executables, the tests of both |
+| [swift-events-kafka](https://github.com/swift-microservices/swift-events-kafka) | `EventsKafka` | `KafkaEventPublisher` over a `KafkaProducer`, `KafkaEventSubscriber` over a `KafkaConsumer` | Executables, on the Kafka driver |
+| [swift-events-valkey](https://github.com/swift-microservices/swift-events-valkey) | `EventsValkey` | `ValkeyEventPublisher` and `ValkeyEventSubscriber`, over a stream and a consumer group | Executables, on the Valkey driver |
 
 ## The server stack
 
@@ -38,8 +41,8 @@ Small libraries that give every service the same shape for identity, request-sco
 | [swift-otel](https://github.com/swift-otel/swift-otel) | `OTel` | The backend of swift-log, swift-metrics and swift-distributed-tracing, exporting over OTLP | Executables |
 | [swift-protobuf](https://github.com/apple/swift-protobuf) | `SwiftProtobuf` | Messages, well-known types (`Google_Protobuf_Timestamp`, `Google_Protobuf_Empty`) | `<project>-protos`, XGRPC, the gateway |
 | [swift-temporal-sdk](https://github.com/apple/swift-temporal-sdk) | `Temporal`, `TemporalTestKit` | Workflows, activities, `TemporalClient`, `TemporalWorker`; the test servers | XCore in a service with workflows, executables; `Temporal` and `TemporalTestKit` in `XCoreTests` |
-| [valkey-swift](https://github.com/valkey-io/valkey-swift) | `Valkey` | `ValkeyClient`, commands, pipelines, transactions | XValkey, executables |
-| [swift-kafka-client](https://github.com/swift-server/swift-kafka-client) | `Kafka` | `KafkaProducer`, `KafkaConsumer` and their configurations, over a librdkafka it builds from source | XKafka, `<Project>Events`, executables with XKafka |
+| [valkey-swift](https://github.com/valkey-io/valkey-swift) | `Valkey` | `ValkeyClient`, commands, pipelines, transactions; the client the Valkey driver borrows | XValkey, executables |
+| [swift-kafka-client](https://github.com/swift-server/swift-kafka-client) | `Kafka` | `KafkaProducer`, `KafkaConsumer` and their configurations, over a librdkafka it builds from source | `<Project>Events` and executables, on the Kafka driver |
 | [swift-nio-ssl](https://github.com/apple/swift-nio-ssl) | `NIOSSL` | `TLSConfiguration` for the Postgres and Valkey clients | `<Project>Persistence`, executables with XValkey |
 | postgres-nio | `PostgresNIO` | `PostgresClient` pools, prepared statements, row decoding | XPostgres, executables |
 | [postgres-migrations](https://github.com/hummingbird-project/postgres-migrations) | `PostgresMigrations` | `DatabaseMigration`, `DatabaseMigrations` | XPostgres, executables |

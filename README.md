@@ -13,7 +13,7 @@
 | `code-style` | `/swift-server-skills:code-style` | How the Swift reads: errors and typed throws, building values before a call, concurrency, access control and imports, Foundation, documentation comments, formatting |
 | `persistence` | `/swift-server-skills:persistence` | Postgres and Valkey: database roles, row-level security and tenants, repositories and statements, pages, pools, migrations and short-lived values |
 | `grpc` | `/swift-server-skills:grpc` | Contracts in the protos package, the services a service implements, handlers and conversions, pages, status codes, interceptors, clients and transports |
-| `events` | `/swift-server-skills:events` | Facts on Kafka: choosing an event over a call or a workflow, its contract, the outbox, consumers and the worker |
+| `events` | `/swift-server-skills:events` | Facts on a topic, through swift-events over Kafka or Valkey: choosing an event over a call or a workflow, its contract, the outbox, consumers, the driver and the worker |
 | `temporal` | `/swift-server-skills:temporal` | Durable work: workflows, activities, starting and reaching runs, changing a workflow, schedules and the worker |
 | `hummingbird` | `/swift-server-skills:hummingbird` | The public HTTP API on Hummingbird: the gateway's OpenAPI document, request contexts and tiers, controllers, errors and versions |
 | `executable` | `/swift-server-skills:executable` | The executable: its commands, each composition root's sections, the `ServiceGroup` and graceful shutdown |

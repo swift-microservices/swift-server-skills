@@ -1,17 +1,17 @@
 ---
 name: events
-description: Publishes facts between Swift services. Use when another service must react to a change, adding an event or its topic, an outbox and its relay, a consumer and its event handler, or choosing between an event, a workflow and an RPC. Builds on swift-kafka-client, with Protobuf payloads published from a transactional outbox. Not for in-app notifications or push messages. Applies even when the user only says Kafka, pub/sub or messaging.
+description: Publishes facts between Swift services. Use when another service must react to a change, adding an event or its topic, an outbox and its relay, a consumer and its event handler, the events' driver, or choosing between an event, a workflow and an RPC. Builds on swift-events over its Kafka or Valkey driver, with Protobuf payloads published from a transactional outbox. Not for in-app notifications or push messages. Applies even when the user only says Kafka, streams, pub/sub or messaging.
 ---
 
 # Events
 
 ## Purpose
 
-Decides the facts a service publishes to Kafka for other services to react to, with swift-kafka-client: when a fact is an event rather than a call or a workflow, its contract, publishing it through the outbox, consuming it, and the worker that runs both. A backend has no events until a need in [choosing a mechanism](#choosing-a-mechanism) calls for one.
+Decides the facts a service publishes for other services to react to, with swift-events over the driver the plan names, Kafka or Valkey: when a fact is an event rather than a call or a workflow, its contract, publishing it through the outbox, consuming it, and the worker that runs both. A backend has no events until a need in [choosing a mechanism](#choosing-a-mechanism) calls for one.
 
 ## Examples
 
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' `LoanEvent`, its outbox and `PublishLoanEventsUseCase`; Catalog's `LoanEventHandler` over `RecordBookBorrow`, which counts borrows.
+Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' `LoanEvent`, its outbox, `PublishLoanEventsUseCase` and `LoanEventEncoder`; Catalog's `LoanEventHandler` over `RecordBookBorrow`, which counts borrows.
 
 ## Choosing a mechanism
 
@@ -36,7 +36,7 @@ In Bookshelf:
 | Feed loans to a warehouse or a search index | The same `LoanEvent` | Consumers arrive and leave without a change to Loans, and a new one reads the topic from its oldest event |
 | Whether a book exists when a member borrows it | `GetBook` on Catalog's internal service | A consumer's copy lags its owner, so a decision that must see the owner's current state asks the owner |
 
-- Kafka is never a work queue. A message that one consumer must see through with retries, backoff or waits is a workflow: a consumer retries only in place, holding its partition behind the one message, and has no timers.
+- A topic is never a work queue. An event that one consumer must see through with retries, backoff or waits is a workflow: a consumer retries only in place, holding what its driver orders behind the one event, and has no timers.
 - Temporal is never an event bus. A workflow never starts or signals runs in another service's namespace (the **temporal** skill's namespaces and task queues), and a stream of facts would grow a run's history without bound.
 - They meet at a service's boundary: an event crosses between services, and a consumer whose reaction waits, retries a remote call or spans services starts a workflow of its own from the event ([consumers](references/consumers.md)).
 - A step inside one service is never an event: it's a use case's transaction, or a workflow's activity.
@@ -46,6 +46,8 @@ In Bookshelf:
 - An event is a `<Resource>Event` message in its publisher's proto package, on one topic per resource, carrying ids and never personal data ([contract](references/contract.md)).
 - The use case that makes a change records its event in the same transaction, into the service's outbox, and the worker's relay publishes it ([the outbox](references/outbox.md)).
 - A consumer is an event handler in its service's XKafka, over a system use case that is safe to run twice, since an event arrives more than once and out of order ([consumers](references/consumers.md)).
+- Core and XKafka link only `Events`, and name no broker. The worker's root alone builds the driver's publishers and subscribers, so a change of driver touches the root and the target's name ([the driver](references/transport.md#the-driver)).
+- On the Valkey driver, XValkey holds what XKafka holds, beside its repositories.
 - The relay and the consumers run in the service's worker process ([the worker](references/transport.md#the-worker)).
 
 ## Naming
@@ -53,9 +55,9 @@ In Bookshelf:
 | Kind | Name | Example |
 |---|---|---|
 | Event, its kinds | `<Resource>Event` in `<project>/<x>/v1/events.proto`, and a Core model of the same name; `<Resource>EventKind`, whose cases are facts in the past tense | `LoanEvent`, `LOAN_EVENT_KIND_BORROWED`, `LoanEventKind.borrowed` |
-| Topic, its configuration key | `<project>.<x>.v1.<resource>-events`; `kafka.topics.<resource>Events` | `bookshelf.loans.v1.loan-events`; `kafka.topics.loanEvents` |
-| Outbox and relay | Table `<resource>_event_outbox`; repository `<Resource>EventRepository`, its command `Record<Resource>EventCommand`; `Publish<Resource>EventsUseCase` over the port `<Resource>EventPublisher`, implemented by `Kafka<Resource>EventPublisher` | `loan_event_outbox`, `PublishLoanEventsUseCase`, `KafkaLoanEventPublisher` |
-| Event handler, consumer group, Kafka user | `<Resource>EventHandler`, in the consuming service's XKafka; group and user `<x>` | `LoanEventHandler` in `CatalogKafka`; `catalog` |
+| Topic, its configuration key | `<project>.<x>.v1.<resource>-events`; `events.topics.<resource>Events` | `bookshelf.loans.v1.loan-events`; `events.topics.loanEvents` |
+| Outbox and relay | Table `<resource>_event_outbox`; repository `<Resource>EventRepository`, its command `Record<Resource>EventCommand`; `Publish<Resource>EventsUseCase` over `any EventPublisher` and the port `<Resource>EventEncoder`, implemented by `Protobuf<Resource>EventEncoder` | `loan_event_outbox`, `PublishLoanEventsUseCase`, `ProtobufLoanEventEncoder` |
+| Event handler, consumer group, the driver's user | `<Resource>EventHandler`, in the consuming service's XKafka; group and user `<x>` | `LoanEventHandler` in `CatalogKafka`; `catalog` |
 
 ## Troubleshooting
 
@@ -64,7 +66,7 @@ In Bookshelf:
 ## Prerequisites
 
 - The **architecture** skill, whose targets and stack this skill builds on and whose system use cases its handlers run; the **executable** skill, whose worker root runs the relay and the consumers; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
-- The **grpc** skill, whose contract rules every event's message follows.
+- The **grpc** skill, whose contract rules every event's message follows, and on the Valkey driver the **persistence** skill, whose Valkey client the driver borrows.
 
 ## Available Scripts
 
@@ -72,7 +74,7 @@ None of its own: the **delivery** skill's Verify, with the **architecture** skil
 
 ## Limitations
 
-- Running Kafka and creating its users and ACLs are the deployment's; this skill fixes what each process presents and checks (the **security** skill's trust model).
+- Running the broker and creating its users and ACLs are the deployment's; this skill fixes what each process presents and checks (the **security** skill's trust model).
 
 ## References
 
@@ -81,9 +83,9 @@ Read a reference only when the task reaches its row or a checklist names it.
 | Reference | Read when |
 |---|---|
 | [contract.md](references/contract.md) | An event's message, its kinds, its topic, what it carries |
-| [outbox.md](references/outbox.md) | Recording an event in a use case's transaction; the relay and its publisher |
-| [consumers.md](references/consumers.md) | An event handler, the use case it runs, `EventConsumer` |
-| [transport.md](references/transport.md) | The brokers, TLS and the service's Kafka user; the worker's Events section |
+| [outbox.md](references/outbox.md) | Recording an event in a use case's transaction; the relay, its publisher and its encoder |
+| [consumers.md](references/consumers.md) | An event handler, the use case it runs, what it skips |
+| [transport.md](references/transport.md) | Choosing the driver; the worker's Events section; how each driver connects, its user and what it promises |
 
 ## Instructions
 
@@ -94,7 +96,7 @@ Copy the checklist below into the response, with the **delivery** skill's Verify
 A fact other services react to.
 
 ```
-- [ ] An event, not a workflow or RPC (choosing a mechanism), in the plan's Events
+- [ ] An event, not a workflow or RPC (choosing a mechanism), in the plan's Events, on the plan's driver (transport.md#the-driver)
 - [ ] Publisher: its contract (contract.md), outbox and relay (outbox.md)
 - [ ] Each consumer: a system use case safe to run twice (the architecture skill's system use cases), its handler (consumers.md)
 - [ ] Worker roots (transport.md#the-worker); tests over mocks (the testing skill)

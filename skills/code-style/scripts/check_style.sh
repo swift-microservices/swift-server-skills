@@ -189,7 +189,7 @@ report "No force unwrap or as!" "$(
 
 report "A switch over a use case's error has no default, in a handler, an event handler or an activity" "$(
     code_lines '^[[:space:]]*default:' -path 'Sources/*GRPC/*' ! -path '*/Protobuf/*' ! -path '*/Clients/*'
-    code_lines '^[[:space:]]*default:' -path 'Sources/*Kafka/*' ! -path '*/Protobuf/*'
+    code_lines '^[[:space:]]*default:' -name '*EventHandler.swift'
     code_lines '^[[:space:]]*default:' -path 'Sources/*Core/Workflows/*'
 )"
 

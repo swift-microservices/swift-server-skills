@@ -7,7 +7,7 @@ description: Architects and checks Swift server backends. Use when planning a Sw
 
 ## Purpose
 
-Decides how a Swift backend splits into services and modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, the folders and names that place every file, and Core's use cases, models and ports. What goes inside the other targets is a sibling's: each adapter its technology's skill, the executable the **executable** skill's. A backend built another way, such as one on another HTTP framework or a monolith, keeps its framework, transports and module layout: it takes only this skill's [use cases](references/use-cases.md) and [models](references/models.md) and the **code-style** skill's style, and gRPC, the gateway, Temporal or Kafka only when the user asks to adopt this architecture.
+Decides how a Swift backend splits into services and modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, the folders and names that place every file, and Core's use cases, models and ports. What goes inside the other targets is a sibling's: each adapter its technology's skill, the executable the **executable** skill's. A backend built another way, such as one on another HTTP framework or a monolith, keeps its framework, transports and module layout: it takes only this skill's [use cases](references/use-cases.md) and [models](references/models.md) and the **code-style** skill's style, and gRPC, the gateway, Temporal or events only when the user asks to adopt this architecture.
 
 ## Examples
 
@@ -29,7 +29,7 @@ Clients ── HTTPS ──► edge (TLS ends) ── HTTP ──► Gateway (Hu
 Gateway ── gRPC, mTLS, the caller's JWT ──► each service's XService
 Service, worker ── gRPC, mTLS ──► another service's XInternalService
 Service, worker ──► Temporal, and its own Postgres, as the plan's answers set
-Worker ── TLS ──► Kafka
+Worker ── TLS ──► the events' driver, Kafka or Valkey
 ```
 
 ## A service's package
@@ -40,12 +40,12 @@ Worker ── TLS ──► Kafka
 ├── XPostgres     a scope per database role, repositories, statements, migrations
 ├── XGRPC         XService and XInternalService, Protobuf conversions, gRPC clients for Core's ports
 ├── XValkey       repositories for short-lived values
-├── XKafka        event handlers and publishers
+├── XKafka        event handlers and encoders, in XValkey on the Valkey driver
 ├── X<Provider>   a third-party API behind a Core port (LoansResend)
 └── X             executable: commands, configuration defaults, migrations, composition roots
 ```
 
-A service has only the targets it needs, each importing only what [its row](references/packages.md#the-targets-of-a-service) lists. XCore is the domain layer, and links an external dependency when the project commits to it as a framework, such as `Logging`, or `Temporal` in a service with workflows ([what Core may link](references/packages.md#what-core-may-link)). Hard rules:
+A service has only the targets it needs, each importing only what [its row](references/packages.md#the-targets-of-a-service) lists. XCore is the domain layer, and links an external dependency when the project commits to it as a framework, such as `Logging`, `Events`, or `Temporal` in a service with workflows ([what Core may link](references/packages.md#what-core-may-link)). Hard rules:
 - Adapter targets never import each other or Temporal, so each swaps or tests alone; the executable hands one to another through Core's protocols.
 - Generated contract types never leave XGRPC, XKafka, the gateway's HTTP target and executables, so a contract change touches only conversions.
 - Only an executable reads configuration, builds clients and runs the `ServiceGroup`, so wiring lives in one place and the code below it takes typed values.
@@ -82,7 +82,7 @@ Every Swift file in `Sources/` follows the **code-style** skill. Load it before 
 
 ## Prerequisites
 
-- The sibling skills **code-style**, which every file in `Sources/` follows; **persistence**, for Postgres and Valkey; **grpc**, for contracts and handlers; **events**, for Kafka; **temporal**, for workflows; **hummingbird**, for the gateway; **executable**, for commands, composition roots and shutdown; **configuration**, for settings; **observability**, for logs, metrics, traces and health; **testing**, for test targets and mocks; **authentication**, for users and their tokens; **security**, for TLS, certificates and secrets; and **delivery**, for Verify and each package's CI, releases and deploys.
+- The sibling skills **code-style**, which every file in `Sources/` follows; **persistence**, for Postgres and Valkey; **grpc**, for contracts and handlers; **events**, for events and their driver; **temporal**, for workflows; **hummingbird**, for the gateway; **executable**, for commands, composition roots and shutdown; **configuration**, for settings; **observability**, for logs, metrics, traces and health; **testing**, for test targets and mocks; **authentication**, for users and their tokens; **security**, for TLS, certificates and secrets; and **delivery**, for Verify and each package's CI, releases and deploys.
 
 ## Available Scripts
 
