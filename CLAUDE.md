@@ -159,7 +159,7 @@ A new reference file gets a lowercase name for its topic, never its skill's own 
 - `claude plugin eval` resolves a plugin by its `plugin.json`, which this repository has none of, so the suite runs on a copy that adds one from the marketplace entry, outside the repository:
 
   ```
-  copy=$(mktemp -d) && rsync -a --exclude .git ./ "$copy/"
+  copy=$(mktemp -d) && rsync -a --exclude .git --exclude .build ./ "$copy/"
   python3 -c "import json;m=json.load(open('$copy/.claude-plugin/marketplace.json'))['plugins'][0];json.dump({k:m[k] for k in ['name','version','description','author','repository','license','keywords']},open('$copy/.claude-plugin/plugin.json','w'))"
   cd "$copy" && CLAUDE_CODE_EFFORT_LEVEL=high claude plugin eval . --model sonnet --judge-model sonnet --runs 1 --ablation none --scaffold --trust-plugin --no-publish -j 3 --allow-tools Bash Write Edit WebFetch WebSearch
   ```
