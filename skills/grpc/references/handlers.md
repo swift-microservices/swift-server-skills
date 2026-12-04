@@ -24,7 +24,11 @@ package func borrowBook(
         case .loanLimitReached:
             throw RPCError(code: .failedPrecondition, message: "The loan limit has been reached.")
         case .idempotencyConflict:
-            throw RPCError(code: .failedPrecondition, message: "The idempotency key was used to borrow another book.")
+            throw GoogleRPCStatus(
+                code: .failedPrecondition,
+                message: "The idempotency key was used to borrow another book.",
+                details: .errorInfo(reason: "IDEMPOTENCY_KEY_REUSED", domain: "bookshelf")
+            )
         case .alreadyBorrowed:
             throw RPCError(code: .alreadyExists, message: "The member already has this book on loan.")
         case .catalogUnavailable:

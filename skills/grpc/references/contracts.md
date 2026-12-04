@@ -231,10 +231,13 @@ extension Bookshelf_Loans_V1_ListAllLoansResponse {
 | What the request names doesn't exist (`…NotFound`) | `notFound` |
 | What the request creates, or asks for a second time, exists (`duplicate…`, `alreadyBorrowed`) | `alreadyExists` |
 | The resource changed since the caller read it (`versionConflict`) | `aborted` |
-| The resource's state refuses it, whoever asks (`loanLimitReached`, `alreadyReturned`, `idempotencyConflict`) | `failedPrecondition` |
+| The resource's state refuses it, whoever asks (`loanLimitReached`, `alreadyReturned`) | `failedPrecondition` |
+| An idempotency key reused with another request (`idempotencyConflict`) | `failedPrecondition`, with the `ErrorInfo` reason `IDEMPOTENCY_KEY_REUSED` |
 | Who the caller is refuses it (`forbidden`) | `permissionDenied` |
 | An attempt limit refuses it (`tooManyAttempts`) | `resourceExhausted` |
 | A dependency is down (`…Unavailable`) | `unavailable` |
 | `unknown` | `internalError` |
 
 A refusal that turns on who the caller is, such as approving a request the caller made, is `permissionDenied` even when it reads the resource; one that turns on the resource's state alone is `failedPrecondition`. A missing caller is `unauthenticated`, from `requireUser()`. A message is one sentence for the client, ending in a period, naming nothing internal.
+
+A case with an `ErrorInfo` reason throws grpc-swift-protobuf's `GoogleRPCStatus`, its detail `.errorInfo(reason:domain:)` in the project's domain, `bookshelf`, as AIP-193's richer error model gives it ([a handler](handlers.md#a-handler)): the gateway answers the reason with an HTTP status no code carries (the **hummingbird** skill's errors).

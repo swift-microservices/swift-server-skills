@@ -63,6 +63,8 @@ paths:
           …
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
         …
@@ -80,7 +82,7 @@ components:
 
 - It declares one `UUID` schema (`type: string`, `format: uuid`) that every id references, which the generator makes a `String` ([conversions](#conversions)).
 - `servers` ends in `/v1`, and paths are written without it; a `/v2` route has its own ([versions](#versions)).
-- A create a client may retry declares the `Idempotency-Key` header as a required parameter, once under `components/parameters` ([controllers](#controllers)).
+- A create a client may retry declares the `Idempotency-Key` header as a required parameter, once under `components/parameters` ([controllers](#controllers)), and documents `422` for a key reused with another request ([errors](#errors)).
 - A page's schema is `<Resource>PageResponse`, its items under the resource's plural beside `pageInfo` or `nextPageToken`.
 - Every operation has an `operationId` and a `security` entry for its tier: `[]` for no caller, `[{bearerAuth: []}]` for a caller or an administrator ([request contexts](#request-contexts-and-tiers)).
 
@@ -295,7 +297,7 @@ package struct ErrorMiddleware<Context: RequestContext>: RouterMiddleware {
         } catch let error as any HTTPResponseError {
             throw Problem(status: error.status)
         } catch let error as RPCError {
-            let status = HTTPResponse.Status(error.code)
+            let status = HTTPResponse.Status(error)
             guard status.kind == .clientError else {
                 context.logger.error("Upstream call failed", metadata: ["error": "\(error)"])
                 throw Problem(status: status)
@@ -336,7 +338,7 @@ package struct Problem: HTTPResponseError {
 - A problem's `instance` is the request's id, `urn:bookshelf:request:<context.id>`. It's the `hb.request.id` on every log line the request writes, beside its trace id (the **observability** skill's tracing), so a client that reports a problem names the trace to read.
 - `openapi.yaml` declares the `Problem` schema once and references it from every error response a route documents.
 
-`HTTPResponse.Status.init(_ code: RPCError.Code)`, a `switch` with a `default`, maps the codes:
+`HTTPResponse.Status.init(_ error: RPCError)` answers `422` for an error whose status details carry the `ErrorInfo` reason `IDEMPOTENCY_KEY_REUSED`, as the IETF `Idempotency-Key` draft answers a key reused with another request (the **grpc** skill's status codes). It reads the details with grpc-swift-protobuf's `unpackGoogleRPCStatus()`, and details it can't decode leave the code's status. A `switch` with a `default` maps every other error by its code:
 
 | `RPCError.Code` | HTTP |
 |---|---|
