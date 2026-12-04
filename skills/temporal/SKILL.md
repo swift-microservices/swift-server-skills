@@ -58,7 +58,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load each sibling skill the checklist names, since its rules aren't in this skill. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The `.md` files a checklist names are in `references/`.
 
 | Checklist | When |
 |---|---|

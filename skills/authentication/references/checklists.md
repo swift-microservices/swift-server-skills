@@ -6,7 +6,7 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 
 ```
 - [ ] Ask the user: will APIs outside this system verify these access tokens? Record the answer in the plan's Decisions
-- [ ] Identity: accounts, credentials, sessions, organizations and who belongs to each (the architecture skill's Add a service)
+- [ ] Run the architecture skill's Add a service for Identity: accounts, credentials, sessions, organizations and who belongs to each
 - [ ] <project>-core: UserIdentity, UserRole, OperationContext.user and JWT+EdDSA.swift (tokens.md)
 - [ ] Key files: Identity's jwt.privateKeyPath, every verifier's jwt.publicKeyPath (tokens.md#signing-keys)
 - [ ] SessionPolicy and PasswordPolicy with their starting values, from configuration (sessions.md#the-session-policy)
