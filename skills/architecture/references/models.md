@@ -145,7 +145,6 @@ package enum CatalogClientError: Error, Equatable {
 | Another service | `CatalogClient` | XGRPC |
 | A provider | `NoticeSender`, `PasswordHasher` | `X<Provider>` |
 | A store outside the database | `ResetCodeRepository` | XValkey |
-| An event's encoding, for the outbox's relay | `LoanEventEncoder` | XKafka |
 
 Ports and their implementations are named as [naming](#naming) gives them.
 

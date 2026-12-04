@@ -85,7 +85,7 @@ These come from Anthropic's [skill authoring best practices](https://platform.cl
   - access tokens and their key files: Identity's `jwt.privateKeyPath`, every verifier's `jwt.publicKeyPath`, `JWTIssuer(privateKey:)`, `JWTAuthenticator(publicKeys:)`
   - CI/CD: `bookshelf-core` for a library's CI workflows, Loans for a service's
   - a schedule's names: Loans' `loans-send-due-reminders`, `SendDueRemindersWorkflow`
-  - events: Loans' `LoanEvent`, its outbox, `PublishLoanEventsUseCase` and `LoanEventEncoder`; Catalog's `LoanEventHandler` over `RecordBookBorrow`, which counts borrows
+  - events: Loans' `LoanEvent`, its outbox, `PublishLoanEventsUseCase` and the encoding `Event+LoanEvent.swift`; Catalog's `LoanEventHandler` over `RecordBookBorrow`, which counts borrows
 
   Reuse these, and add an example only when none of them can show a new idea. Never bring in names, services, endpoints or details from the systems the skills are used on; write the rule they illustrate instead.
 - Code shows a shape a skill prescribes: a use case's files and its body, a handler, a scope, a workflow's `run`, a composition root's sections, a reader. It isn't an implementation to copy: no helper functions, no test code, no internals of a library, and a method body appears only where the body is the shape. Elide the rest with `…`.

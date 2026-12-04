@@ -27,10 +27,10 @@ Loans' `LoansCoreTests`:
 | `XCoreTests`, for workflows | Each workflow's path | `TemporalTestKit`'s time-skipping test server, running the activity container over mocks |
 | `XCoreTests`, for workflow changes | Each workflow replays the histories recorded from its runs | `WorkflowReplayer` over the histories in `Histories/<WorkflowName>/`, recorded from runs of the workflow's previous release |
 | `XCoreTests`, for activity containers | Each activity's mapping, calling its method directly | Mocks of the container's use case and port protocols |
+| `XCoreTests`, for events | Each event handler, calling `handle(_:)` directly: the kinds it ignores, the events it skips, every case's outcome; each event's encoded key and value | Mock use cases, and events the test encodes; no broker, since a handler and an encoding never see one |
 | `XGRPCTests` | Each handler: the caller it requires, its conversions, every error case's status; each client for a port: its request, its conversion, the statuses it translates | Mock use cases, and a principal bound in `OperationContext`; a stub of the other service's contract over `GRPCInProcessTransport` |
 | `XPostgresTests` | Statements, repositories, row-level security as each role, migrations | A real Postgres, which no mock can stand in for |
 | `XValkeyTests` | Each repository's commands, expiries and atomic reads | A real Valkey, since `ValkeyClientProtocol` can't be mocked by hand |
-| `XKafkaTests` | Each event handler, calling `handle(_:)` directly: the kinds it ignores, the events it skips, every case's outcome; each encoder's key and value | Mock use cases, and events the test encodes; no broker, since a handler and an encoder never see one |
 | `GatewayHTTPTests` | Routes in their tiers, conversions, problem details | Mock upstream clients and `MockAuthenticator` |
 
 - A workflow's suite takes the trait `.temporalTimeSkippingTestServer`, and a starting use case's `.temporalTestServer`; how a test connects a client or runs a worker on it is `TemporalTestKit`'s documentation.

@@ -22,7 +22,7 @@ Which broker carries a system's events is the plan's answer, with no default: Ka
 
 What else each promises is its own documentation: [swift-events-kafka](https://github.com/swift-microservices/swift-events-kafka), [swift-events-valkey](https://github.com/swift-microservices/swift-events-valkey).
 
-- Core and XKafka link only [swift-events](https://github.com/swift-microservices/swift-events)' `Events`: a use case holds `any EventPublisher`, and a handler is an `EventHandler`. Neither names a broker.
+- Core links [swift-events](https://github.com/swift-microservices/swift-events)' `Events` and no driver: a use case holds `any EventPublisher`, and a handler is an `EventHandler`. Neither names a broker.
 - Only the worker's root links the driver, `EventsKafka` or `EventsValkey`, and builds a publisher and a subscriber per topic over the client it runs.
 - A topic's name is a configuration key (`events.topics.loanEvents`) the publisher's and each consumer's defaults set alike.
 
@@ -37,10 +37,8 @@ let kafkaConfig = config.scoped(to: "kafka")
 let producerConfig = try KafkaProducerConfig(config: kafkaConfig)
 let (kafkaProducer, _) = try KafkaProducer.makeProducer(config: producerConfig)
 let loanEventPublisher = KafkaEventPublisher(producer: kafkaProducer, topic: loanEventsTopic)
-let loanEventEncoder = ProtobufLoanEventEncoder()
 let publishLoanEventsUseCase = PublishLoanEventsUseCase(
     database: workerDatabase,
-    loanEventEncoder: loanEventEncoder,
     loanEventPublisher: loanEventPublisher,
     logger: logger
 )

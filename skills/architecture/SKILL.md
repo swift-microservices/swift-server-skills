@@ -36,18 +36,17 @@ Worker ── TLS ──► the events' driver, Kafka or Valkey
 
 ```
 <project>-x
-├── XCore         models, errors, repository protocols and commands, ports, use cases, workflows, activity containers
+├── XCore         models, errors, repository protocols and commands, ports, use cases, workflows, activity containers, event handlers
 ├── XPostgres     a scope per database role, repositories, statements, migrations
 ├── XGRPC         XService and XInternalService, Protobuf conversions, gRPC clients for Core's ports
 ├── XValkey       repositories for short-lived values
-├── XKafka        event handlers and encoders, in XValkey on the Valkey driver
-├── X<Provider>   a third-party API behind a Core port (LoansResend)
+├── X<Provider>   a third-party API behind a Core port (LoansResend); a broker's client the same way (XKafka)
 └── X             executable: commands, configuration defaults, migrations, composition roots
 ```
 
 A service has only the targets it needs, each importing only what [its row](references/packages.md#the-targets-of-a-service) lists. XCore is the domain layer, and links an external dependency when the project commits to it as a framework, such as `Logging`, `Events`, or `Temporal` in a service with workflows ([what Core may link](references/packages.md#what-core-may-link)). Hard rules:
 - Adapter targets never import each other or Temporal, so each swaps or tests alone; the executable hands one to another through Core's protocols.
-- Generated contract types never leave XGRPC, XKafka, the gateway's HTTP target and executables, so a contract change touches only conversions.
+- Generated contract types never leave XGRPC, the gateway's HTTP target, executables and, for an event's message, XCore's `Events/`, so a contract change touches only conversions.
 - Only an executable reads configuration, builds clients and runs the `ServiceGroup`, so wiring lives in one place and the code below it takes typed values.
 - No service reads another's database; data crosses services only through contracts, so each owner changes its schema alone.
 
@@ -57,7 +56,7 @@ A service has only the targets it needs, each importing only what [its row](refe
 |---|---|
 | Business rules, authorization decisions, what an error means | The use case, in XCore ([use cases](references/use-cases.md)); adapters only convert and delegate |
 | What a service knows about another's data | A model in an XCore folder named for the owning service (`LoansCore/Catalog/`), never in `Ports/` |
-| Protobuf ↔ domain, HTTP ↔ protobuf | `Protobuf/` in XGRPC and XKafka; the gateway's `Schemas/` |
+| Protobuf ↔ domain, HTTP ↔ protobuf | `Protobuf/` in XGRPC and in XCore's `Events/`; the gateway's `Schemas/` |
 | Messages between processes; the public API | `<project>-protos`; the gateway's OpenAPI document |
 | Who the caller is | The token, verified by the gateway and again by each service (the **authentication** skill) |
 | Tenant isolation | Row-level security; `<Project>Persistence` binds the caller per transaction, and each audience's use cases run as its database role (the **persistence** skill) |
