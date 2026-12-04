@@ -51,6 +51,7 @@
       ],
       "agents": [
         "./agents/builder.md",
+        "./agents/researcher.md",
         "./agents/reviewer.md"
       ]
     }
