@@ -110,6 +110,8 @@ No task's solution is invented. Before designing a feature, a scheme or a format
 2. A maintained Swift library that implements it, or a code snippet to copy.
 3. Failing that, a solution or a library in another language, such as Go, Rust or Java, to port.
 
+In Claude Code, each open choice's search runs in the `swift-server-skills:researcher` subagent, one choice per researcher, all at once, and the session takes their picks; without subagents, the session searches itself.
+
 Then:
 - What is adopted, copied or ported is checked against the standard, and fixed wherever it departs from it.
 - Only where nothing found can be brought into line is it written from scratch: in native Swift, to the standard, in this skill's shapes and the **code-style** skill's style.

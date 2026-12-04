@@ -28,7 +28,7 @@
 
 Each skill owns its topic, and each rule has one home in one skill. Where a task reaches a sibling's topic, the skill names that sibling, such as "every Swift file follows the **code-style** skill", and the agent loads it. Every skill also installs and works on its own.
 
-A big task is a chain of small ones: adding a service runs the **persistence** skill's Change the schema, then the **grpc** skill's Change a contract, and so on, and each step loads only the few skills it needs. In Claude Code, the plugin's `builder` subagent runs each step in a fresh context, and its `reviewer` subagents review a backend's areas at once, so a long task keeps its skills whole when the conversation is compacted.
+A big task is a chain of small ones: adding a service runs the **persistence** skill's Change the schema, then the **grpc** skill's Change a contract, and so on, and each step loads only the few skills it needs. In Claude Code, the plugin's `builder` subagent runs each step in a fresh context and a `reviewer` checks it before the next, `reviewer`s review a backend's areas at once, and `researcher`s search for how each open choice is already solved, so a long task keeps its skills whole when the conversation is compacted.
 
 ## Installation
 
@@ -53,7 +53,8 @@ Then open `/plugins` in Codex and install `swift-server-skills`.
 .claude-plugin/marketplace.json     the Claude Code marketplace, and the plugin's manifest
 .codex-plugin/plugin.json           the Codex plugin
 .agents/plugins/marketplace.json    the Codex marketplace
-agents/                             Claude Code subagents: builder.md runs a checklist's step, reviewer.md reviews one area
+agents/                             Claude Code subagents: builder.md runs a checklist's step, reviewer.md reviews
+                                    a step or one area, researcher.md searches for how an open choice is solved
 skills/
 ├── architecture/      SKILL.md, agents/openai.yaml, scripts/ (check_boundaries.sh, common.sh),
 │                      references/ (system.md, packages.md, stack.md, conventions.md, use-cases.md,
