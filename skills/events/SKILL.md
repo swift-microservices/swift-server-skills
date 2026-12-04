@@ -11,7 +11,7 @@ Decides the facts a service publishes for other services to react to, with swift
 
 ## Examples
 
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' `LoanEvent`, its outbox, `PublishLoanEventsUseCase` and `LoanEventEncoder`; Catalog's `LoanEventHandler` over `RecordBookBorrow`, which counts borrows.
+Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' `LoanEvent`, its outbox and `PublishLoanEventsUseCase`; Catalog's `LoanEventHandler` over `RecordBookBorrow`, which counts borrows.
 
 ## Choosing a mechanism
 
@@ -45,9 +45,8 @@ In Bookshelf:
 
 - An event is a `<Resource>Event` message in its publisher's proto package, on one topic per resource, carrying ids and never personal data ([contract](references/contract.md)).
 - The use case that makes a change records its event in the same transaction, into the service's outbox, and the worker's relay publishes it ([the outbox](references/outbox.md)).
-- A consumer is an event handler in its service's XKafka, over a system use case that is safe to run twice, since an event arrives more than once and out of order ([consumers](references/consumers.md)).
-- Core and XKafka link only `Events`, and name no broker. The worker's root alone builds the driver's publishers and subscribers, so a change of driver touches the root and the target's name ([the driver](references/transport.md#the-driver)).
-- On the Valkey driver, XValkey holds what XKafka holds, beside its repositories.
+- A consumer is an event handler in its service's Core, in `Events/`, over a system use case that is safe to run twice, since an event arrives more than once and out of order ([consumers](references/consumers.md)).
+- Core links `Events` and no driver, so nothing in it names a broker. The worker's root alone builds the driver's publishers and subscribers, so a change of driver touches the root alone ([the driver](references/transport.md#the-driver)).
 - The relay and the consumers run in the service's worker process ([the worker](references/transport.md#the-worker)).
 
 ## Naming
@@ -56,8 +55,8 @@ In Bookshelf:
 |---|---|---|
 | Event, its kinds | `<Resource>Event` in `<project>/<x>/v1/events.proto`, and a Core model of the same name; `<Resource>EventKind`, whose cases are facts in the past tense | `LoanEvent`, `LOAN_EVENT_KIND_BORROWED`, `LoanEventKind.borrowed` |
 | Topic, its configuration key | `<project>.<x>.v1.<resource>-events`; `events.topics.<resource>Events` | `bookshelf.loans.v1.loan-events`; `events.topics.loanEvents` |
-| Outbox and relay | Table `<resource>_event_outbox`; repository `<Resource>EventRepository`, its command `Record<Resource>EventCommand`; `Publish<Resource>EventsUseCase` over `any EventPublisher` and the port `<Resource>EventEncoder`, implemented by `Protobuf<Resource>EventEncoder` | `loan_event_outbox`, `PublishLoanEventsUseCase`, `ProtobufLoanEventEncoder` |
-| Event handler, consumer group, the driver's user | `<Resource>EventHandler`, in the consuming service's XKafka; group and user `<x>` | `LoanEventHandler` in `CatalogKafka`; `catalog` |
+| Outbox and relay | Table `<resource>_event_outbox`; repository `<Resource>EventRepository`, its command `Record<Resource>EventCommand`; `Publish<Resource>EventsUseCase` over `any EventPublisher`; the encoding `Event+<Resource>Event.swift` | `loan_event_outbox`, `PublishLoanEventsUseCase`, `Event+LoanEvent.swift` |
+| Event handler, consumer group, the driver's user | `<Resource>EventHandler`, in the consuming service's Core; group and user `<x>` | `LoanEventHandler` in `CatalogCore`; `catalog` |
 
 ## Troubleshooting
 
@@ -84,7 +83,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 |---|---|
 | [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [contract.md](references/contract.md) | An event's message, its kinds, its topic, what it carries |
-| [outbox.md](references/outbox.md) | Recording an event in a use case's transaction; the relay, its publisher and its encoder |
+| [outbox.md](references/outbox.md) | Recording an event in a use case's transaction; the relay, its publisher and the event's encoding |
 | [consumers.md](references/consumers.md) | An event handler, the use case it runs, what it skips |
 | [transport.md](references/transport.md) | Choosing the driver; the worker's Events section; how each driver connects, its user and what it promises |
 

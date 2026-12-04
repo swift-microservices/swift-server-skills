@@ -2,10 +2,9 @@
 
 How a service reacts to another service's topic: its event handler, the system use case the handler runs, and what the handler skips.
 
-A service reacts to another service's topic with a handler in its XKafka, swift-events' `EventHandler`, over a system use case, as an activity container is over its use cases. Catalog counts borrows:
+A service reacts to another service's topic with a handler in its Core's `Events/`, swift-events' `EventHandler`, over a system use case, as an activity container is over its use cases. Catalog counts borrows:
 
 ```swift
-package import CatalogCore
 package import Events
 import LoansProtos
 package import Logging
@@ -46,7 +45,7 @@ package struct LoanEventHandler: EventHandler {
 
 - Returning moves past the event, and throwing hands the same event over again, with nothing behind it read until the handler returns. So a handler throws only what a retry can change.
 - `handle(_:)` acts on the kinds it handles and returns on every other, those added after it was written included.
-- Its conversion follows the **grpc** skill's conversions, in XKafka's `Protobuf/`, and refuses an event with `DecodingError.dataCorrupted`, since XKafka doesn't import GRPCCore's `RPCError`. An event that doesn't decode, or that its conversion refuses, never will: the last `catch` logs it and returns, which is the handler's only log line, since the use case logged the rest.
+- Its conversion follows the **grpc** skill's conversions, in `Events/Protobuf/`, and refuses an event with `DecodingError.dataCorrupted`, since Core doesn't import GRPCCore's `RPCError`. An event that doesn't decode, or that its conversion refuses, never will: the last `catch` logs it and returns, which is the handler's only log line, since the use case logged the rest.
 - It maps its use case's error as an activity does (the **temporal** skill's activities), in a `catch` that names the error's type, since the `do` also decodes: a case no retry changes returns, and every other case is rethrown.
 - The use case is a system use case on the worker's database (its one role's, in a service with one), safe to run twice: its write is keyed by the fact it records, or by the event's `id` when the fact has no key of its own. `RecordBookBorrow` inserts the loan into `book_borrows`, keyed by its loan id, and raises the book's `borrow_count` only when the insert lands, in one transaction, so a redelivery and an out-of-order arrival count once.
 - A reaction that waits, retries a remote call or spans services is a workflow the use case starts, by an id that names the event, with the policies an event's start takes (the **temporal** skill's starting a run).

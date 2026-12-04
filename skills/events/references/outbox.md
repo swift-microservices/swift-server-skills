@@ -25,7 +25,7 @@ let loan = try await database.withTransaction { scope in
 - Every use case that makes the change records its event, a person's (`BorrowBook`, `ReturnBook`) and the system's (`MarkLoanOverdue`) alike. A repeat that finds the change already made records nothing, so each change is published once.
 - `LoanEvent` and `LoanEventKind` are Core models in the resource's area. `LoanEventRepository` records into the outbox, and claims and deletes for the relay; the scope of every role whose use cases record events holds it (the **persistence** skill's database roles). Ids and dates default in the database, the id a `uuidv7()` the relay orders by (the **persistence** skill's repositories and statements).
 
-The relay is a system use case on the worker's database, `PublishLoanEventsUseCase`. It holds `any EventPublisher`, as it holds its database, and a port, `LoanEventEncoder`, which XKafka implements, since Core never sees a contract's types:
+The relay is a system use case on the worker's database, `PublishLoanEventsUseCase`. It holds `any EventPublisher`, as it holds its database:
 
 ```swift
 package func callAsFunction() async throws(PublishLoanEventsUseCaseError) -> Int {
@@ -39,7 +39,7 @@ package func callAsFunction() async throws(PublishLoanEventsUseCaseError) -> Int
         }
 
         let events = try loanEvents.map { loanEvent in
-            try loanEventEncoder.encode(loanEvent)
+            try Event(loanEvent)
         }
         try await loanEventPublisher.publish(events)
 
@@ -62,22 +62,20 @@ package func callAsFunction() async throws(PublishLoanEventsUseCaseError) -> Int
 - So a consumer may receive an event more than once, and the relays of several worker replicas may publish a resource's events out of order: every consumer deduplicates and never relies on order ([consumers](consumers.md)).
 - `OutboxRelay`, from `<Project>Events`, calls the use case again at once while it publishes, and a second after a call that published nothing or failed.
 
-The encoder is the event's conversion (the **grpc** skill's conversions), in XKafka beside its `Protobuf/`:
+An event's encoding is its conversion (the **grpc** skill's conversions), in Core's `Events/` beside its `Protobuf/`, the one folder of Core that names a generated type (the **architecture** skill's hard rules). `Events/Event+LoanEvent.swift`:
 
 ```swift
 package import Events
-package import LoansCore
 import LoansProtos
 import SwiftProtobuf
 
-package struct ProtobufLoanEventEncoder: LoanEventEncoder {
-    package init() {}
-
-    package func encode(_ loanEvent: LoanEvent) throws -> Event {
+extension Event {
+    /// A loan event as its topic carries it, keyed by its loan.
+    package init(_ loanEvent: LoanEvent) throws {
         let message = Bookshelf_Loans_V1_LoanEvent(loanEvent)
         let key = Array(message.loanID.utf8)
         let value: [UInt8] = try message.serializedBytes()
-        return Event(key: key, value: value)
+        self.init(key: key, value: value)
     }
 }
 ```
