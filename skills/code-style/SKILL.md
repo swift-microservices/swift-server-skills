@@ -79,7 +79,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, tick each item as it's done, and end the final response with it. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, tick each item as it's done, and end the final response with it. The **architecture** skill's Review a backend runs Review code style. After the conversation is compacted, load this skill again before the next item. The `.md` files a checklist names are in `references/`.
 
 | Checklist | When |
 |---|---|

@@ -48,6 +48,10 @@
         "./skills/security",
         "./skills/temporal",
         "./skills/testing"
+      ],
+      "agents": [
+        "./agents/builder.md",
+        "./agents/reviewer.md"
       ]
     }
   ]

@@ -9,8 +9,9 @@ For each skill in skills/ it checks what a script can: the frontmatter, SKILL.md
 references and their Contents lists, links and anchors, that its Instructions route to each checklist
 in references/checklists.md, the references and scripts its checklists name, pinned package-runner
 commands, Codex's agents/openai.yaml and the code style of every Swift example. Across the skills it checks that no link reaches into a sibling's folder, that no two
-descriptions claim the same task, and that the skills each checklist names fit together in what
-compaction keeps. It also checks the manifests, including that the marketplace
+descriptions claim the same task, that each line running another skill's checklist names one that
+exists, and that the skills each checklist line loads fit together in what compaction keeps. It also
+checks the plugin's subagents in agents/ and the manifests, including that the marketplace
 lists exactly the skills in skills/, runs skill-creator's quick_validate.py on each skill when
 QUICK_VALIDATE names it, and runs claude plugin validate --strict. It exits non-zero when any check
 fails. The review that needs judgment is the checklist in CLAUDE.md.
@@ -35,7 +36,7 @@ TRIGGER_WINDOW = 60  # some harnesses list only a description's first 60 charact
 MAX_SKILL_LINES = 500
 MAX_SKILL_TOKENS = 5000  # recommended for SKILL.md; also what compaction keeps of each skill
 MAX_CHECKLIST_TOKENS = 25000  # what compaction keeps across every skill a task invoked
-CHARS_PER_TOKEN = 4  # SkillEvaluator's estimate, over the whole file with its frontmatter
+CHARS_PER_TOKEN = 2.7  # Claude's tokenizer measured 2.71 to 2.99 on these skills; SkillEvaluator's 4 undercounts
 CONTENTS_AFTER_LINES = 100
 
 failures: list[str] = []
@@ -340,38 +341,102 @@ def check_instructions(skill: Path, skill_text: str) -> str:
 
 
 def named_skills(items: list[str], names: set[str]) -> set[str]:
-    """The sibling skills a checklist's items name: in "the x and y skills", or anywhere in a Load item."""
+    """The sibling skills a checklist's items name, as in "the x and y skills" or "the x skill's"."""
     named: set[str] = set()
     for item in items:
-        if item.startswith("- [ ] Load the"):
-            named |= {name for name in names if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", item)}
         for phrase in re.findall(r"\b[Tt]he ([a-z, -]+?) skills?\b", item):
             named |= {word for word in re.split(r",\s*|\s+and\s+|\s+or\s+", phrase) if word in names}
     return named
 
 
 def check_checklist_budgets(skill_texts: dict[str, str], checklists_texts: dict[str, str]) -> None:
-    """Checks that the skills a checklist loads fit in what compaction keeps across every invoked skill (CLAUDE.md)."""
+    """Checks that the skills each checklist line loads fit in what compaction keeps across every invoked skill (CLAUDE.md).
+
+    A line loads its checklist's skill, the skills Verify names, which load before the first item, and
+    the skills the line names, which load as it starts; a line that runs another skill's checklist
+    loads that skill, and that checklist's own lines are checked under its skill.
+    """
     names = set(skill_texts)
     tokens = {name: len(text) / CHARS_PER_TOKEN for name, text in skill_texts.items()}
-    # A checklist that ends in delivery's Verify loads the skills Verify names too.
     verify_items = checklists(checklists_texts.get("delivery", "")).get("Verify", [])
-    verify = named_skills(verify_items, names) | {"delivery"} if verify_items else set()
+    verify = named_skills(verify_items, names) | {"delivery"}
 
     largest = (0.0, "")
     for name, text in sorted(checklists_texts.items()):
         for title, items in checklists(text).items():
-            loaded = named_skills(items, names) | {name}
-            if "delivery" in loaded:
-                loaded |= verify
-            total = sum(tokens[skill] for skill in loaded)
-            largest = max(largest, (total, f"{name}'s {title}, {len(loaded)} skills"))
-            if total > MAX_CHECKLIST_TOKENS:
-                fail(
-                    f"skills/{name}/references/checklists.md: {title} loads {len(loaded)} skills, about {total:.0f} tokens of SKILL.md, "
-                    f"under {MAX_CHECKLIST_TOKENS}: move detail into references ({', '.join(sorted(loaded))})"
-                )
-    print(f"checklists: the largest is {largest[1]}, about {largest[0]:.0f} tokens")
+            for item in items:
+                loaded = named_skills([item], names) | {name} | verify
+                total = sum(tokens[skill] for skill in loaded)
+                largest = max(largest, (total, f"{name}'s {title}: {item[6:60]}…, {len(loaded)} skills"))
+                if total > MAX_CHECKLIST_TOKENS:
+                    fail(
+                        f"skills/{name}/references/checklists.md: {title}'s line \"{item[6:60]}…\" loads {len(loaded)} skills, "
+                        f"about {total:.0f} tokens of SKILL.md, over {MAX_CHECKLIST_TOKENS}: run a sibling's checklist "
+                        f"as its own line, or move detail into references ({', '.join(sorted(loaded))})"
+                    )
+    print(f"checklists: the largest line is {largest[1]}, about {largest[0]:.0f} tokens")
+
+
+def check_chains(checklists_texts: dict[str, str]) -> None:
+    """Checks that each line running another skill's checklist, "Run the x skill's <Checklist>", names one that exists."""
+    titles = {name: list(checklists(text)) for name, text in checklists_texts.items()}
+    for name, text in sorted(checklists_texts.items()):
+        for title, items in checklists(text).items():
+            for item in items:
+                for sibling, rest in re.findall(r"\b[Rr]un the ([a-z-]+) skill's (.+)", item):
+                    where = f"skills/{name}/references/checklists.md: {title}"
+                    if sibling == name or sibling not in titles:
+                        fail(f"{where}: runs the {sibling} skill's checklist, but {sibling} isn't a sibling skill")
+                    elif not any(re.match(rf"{re.escape(target)}(?=$|[:,]| )", rest) for target in titles[sibling]):
+                        fail(f"{where}: runs the {sibling} skill's {rest[:40]}…, which isn't one of its checklists ({', '.join(titles[sibling])})")
+
+
+# MARK: - Subagents
+
+
+def frontmatter(text: str) -> dict[str, object]:
+    """The keys of an agent file's YAML frontmatter: a scalar per key, or a list for a key followed by - items."""
+    match = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    if not match:
+        return {}
+    keys: dict[str, object] = {}
+    key = ""
+    for line in match.group(1).splitlines():
+        if item := re.match(r"\s+- (.+)", line):
+            if isinstance(keys.get(key), list):
+                keys[key].append(item.group(1).strip())
+        elif pair := re.match(r"([a-zA-Z]+):\s*(.*)", line):
+            key, value = pair.group(1), pair.group(2).strip()
+            keys[key] = value if value else []
+    return keys
+
+
+def check_agents(skills: list[Path]) -> None:
+    """Checks the plugin's subagents: each file in agents/ is in the marketplace entry, and each preloads skills that exist."""
+    marketplace = json.loads(read(ROOT / ".claude-plugin" / "marketplace.json"))
+    entry = next((item for item in marketplace.get("plugins", []) if item.get("name") == PLUGIN_NAME), {})
+    listed = sorted(entry.get("agents", []))
+    on_disk = sorted(f"./{relative(path)}" for path in (ROOT / "agents").glob("*.md"))
+    if listed != on_disk:
+        fail(f".claude-plugin/marketplace.json: the plugin entry's agents must list every file in agents/, {on_disk}, not {listed}")
+
+    names = {skill.name for skill in skills}
+    for path in sorted((ROOT / "agents").glob("*.md")):
+        where = relative(path)
+        keys = frontmatter(read(path))
+        if keys.get("name") != path.stem:
+            fail(f"{where}: its frontmatter's name must be {path.stem}, its file's name")
+        if not keys.get("description"):
+            fail(f"{where}: its frontmatter needs a description, which says when Claude uses the agent")
+        preloaded = keys.get("skills", [])
+        if not isinstance(preloaded, list) or not preloaded:
+            fail(f"{where}: its frontmatter's skills must list the skills it preloads, one - item each")
+            continue
+        for skill in preloaded:
+            if skill.partition(":")[0] != PLUGIN_NAME or skill.partition(":")[2] not in names:
+                fail(f"{where}: preloads {skill}; name a skill of this plugin as {PLUGIN_NAME}:<skill>, so no user's skill of that name stands in")
+        if path.name not in read(ROOT / "README.md"):
+            fail(f"{where}: not named in README.md's layout")
 
 
 # MARK: - Manifests
@@ -549,6 +614,8 @@ def main() -> int:
 
     check_descriptions_apart(descriptions)
     check_checklist_budgets(skill_texts, checklists_texts)
+    check_chains(checklists_texts)
+    check_agents(skills)
     check_links(documents)
     check_pinned_commands(documents)
     check_manifests(skills)

@@ -2,6 +2,19 @@
 
 One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it.
 
+## Add the executable
+
+```
+- [ ] Sources/X: the commands the plan names, serve by default, migrate, build-indexes and the worker group's run (Commands)
+- [ ] Migrations over XPostgres' ordered lists, and Migrate as the owner (the persistence skill's migrations)
+- [ ] Each long-running root's sections in order, each use case on its audience's database (The composition root, roots.md#serves-root, roots.md#the-workers-root)
+- [ ] Every component in the root's one ServiceGroup, in dependency order (The ServiceGroup)
+- [ ] Run the configuration skill's Add a setting for each setting
+- [ ] Run the observability skill's Instrument a process
+- [ ] Run the security skill's Secure a process
+- [ ] The delivery skill's Verify
+```
+
 ## Add a command
 
 ```
