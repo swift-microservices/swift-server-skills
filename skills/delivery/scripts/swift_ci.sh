@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 #
 # Runs swift build or swift test with the flags CI holds every change to. Run it from a
-# package's root, with --library first for a library, whose public types state Sendable:
+# package's root, with --library first for a library, whose public types state Sendable and
+# whose dependencies resolve to their newest releases; a service builds at its committed
+# Package.resolved:
 #
 #     swift_ci.sh [--library] <build|test> [arguments…]
 #     swift_ci.sh test
@@ -14,6 +16,8 @@ flags="-Xswiftc -warnings-as-errors --explicit-target-dependency-import-check er
 if [ "${1:-}" = "--library" ]; then
     flags="$flags -Xswiftc -require-explicit-sendable"
     shift
+else
+    flags="$flags --disable-automatic-resolution"
 fi
 
 case "${1:-}" in
