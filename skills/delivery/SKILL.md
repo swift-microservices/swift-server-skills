@@ -44,6 +44,7 @@ Every CI host holds each change to the same gate: these flags on `swift build` a
 | `-Xswiftc -warnings-as-errors` | Every kind, except on nightly toolchains | No warnings |
 | `--explicit-target-dependency-import-check error` | Every kind | Importing nothing outside the target's dependency closure |
 | `-Xswiftc -require-explicit-sendable` | Libraries | Every `public` type stating whether it's `Sendable` |
+| `--disable-automatic-resolution` | Services | Building at the committed `Package.resolved`, which a change to `Package.swift` updates in the same commit |
 
 The tests run on Ubuntu noble, on these toolchains and architectures:
 
