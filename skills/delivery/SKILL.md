@@ -31,9 +31,9 @@ A platform without a reference here deploys by the contract alone, and the respo
 |---|---|---|
 | Public library | The swift-microservices libraries, any open-source package | Semantic versions, for anyone |
 | System library | `<project>-core`, `<project>-protos` | Semantic versions, for the project's services and gateway |
-| Service | Each service, and the gateway | An image per commit on `main`, deployed to staging, then promoted to production by hand; no versions, and no long-lived branch but `main` |
+| Service | Each service, the gateway, and a modular monolith's one package | An image per commit on `main`, deployed to staging, then promoted to production by hand; no versions, and no long-lived branch but `main` |
 
-A service's image is `<registry>/<owner>/<project>-<x>`, lowercase, so it ends in its repository's exact name, where `<registry>` is the host of the plan's image registry: `ghcr.io/bookshelf/bookshelf-loans`.
+A service's image is `<registry>/<owner>/<project>-<x>`, lowercase, so it ends in its repository's exact name, where `<registry>` is the host of the plan's image registry: `ghcr.io/bookshelf/bookshelf-loans`. A modular monolith's is `<registry>/<owner>/<project>`.
 
 ## The gate
 
@@ -42,7 +42,7 @@ Every CI host holds each change to the same gate: these flags on `swift build` a
 | Flag | Packages | Holds every change to |
 |---|---|---|
 | `-Xswiftc -warnings-as-errors` | Every kind, except on nightly toolchains | No warnings |
-| `--explicit-target-dependency-import-check error` | Every kind | Importing no module outside the target's dependency closure |
+| `--explicit-target-dependency-import-check error` | Every kind | Importing nothing outside the target's dependency closure |
 | `-Xswiftc -require-explicit-sendable` | Libraries | Every `public` type stating whether it's `Sendable` |
 
 The tests run on Ubuntu noble, on these toolchains and architectures:
@@ -77,6 +77,7 @@ What every platform's deploy does, whatever runs it:
 - CI publishes each commit's image once, by its commit, and every environment deploys it by its digest.
 - Before a service first deploys to an environment, the deployment creates its Postgres database, the database's owner and the service's roles, and its Valkey ACL user (the **persistence** skill's Postgres logins and Valkey).
 - Each command runs as its own process (the **executable** skill's commands): `loans migrate` at one replica, alone holding the owner's login (the **persistence** skill's Postgres logins), then `loans serve` and `loans worker run`.
+- A modular monolith deploys as one service (the **architecture** skill's monolith's processes), and the deployment creates every module's database or schema, owner, roles and Valkey user first.
 - `migrate` runs to completion: serve and the worker deploy only once migrate's container of the new image exits 0, and a failed migration stops the deploy with serve and the worker on the previous image (the **persistence** skill's migrations). Nothing restarts a migrate that exited.
 - Each other process waits for the one before it to run, and to pass its health check where it has one (the **observability** skill's health).
 - Staging deploys each push to `main`; production deploys by hand, promoting the image staging ran for a commit, so it runs only what staging ran.

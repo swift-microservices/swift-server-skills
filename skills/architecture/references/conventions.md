@@ -13,11 +13,12 @@ The names of a system's services, packages, targets and products, and the folder
 
 | Kind | Name | Example |
 |---|---|---|
-| Service | A noun for the capability, clashing with no module in the package graph ([naming a service](system.md#naming-a-service)) | `Identity`, `Catalog`, `Loans`; not `Authentication` |
+| Service | A noun for the capability, clashing with no target in the package graph ([naming a service](system.md#naming-a-service)) | `Identity`, `Catalog`, `Loans`; not `Authentication` |
 | Service package and repository | `<project>-<x>`, lowercase; the gateway's `<project>-gateway` | `bookshelf-loans`, `bookshelf-gateway` |
 | Shared packages | `<project>-core`, `<project>-protos` | `bookshelf-core` |
+| A modular monolith's package | `<project>`, with the executable target `<Project>` and the product `<project>` ([a modular monolith](monolith.md#the-package)) | `bookshelf`, `Bookshelf` |
 | The plan's repository | `<project>-plan`, the plan its `README.md` | `bookshelf-plan` |
-| Service targets | `XCore`, `XPostgres`, `XGRPC`, `XValkey`, `X<Provider>`; the executable `X`; tests the target's name + `Tests` | `LoansGRPC`, `LoansResend`, `LoansCoreTests` |
+| Service targets | `XCore`, `XPostgres`, `XGRPC`, `XValkey`, `X<Provider>`; the executable `X`; tests the target's name + `Tests`; `XClients` in a modular monolith with direct calls | `LoansGRPC`, `LoansResend`, `LoansCoreTests`, `LoansClients` |
 | `<project>-core` products | `<Project>Authentication`, `<Project>Persistence`, `<Project>Transport`, `<Project>Events`, `<Project>Testing`; tests the product's name + `Tests` | `BookshelfTransport`, `BookshelfAuthenticationTests` |
 | Contract target | `XProtos`, one per service in `<project>-protos` | `LoansProtos` |
 | Conversion files | `Type+Protobuf.swift`, `Type+PostgresRow.swift`, `Type+PostgresCodable.swift`, `Type+ConfigReader.swift`; in the gateway `Type+RPC.swift` | `Loan+Protobuf.swift`, `LoanResponse+RPC.swift` |
@@ -26,10 +27,10 @@ The names of a system's services, packages, targets and products, and the folder
 
 | Target | Folders |
 |---|---|
-| XCore | A folder per area (`Loans/`) with its models and policy, `Repository/` with each repository's `XRepositoryError` and its `<Resource>Query` types, `Repository/Commands/`, `UseCases/<Name>/`; `Workflows/<WorkflowName>/` with the workflow, its activity container and `ActivityOptions+X.swift`, and a shared container, a payload type two workflows share, and `XSchedules.swift` directly in `Workflows/`; `Events/`, flat, with a file per event handler and per event's encoding (`Event+<Resource>Event.swift`), and `Protobuf/` for the events' conversions; a folder per service whose data it knows, named for that service (`Catalog/`), with the models of that data; `Ports/` for the protocols of what the service needs from other systems and their error enums only; `Paging/` for the page types; a folder named for a concept two areas share, beside `Paging/`, with its value types, such as Identity's `Tokens/` for the `OpaqueToken` its email verification and refresh tokens both use, while a type one area uses stays in that area |
+| XCore | A folder per area (`Loans/`) with its models and policy, `Repository/` with each repository's `XRepositoryError` and its `<Resource>Query` types, `Repository/Commands/`, `UseCases/<Name>/`; `Workflows/<WorkflowName>/` with the workflow, its activity container and `ActivityOptions+X.swift`, and a shared container, a payload type two workflows share, and `XSchedules.swift` directly in `Workflows/`; `Events/`, flat, with a file per event handler and per event's encoding (`Event+<Resource>Event.swift`), and `Protobuf/` for the events' conversions; a folder per service whose data it knows, named for that service (`Catalog/`), with the models of that data; `Ports/` for the protocols of what the service needs from other systems and their error enums only; `Paging/` for the page types; a folder named for a concept two areas share, beside `Paging/`, with its value types, such as Identity's `Tokens/` for the `OpaqueToken` its email verification and refresh tokens both use, while a type one area uses stays in that area; in a modular monolith with direct calls, `<Resource>InternalService.swift` in its resource's area |
 | XPostgres | `Scopes/`, `Repositories/<Area>/`, `Statements/<Area>/` with `Type+PostgresRow.swift`, `Extensions/`, `Migrations/<Area>/` for the area's own tables and policies, `Migrations/Role/`, `Migrations/XMigrations.swift` for their order and `Migrations/XIndexes.swift` for the indexes built concurrently |
 | XGRPC | A folder per proto service's resource (`Loans/`) with `XService`, `XInternalService` and `Protobuf/`; a `Protobuf/` at the target's root for what several of them convert (`PageSize.swift`, `PageInfo+Protobuf.swift`); `Clients/` with `Clients/Protobuf/` |
-| XValkey, X<Provider> | Flat, one file per type |
+| XValkey, X<Provider>, XClients | Flat, one file per type |
 | X (executable) | `X.swift` (`@main`), `Configuration/`, `Database/Migrations.swift`, `Serve/Serve.swift`, `Worker/Worker.swift`, `Worker/Run.swift`, `<Command>/<Command>.swift` for a short-lived command |
 
 A test target's folders are the **testing** skill's, and the gateway's the **hummingbird** skill's package.

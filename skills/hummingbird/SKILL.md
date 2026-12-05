@@ -7,7 +7,7 @@ description: Builds Hummingbird HTTP APIs for Swift servers. Use when adding or 
 
 ## Purpose
 
-Decides the shape of the public HTTP API, built on Hummingbird: the gateway's package, its OpenAPI document and generated types, request contexts and tiers, the router, controllers, conversions, errors, versions, upstream clients and the edge. Which services sit behind it and what they own are the **architecture** skill's.
+Decides the shape of the public HTTP API, built on Hummingbird: the gateway's package, its OpenAPI document and generated types, request contexts and tiers, the router, controllers, conversions, errors, versions, upstream clients and the edge, and the same API inside a modular monolith. Which services sit behind it and what they own are the **architecture** skill's.
 
 ## Examples
 
@@ -44,6 +44,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 | [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [gateway.md](references/gateway.md) | A route or its breaking change, a request context, controller or error mapping |
 | [transport.md](references/transport.md) | The gateway's upstream clients, the edge in front of it, CORS |
+| [monolith.md](references/monolith.md) | The HTTP API of a modular monolith, over in-process gRPC or direct calls |
 
 ## Instructions
 

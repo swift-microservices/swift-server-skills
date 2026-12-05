@@ -20,7 +20,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 | Workflow, activity container | `<Process>Workflow`, `<Process>Activities`; a container an activity several workflows share is named for its step, `<Step>Activities`; activities are verbs, inputs `<Activity>Input` | `LoanWorkflow`, `LoanActivities.markOverdue(input:)`, `MarkOverdueInput` |
 | A use case's Temporal properties | `temporalClient`, `taskQueue` | `private let temporalClient: TemporalClient` |
 | Signals, queries, updates | Verbs for signals and updates, noun phrases for queries | `currentState(input:)` |
-| Workflow id, task queue, Temporal namespace | `<x>-<workflow>-<id>`; `x`; `<project>-<x>` | `loans-loan-0193…`; `loans`; `bookshelf-loans` |
+| Workflow id, task queue, Temporal namespace | `<x>-<workflow>-<id>`; `x`; its package's name | `loans-loan-0193…`; `loans`; `bookshelf-loans` |
 | Schedule id, scheduled workflow | `<x>-<process>`; `<Process>Workflow` | `loans-send-due-reminders`; `SendDueRemindersWorkflow` |
 | Named activity options | The kind of step, never where it's used | `ActivityOptions.database`, `.notification` |
 

@@ -63,6 +63,7 @@ A root reads as a list of scopes and readers: each type it configures is built b
 
 - Environment variables derive from the keys: `postgres.service.user` is `POSTGRES_SERVICE_USER`, `tls.refreshIntervalSeconds` is `TLS_REFRESH_INTERVAL_SECONDS`.
 - A duration's key names its unit and reads as a `Duration`: `config.int(forKey: "refreshIntervalSeconds", as: Duration.self, default: .seconds(60))`.
+- In a modular monolith a module's keys are a service's, under a scope named for it: its sections of a root read `config.scoped(to: "loans")`, so `loans.postgres.service.user` is `LOANS_POSTGRES_SERVICE_USER`. What the process holds once stays at the root, such as `http.server` and `jwt`.
 
 ## Troubleshooting
 

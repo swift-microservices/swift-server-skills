@@ -1,6 +1,6 @@
 # Checklists
 
-One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it.
+One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it. In a modular monolith each line follows [monolith.md](monolith.md): `GatewayHTTP` is a target of the one package with no root of its own, and with direct calls a route calls a use case in place of an RPC.
 
 ## Add the gateway
 

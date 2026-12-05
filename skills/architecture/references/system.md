@@ -1,6 +1,6 @@
 # The system
 
-How a backend splits into services, how they talk, and the packages they share. The examples are Bookshelf, the lending library in `SKILL.md`.
+How a backend splits into services, how they talk, and the packages they share. A modular monolith's modules split, talk and own their data by the same rules, with what [monolith.md](monolith.md) changes. The examples are Bookshelf, the lending library in `SKILL.md`.
 
 ## Contents
 - Splitting a system into services
@@ -41,7 +41,7 @@ A step that was atomic across the two becomes a workflow. Moving or dropping dat
 ## Naming a service
 
 - A noun for the capability: `Identity`, `Catalog`, `Loans`. [Naming](conventions.md#naming) gives its package, repository and targets.
-- Module names are unique across the whole package graph. A service named `Authentication` collides twice, its executable with swift-authentication's `Authentication` and its gRPC target with `AuthenticationGRPC`. Check a name's targets against every product in the graph (`Logging`, `Configuration`, `Metrics`, `Tracing`, `Crypto`, `Temporal`, `Valkey`) and pick another name rather than an exception to the target scheme.
+- Target names are unique across the whole package graph. A service named `Authentication` collides twice, its executable with swift-authentication's `Authentication` and its gRPC target with `AuthenticationGRPC`. Check a name's targets against every product in the graph (`Logging`, `Configuration`, `Metrics`, `Tracing`, `Crypto`, `Temporal`, `Valkey`) and pick another name rather than an exception to the target scheme.
 - A model's name clashes the same way with a type every file sees: Swift Testing's `Test`, `Suite` and `Tag` in test files, the standard library's `Task` and `Result` everywhere. The model takes a fuller noun, and its repository, use cases and folders follow it.
 
 ## Contracts
@@ -122,7 +122,7 @@ Then:
 
 ## The plan
 
-Planning a backend, or a change that adds or splits a service, produces this document before any code is written. It's the `README.md` of its own repository, `<project>-plan`, since every package is a repository of its own and none holds the whole system. Work in a package reads it from the checkout beside that package's, or asks the user where it is.
+Planning a backend, or a change that adds or splits a service, produces this document before any code is written. It's the `README.md` of its own repository, `<project>-plan`, since every package is a repository of its own and none holds the whole system; a modular monolith's is `PLAN.md` in its one repository ([the plan](monolith.md#the-plan)). Work in a package reads it from the checkout beside that package's, or asks the user where it is.
 
 Each requirement lands in a shape the skills name: a step between processes is a call, a workflow or an event (the **events** skill's choosing a mechanism); a failure is an error case, a workflow's retry or the outbox; volume is a page, an index, a pool or a topic's partitions.
 
@@ -139,7 +139,7 @@ The plan stays current: each Build order line is ticked once its checklist is do
 | Proto service | RPC | Audience: anyone, own, a role, administrators, or internal (callers) |
 |---|---|---|
 
-## Module maps
+## Package maps
 ### <project>-<x>
 | Target | Holds |
 |---|---|
@@ -160,6 +160,7 @@ The plan stays current: each Build order line is ticked once its checklist is do
 |---|---|---|
 
 ## Decisions
+- Microservices or a modular monolith, with the reason for the recommendation and the user's answer ([choosing the architecture](monolith.md#choosing-the-architecture))
 - Each boundary and why it holds; each departure from a default or exception to a rule, and each open choice's pick, with its reason and the sources the search found ([building the established way](#building-the-established-way))
 
 ## Operations

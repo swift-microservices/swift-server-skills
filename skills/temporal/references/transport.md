@@ -25,7 +25,7 @@ How each process reaches Temporal: the client that serve's use cases and the wor
 
 ## Connecting
 
-How each process connects to Temporal, such as Temporal Cloud with an API key over TLS, or a self-hosted server with mTLS, is a question the plan puts to the user, with no default; the roots build the connection the answer names. Whatever the answer, each process reaches its service's namespace only, and a setup that would let it reach another's goes to the user as a question too.
+How each process connects to Temporal, such as Temporal Cloud with an API key over TLS, or a self-hosted server with mTLS, is a question the plan puts to the user, with no default; the roots build the connection the answer names. Whatever the answer, each process reaches its own namespace only, and a setup that would let it reach another's goes to the user as a question too.
 
 With mTLS, the process presents a pair of its own under `temporal.tls`, reloaded like the process's gRPC pair (the **security** skill's mutual TLS):
 
@@ -43,8 +43,7 @@ let temporalTarget = …  // .dns(host:port:), from temporal.host and temporal.p
 let temporalClient = try TemporalClient(
     target: temporalTarget,
     transportSecurity: temporalSecurity,
-    configuration: temporalClientConfiguration,
-    logger: logger
+    configuration: temporalClientConfiguration
 )
 ```
 
@@ -55,6 +54,7 @@ let temporalClient = try TemporalClient(
 
 - Each service has its own namespace, named like its package (`bookshelf-loans`), so its runs, schedules and retention are its own. No service reaches another's runs: what another service must do, it asks through that service's contract.
 - Each service has one task queue, named for it (`loans`), under the SDK's key `temporal.worker.taskqueue`, which the serve process also reads for its starts.
+- A modular monolith has one namespace, named like its package (`bookshelf`), and a task queue per module with workflows (`loans`). The process connects once, under the root's `temporal` scope, where `serve` builds its one `TemporalClient`, which each module's use cases hold with their own module's task queue. `worker run` builds a `TemporalWorker` per such module, from the worker's keys under the module's scope (`loans.temporal.worker.taskqueue`), in the root's one `ServiceGroup` (the **executable** skill's monolith's roots). Its workers stop one after another, so the deployment's stop timeout exceeds the sum of their shutdown periods. A module reaches only its own runs, as a service does, and one that becomes a service keeps the namespace and its task queue, so its runs continue.
 
 ## The readers' keys
 

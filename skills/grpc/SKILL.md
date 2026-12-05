@@ -49,7 +49,7 @@ Read a reference only when the task reaches its row.
 | [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [contracts.md](references/contracts.md) | A contract, an RPC's audience, an internal service, a paged list or a status code |
 | [handlers.md](references/handlers.md) | A handler or a conversion between Protobuf and the domain |
-| [transport.md](references/transport.md) | An interceptor, a gRPC client for a port, or a transport |
+| [transport.md](references/transport.md) | An interceptor, a gRPC client for a port, a transport, or gRPC inside a modular monolith |
 
 ## Instructions
 

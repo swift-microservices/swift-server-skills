@@ -37,7 +37,7 @@ In Bookshelf:
 | Whether a book exists when a member borrows it | `GetBook` on Catalog's internal service | A consumer's copy lags its owner, so a decision that must see the owner's current state asks the owner |
 
 - A topic is never a work queue. An event that one consumer must see through with retries, backoff or waits is a workflow: a consumer retries only in place, holding what its driver orders behind the one event, and has no timers.
-- Temporal is never an event bus. A workflow never starts or signals runs in another service's namespace (the **temporal** skill's namespaces and task queues), and a stream of facts would grow a run's history without bound.
+- Temporal is never an event bus. A workflow never starts or signals another service's runs (the **temporal** skill's namespaces and task queues), and a stream of facts would grow a run's history without bound.
 - They meet at a service's boundary: an event crosses between services, and a consumer whose reaction waits, retries a remote call or spans services starts a workflow of its own from the event ([consumers](references/consumers.md)).
 - A step inside one service is never an event: it's a use case's transaction, or a workflow's activity.
 
@@ -61,6 +61,7 @@ In Bookshelf:
 ## Troubleshooting
 
 - An event published after its commit, not from the outbox, is lost if the process stops first ([the outbox](references/outbox.md)).
+- In a modular monolith, a topic's relay built before its handlers subscribe publishes to no one, and the events are dropped ([in process](references/transport.md#in-process)).
 
 ## Prerequisites
 
@@ -85,7 +86,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 | [contract.md](references/contract.md) | An event's message, its kinds, its topic, what it carries |
 | [outbox.md](references/outbox.md) | Recording an event in a use case's transaction; the relay, its publisher and the event's encoding |
 | [consumers.md](references/consumers.md) | An event handler, the use case it runs, what it skips |
-| [transport.md](references/transport.md) | Choosing the driver; the worker's Events section; how each driver connects, its user and what it promises |
+| [transport.md](references/transport.md) | Choosing the driver; the worker's Events section; how each driver connects, its user and what it promises; events inside a modular monolith |
 
 ## Instructions
 

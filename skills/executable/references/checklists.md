@@ -1,6 +1,6 @@
 # Checklists
 
-One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it.
+One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it. In a modular monolith the executable is the one package's, and each root holds every module's sections ([monolith.md](monolith.md)).
 
 ## Add the executable
 

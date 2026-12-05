@@ -1,6 +1,6 @@
 # Checklists
 
-One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it.
+One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it. In a modular monolith over in-process gRPC each module verifies the token as a service does; with direct calls `GatewayHTTP` verifies it once, and a controller passes its subject to the use case in place of a handler's `requireUser()` (the **hummingbird** skill's monolith).
 
 ## Add Identity
 

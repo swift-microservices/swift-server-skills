@@ -99,7 +99,7 @@ extension JWTIssuer {
 
 extension JWTAuthenticator {
     /// Verifies against Ed25519 public keys, each found by the `kid` a token names.
-    public init(publicKeys: [EdDSA.PublicKey]) async {
+    public init(publicKeys: [EdDSA.PublicKey]) async throws {
         …
     }
 }

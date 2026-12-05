@@ -7,6 +7,7 @@ How a service's events travel: the driver behind swift-events, the worker that r
 - The worker
 - Kafka
 - Valkey
+- In process
 
 ## The driver
 
@@ -25,6 +26,7 @@ What else each promises is its own documentation: [swift-events-kafka](https://g
 - Core links [swift-events](https://github.com/swift-microservices/swift-events)' `Events` and no driver: a use case holds `any EventPublisher`, and a handler is an `EventHandler`. Neither names a broker.
 - Only the worker's root links the driver, `EventsKafka` or `EventsValkey`, and builds a publisher and a subscriber per topic over the client it runs.
 - A topic's name is a configuration key (`events.topics.loanEvents`) the publisher's and each consumer's defaults set alike.
+- A modular monolith whose every consumer is one of its modules takes neither ([in process](#in-process)).
 
 ## The worker
 
@@ -98,8 +100,34 @@ let loanEventSubscriber = ValkeyEventSubscriber(
 )
 ```
 
-- A group is one subscriber, so the worker of a service that consumes runs as one replica, stopped before its replacement starts. A service whose worker must scale out is a reason to choose Kafka.
+- A group is one subscriber, so the worker of a service that consumes runs as one replica, stopped before its replacement starts; in a modular monolith, that is the whole `worker run`. A worker that must scale out is a reason to choose Kafka.
 - `retention` is the plan's for the topic, read from `events.retention.loanEventsSeconds`. Entries older than it are trimmed whether or not every group has read them, so it exceeds the longest a consumer may stay down.
 - A service's ACL user also reaches the streams of the topics the plan lists for it, its own and the ones it consumes, beside its own keys.
 - The instance that carries events keeps them until they're read, unlike the short-lived values beside them: its eviction policy, persistence and replication are the deployment's, set as the driver's documentation gives them.
 - A subscriber holds one pooled connection while it waits, and logs a Valkey fault and reads again, so a fault that doesn't pass shows as a repeating error line.
+
+## In process
+
+A modular monolith whose every publisher and consumer is one of its modules needs no broker: swift-events' `InProcessEventPublisher` hands a topic's events to the handlers subscribed to it, on the relay's own task, and returns once each has handled them. The worker's root builds one per topic, in place of a driver's publisher and subscribers:
+
+```swift
+// MARK: - Events
+let loanEventPublisher = InProcessEventPublisher()
+let loanEventHandler = LoanEventHandler(recordBookBorrowUseCase: recordBookBorrowUseCase, logger: logger)
+loanEventPublisher.subscribe(loanEventHandler)
+let publishLoanEventsUseCase = PublishLoanEventsUseCase(
+    database: loansWorkerDatabase,
+    loanEventPublisher: loanEventPublisher,
+    logger: logger
+)
+let loanEventRelay = OutboxRelay(logger: logger) {
+    try await publishLoanEventsUseCase()
+}
+```
+
+- The root subscribes every handler of a topic before it builds the topic's relay, since a batch published with no handler subscribed is dropped, and its events leave the outbox unhandled.
+- A handler's throw fails the batch, which stays in the outbox for the relay's next pass, so the handlers before it see the event again, as any consumer may ([consumers](consumers.md)).
+- Nothing waits in memory: an event is in its publisher's outbox until every handler has returned, and the relay's lease lets every replica of the worker run it.
+- The publisher's module names no consumer: only the root knows which handlers a topic has. An event's contract, its outbox and its handlers are a service's, and no topic is created or configured.
+- A consumer outside the process, such as another backend or a warehouse, calls for a broker, and the backend then takes [the driver](#the-driver) for every topic.
+

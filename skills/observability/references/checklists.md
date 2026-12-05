@@ -1,6 +1,6 @@
 # Checklists
 
-One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it.
+One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it. In a modular monolith `serve` answers `GET /health` and registers no `grpc.health.v1` ([Health](../SKILL.md#health)).
 
 ## Instrument a process
 

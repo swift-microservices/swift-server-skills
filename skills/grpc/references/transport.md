@@ -1,6 +1,6 @@
 # Transport
 
-Interceptors, the gRPC clients that implement Core's ports, and the transports both sides build.
+Interceptors, the gRPC clients that implement Core's ports, the transports both sides build, and a modular monolith's in-process transport.
 
 ## Interceptors
 
@@ -53,3 +53,13 @@ The executable builds the server's and each client's transport from `<Project>Tr
 - A client's host resolves to every replica of the upstream, never to one virtual address in front of them, as the platform's reference names it (the **delivery** skill), and the upstream's certificate names it. Its `ServiceConfig` balances `.roundRobin` across those addresses and waits for a ready connection within the call's deadline.
 - Every call has a deadline, from the client's `ServiceConfig`, or from `CallOptions` with its own `timeout` for a method that needs a tighter bound, and the server bounds each connection's age and concurrent calls, all read from the scope's configuration (the **configuration** skill).
 - One long-lived `GRPCClient` per upstream process, shared by every port and handler that calls it, runs in the `ServiceGroup`. `GRPCServiceLifecycle` makes `GRPCServer` and `GRPCClient` services.
+
+## In process
+
+A modular monolith whose modules talk over in-process gRPC (the **architecture** skill's how modules talk) runs every contract on grpc-swift's `InProcessTransport`, from `GRPCInProcessTransport`, as the **executable** skill's monolith's roots build it:
+
+- A process has one transport, one `GRPCServer` on its server half holding every module's services, and one `GRPCClient` on its client half, which `GatewayHTTP` and every module's port clients share.
+- Interceptors apply by descriptor, as between processes: bearer authentication and `UserSettingsInterceptor` on the server's person-facing descriptors, and `BearerPropagationInterceptor` on the same descriptors of the client, so a call to an `XInternalService` carries no token.
+- The transport has no TLS, no certificate and no address: only the process's own code reaches it, which is the whole admission of an `XInternalService`.
+- A contract, a handler, a conversion and a port's client are a service's, unchanged. A message is still serialized on every call, which keeps each contract honest until its module moves.
+

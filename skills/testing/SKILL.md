@@ -1,13 +1,13 @@
 ---
 name: testing
-description: Tests Swift server packages. Use when adding or fixing tests, a test target, a mock for a repository, port or use case, tests against a real Postgres or Valkey, a workflow's tests on Temporal's test server, or reviewing a package's tests. Builds on Swift Testing, with a test target per module. Not for UI tests of apps. Applies even when the user only says tests or coverage.
+description: Tests Swift server packages. Use when adding or fixing tests, a test target, a mock for a repository, port or use case, tests against a real Postgres or Valkey, a workflow's tests on Temporal's test server, or reviewing a package's tests. Builds on Swift Testing, with a test target beside each target. Not for UI tests of apps. Applies even when the user only says tests or coverage.
 ---
 
 # Testing
 
 ## Purpose
 
-Decides how a Swift server package is tested: its test targets, what each proves and over what, and its mocks. Tests follow the module map. The **code-style** skill's style governs `Sources/`, and its formatting every Swift file; the test code in `Tests/` uses Swift Testing: `@Test`, `#expect`, traits and parameterized cases.
+Decides how a Swift server package is tested: its test targets, what each proves and over what, and its mocks. Tests follow the package map. The **code-style** skill's style governs `Sources/`, and its formatting every Swift file; the test code in `Tests/` uses Swift Testing: `@Test`, `#expect`, traits and parameterized cases.
 
 ## Examples
 
@@ -15,9 +15,9 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Test targets
 
-Each module has a test target, except `<Project>Testing`, `<project>-protos`' targets and an executable with no readers worth testing. It depends on the module, the modules whose types its tests name (`XCore` for an adapter's), and the mocks it needs, never another adapter or the executable. What each target proves, and over what, is in [test-targets.md](references/test-targets.md).
+Each target has a test target, except `<Project>Testing`, `<project>-protos`' targets and an executable with no readers worth testing. It depends on that target, the targets whose types its tests name (`XCore` for an adapter's), and the mocks it needs, never another adapter or the executable. What each target proves, and over what, is in [test-targets.md](references/test-targets.md).
 
-- A test runs only its module's code, over mocks of the rest: a handler's test doesn't build a use case, and a use case's test never reaches Postgres.
+- A test runs only its target's code, over mocks of the rest: a handler's test doesn't build a use case, and a use case's test never reaches Postgres.
 - `XPostgresTests` and `XValkeyTests` fail, rather than skip, when `POSTGRES_HOST` or `VALKEY_HOST` is unset. Each names a server the test run starts, never a shared or production one, since the harness creates its roles, migrates it and writes as every role. No check is turned off to make CI pass.
 
 A test target holds `Mocks/`, `Support/` for a harness or fixtures several suites share, then a file per tested type, never one per group of them:
@@ -41,7 +41,7 @@ Tests/
 ## Prerequisites
 
 - For `XPostgresTests` and `XValkeyTests`, Postgres 18 and Valkey 9 or later, through `POSTGRES_*` and `VALKEY_*` (the **delivery** skill's tests).
-- The **architecture** skill, whose module map the test targets follow and whose protocols the mocks conform to; the **delivery** skill, whose `scripts/swift_ci.sh` runs the tests; and the **code-style** skill, which every file in `Sources/` follows.
+- The **architecture** skill, whose package map the test targets follow and whose protocols the mocks conform to; the **delivery** skill, whose `scripts/swift_ci.sh` runs the tests; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 
@@ -66,4 +66,4 @@ Copy the task's checklist from [checklists.md](references/checklists.md) into th
 
 | Checklist | When |
 |---|---|
-| [Add tests](references/checklists.md#add-tests) | Tests for a module, a use case, a handler, a workflow or a repository |
+| [Add tests](references/checklists.md#add-tests) | Tests for a target, a use case, a handler, a workflow or a repository |

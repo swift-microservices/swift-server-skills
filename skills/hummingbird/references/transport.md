@@ -46,7 +46,8 @@ let api = BookshelfAPI(
 )
 
 // MARK: - Router
-let cors = CORSMiddleware<BasicRequestContext>(…)  // the headers, methods and exposed headers clients use, as the edge gives them
+// The headers, methods and exposed headers clients use, as the edge gives them.
+let cors = CORSMiddleware<BasicRequestContext>(…)
 let requestLogging = LogRequestsMiddleware<BasicRequestContext>(.info)
 let router = Router(context: BasicRequestContext.self)
 // First, so no middleware traces, measures or logs a probe.
