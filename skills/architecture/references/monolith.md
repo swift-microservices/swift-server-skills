@@ -37,7 +37,7 @@ A module is a service that shares its package and its processes with the others:
 | Executable, `X` | One executable, `<Project>`, whose commands each run every module (the **executable** skill's monolith's roots) |
 | Calls over mTLS to another's `XInternalService` | In-process gRPC, or direct calls ([how modules talk](#how-modules-talk)) |
 | Postgres instance | Its database or its schema on the backend's instance ([data placement](#data-placement)) |
-| Temporal namespace and task queue | Its own, as a service's (the **temporal** skill's namespaces and task queues) |
+| Temporal namespace | The backend's one, with a task queue of its own (the **temporal** skill's namespaces and task queues) |
 | Events' driver | In process, or a broker (the **events** skill's driver) |
 | Configuration keys | The same keys under a scope named for it, `loans.postgres.host` (the **configuration** skill's keys) |
 | Certificate and identity | None between modules; the process presents one only where it connects out (the **security** skill's trust model) |
@@ -153,6 +153,7 @@ package struct BookInternalService: Sendable {
 
 - It has the proto service's name (the **grpc** skill's naming) and a method per operation, named as its RPC would be, which takes the use case's input, throws its error and only forwards. An operation another module needs is added here first.
 - The root builds it from use cases on the owner's internal database and hands it to the callers' adapters alone. Its use cases trust their input to name the user they act for ([contracts](system.md#contracts)), so no controller holds one, or a use case built for one.
+- Its use cases read the user from their input alone. The caller's `OperationContext` is still bound across a direct call, and no longer is once the module moves.
 - Nothing proves the caller: being the process's own code is the whole admission, and the root's wiring and `scripts/check_boundaries.sh` hold what a certificate holds between services.
 
 A port to another module is implemented by a struct in `XClients`, the one target that imports another module's Core:
@@ -179,7 +180,7 @@ package struct InProcessCatalogClient: CatalogClient {
             case .bookNotFound:
                 return nil
             case .unknown:
-                throw CatalogClientError.unavailable
+                throw error
             }
         }
     }

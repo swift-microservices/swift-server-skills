@@ -24,7 +24,7 @@ if [ ! -d Sources ] || [ ! -f Package.swift ]; then
 fi
 
 project=$2
-import_prefix='^(package |public )?import'
+import_prefix='^(@[A-Za-z_]+ )*((public|package|internal|fileprivate|private) )?import'
 temporal_import="${import_prefix} Temporal\$"
 . "$(dirname "$0")/common.sh"
 

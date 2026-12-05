@@ -65,7 +65,7 @@ skills/
 ├── events/            SKILL.md, agents/openai.yaml, references/ (contract.md, outbox.md, consumers.md, transport.md)
 ├── temporal/          SKILL.md, agents/openai.yaml, references/ (workflows.md, activities.md, transport.md)
 ├── hummingbird/       SKILL.md, agents/openai.yaml, references/ (gateway.md, transport.md, monolith.md)
-├── executable/        SKILL.md, agents/openai.yaml, references/ (roots.md)
+├── executable/        SKILL.md, agents/openai.yaml, references/ (roots.md, monolith.md)
 ├── configuration/     SKILL.md, agents/openai.yaml, references/ (readers.md)
 ├── observability/     SKILL.md, agents/openai.yaml, references/
 ├── testing/           SKILL.md, agents/openai.yaml, references/ (test-targets.md)
