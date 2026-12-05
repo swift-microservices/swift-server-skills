@@ -37,7 +37,7 @@ In Bookshelf:
 | Whether a book exists when a member borrows it | `GetBook` on Catalog's internal service | A consumer's copy lags its owner, so a decision that must see the owner's current state asks the owner |
 
 - A topic is never a work queue. An event that one consumer must see through with retries, backoff or waits is a workflow: a consumer retries only in place, holding what its driver orders behind the one event, and has no timers.
-- Temporal is never an event bus. A workflow never starts or signals runs in another service's namespace (the **temporal** skill's namespaces and task queues), and a stream of facts would grow a run's history without bound.
+- Temporal is never an event bus. A workflow never starts or signals another service's runs (the **temporal** skill's namespaces and task queues), and a stream of facts would grow a run's history without bound.
 - They meet at a service's boundary: an event crosses between services, and a consumer whose reaction waits, retries a remote call or spans services starts a workflow of its own from the event ([consumers](references/consumers.md)).
 - A step inside one service is never an event: it's a use case's transaction, or a workflow's activity.
 

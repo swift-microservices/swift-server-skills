@@ -26,7 +26,7 @@ What else each promises is its own documentation: [swift-events-kafka](https://g
 - Core links [swift-events](https://github.com/swift-microservices/swift-events)' `Events` and no driver: a use case holds `any EventPublisher`, and a handler is an `EventHandler`. Neither names a broker.
 - Only the worker's root links the driver, `EventsKafka` or `EventsValkey`, and builds a publisher and a subscriber per topic over the client it runs.
 - A topic's name is a configuration key (`events.topics.loanEvents`) the publisher's and each consumer's defaults set alike.
-- A modular monolith has a third answer, no broker ([in process](#in-process)).
+- A modular monolith whose every consumer is one of its modules takes neither ([in process](#in-process)).
 
 ## The worker
 
@@ -100,7 +100,7 @@ let loanEventSubscriber = ValkeyEventSubscriber(
 )
 ```
 
-- A group is one subscriber, so the worker of a service that consumes runs as one replica, stopped before its replacement starts. A service whose worker must scale out is a reason to choose Kafka.
+- A group is one subscriber, so the worker of a service that consumes runs as one replica, stopped before its replacement starts; in a modular monolith, that is the whole `worker run`. A worker that must scale out is a reason to choose Kafka.
 - `retention` is the plan's for the topic, read from `events.retention.loanEventsSeconds`. Entries older than it are trimmed whether or not every group has read them, so it exceeds the longest a consumer may stay down.
 - A service's ACL user also reaches the streams of the topics the plan lists for it, its own and the ones it consumes, beside its own keys.
 - The instance that carries events keeps them until they're read, unlike the short-lived values beside them: its eviction policy, persistence and replication are the deployment's, set as the driver's documentation gives them.

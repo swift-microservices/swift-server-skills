@@ -76,7 +76,7 @@ Every Swift file in `Sources/` follows the **code-style** skill. Load it before 
 
 ## Troubleshooting
 
-- A target that imports a module it reaches only through another dependency, such as `GRPCCore` through `LoansCore`, builds until that dependency drops it, then fails ([Package.swift template](references/packages.md#packageswift-template)).
+- A target that imports a product it reaches only through another dependency, such as `GRPCCore` through `LoansCore`, builds until that dependency drops it, then fails ([Package.swift template](references/packages.md#packageswift-template)).
 - A Foundation trait left on in one package's declaration of a dependency turns it on for the whole graph, since traits unify, and links full Foundation into every binary ([traits and Foundation](references/packages.md#traits-and-foundation)).
 - A remote call inside `withTransaction`, other than the durable effect last in it, holds a pooled connection for as long as the call waits, so a slow upstream drains the pool and every request stalls ([transactions](references/transactions.md)).
 - A rule over a count, such as the loan limit, without the lock lets two concurrent requests both pass: `SELECT … FOR UPDATE` locks only rows that already exist ([transactions](references/transactions.md)).

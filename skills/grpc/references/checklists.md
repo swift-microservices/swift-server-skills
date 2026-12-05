@@ -1,6 +1,6 @@
 # Checklists
 
-One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it.
+One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it. In a modular monolith a contract is a target of the one package and releases with it, so no line on releasing `<project>-protos` or raising a requirement applies, and with direct calls only events have contracts (the **architecture** skill's monolith).
 
 ## Change a contract
 

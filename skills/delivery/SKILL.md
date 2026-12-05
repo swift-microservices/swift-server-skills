@@ -42,7 +42,7 @@ Every CI host holds each change to the same gate: these flags on `swift build` a
 | Flag | Packages | Holds every change to |
 |---|---|---|
 | `-Xswiftc -warnings-as-errors` | Every kind, except on nightly toolchains | No warnings |
-| `--explicit-target-dependency-import-check error` | Every kind | Importing no module outside the target's dependency closure |
+| `--explicit-target-dependency-import-check error` | Every kind | Importing nothing outside the target's dependency closure |
 | `-Xswiftc -require-explicit-sendable` | Libraries | Every `public` type stating whether it's `Sendable` |
 
 The tests run on Ubuntu noble, on these toolchains and architectures:

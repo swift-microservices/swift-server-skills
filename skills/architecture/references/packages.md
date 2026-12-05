@@ -81,7 +81,7 @@ let package = Package(
             ],
             swiftSettings: swiftSettings
         ),
-        // … LoansPostgres, LoansGRPC and the executable the same way: each lists every module it imports,
+        // … LoansPostgres, LoansGRPC and the executable the same way: each lists every target and product it imports,
         // product by product, with swiftSettings
     ],
     swiftLanguageModes: [.v6]
@@ -90,7 +90,7 @@ let package = Package(
 
 - The tools version is the newest Swift release: the toolchain the services build and deploy with, which the system libraries share. A public library's is instead the oldest Swift its users build with. 6.2 is the floor for these settings.
 - `platforms: [.macOS(.v15)]` is the floor several dependencies declare; Linux ignores it. A dependency that requires a newer macOS raises it, with the reason in the package's README.
-- Every target lists each module it imports, product by product. CI's `--explicit-target-dependency-import-check error` fails only an import the target can't reach (the **delivery** skill's gate), so listing a module reached through another dependency, such as `GRPCCore` through `LoansCore`, is kept by review.
+- Every target lists each target and product it imports. CI's `--explicit-target-dependency-import-check error` fails only an import the target can't reach (the **delivery** skill's gate), so listing a product reached through another dependency, such as `GRPCCore` through `LoansCore`, is kept by review.
 - Each requirement follows [choosing versions](stack.md#choosing-versions).
 - A target joins `Package.swift` when its first source file is written: SPM refuses a target with no sources, so a package builds target by target, Core first.
 - A provider target (`LoansResend`) and test targets follow the same form, and the executable lists each. No target sets `.treatAllWarnings(as: .error)`: warnings fail CI's test builds (the **delivery** skill's gate), so a local or release build never stops on one.
@@ -179,9 +179,9 @@ bookshelf-core/
     └── BookshelfTesting/           MockDatabase.swift, MockAuthenticator.swift
 ```
 
-- One product per target, each its own dependency set: a Core target that links `BookshelfAuthentication` acquires no transport, driver or configuration module.
+- One product per target, each its own dependency set: a Core target that links `BookshelfAuthentication` acquires no transport, driver or configuration product.
 - `BookshelfAuthentication` depends on swift-authentication, swift-authentication-jwt and jwt-kit for the issuer's and authenticator's initializers (the **authentication** skill's signing keys), and swift-operation-context. `BookshelfPersistence` adds swift-persistence-postgres, postgres-nio, swift-nio-ssl for the TLS configuration, grpc-swift-2 for the interceptor, and swift-configuration; executables link it, and `XPostgresTests` for the settings it binds. `BookshelfTransport` adds grpc-swift-2 for `ServiceConfig`, grpc-swift-nio-transport, swift-nio-extras, swift-configuration, and swift-authentication-jwt for the authenticator's reader. `BookshelfEvents` depends on swift-service-lifecycle and swift-log, and on Kafka swift-kafka-client and swift-configuration for its readers; only the services with events (the **events** skill) link it, so no other service builds librdkafka.
-- Its API is `public`, with `public import` for every module whose types it exposes.
+- Its API is `public`, with `public import` for every product whose types it exposes.
 - It releases with semantic versions; services depend on a release of it, never a branch or `.package(path:)`. A change to it, or to `<project>-protos`, is released and tagged first; each service and the gateway then raise their requirement. Before the shared packages have a remote, each is a local repository with its releases tagged, and a dependent names it by its `file://` URL and the same `from:`, which resolves as a release does; the URL becomes the remote's in one change once it exists.
 
 ## The contracts package

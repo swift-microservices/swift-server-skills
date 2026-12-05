@@ -24,8 +24,11 @@ if [ ! -d Sources ] || [ ! -f Package.swift ]; then
 fi
 
 project=$2
-import_prefix='^(@[A-Za-z_]+ )*((public|package|internal|fileprivate|private) )?import'
-temporal_import="${import_prefix} Temporal\$"
+# An import in any spelling: indented, attributed, with an access level or a declaration's kind.
+import_prefix='^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))? +)*((public|package|internal|fileprivate|private) +)?import( +(struct|class|enum|protocol|typealias|actor|func|var|let))?'
+# What follows the module's name: a member, a comment or the line's end.
+import_end='([.[:space:]]|$)'
+temporal_import="${import_prefix} +Temporal${import_end}"
 . "$(dirname "$0")/common.sh"
 
 # A modular monolith's modules: each XCore names one, and GatewayHTTP is Gateway's.
@@ -83,7 +86,8 @@ own_module_imports() {
             *) allowed="${service}Core" ;;
             esac
         fi
-        grep -rnE "${import_prefix} (${own_modules})\$" "$target" 2>/dev/null | grep -vE "import (${allowed})\$"
+        grep -rnE "${import_prefix} +(${own_modules})${import_end}" "$target" 2>/dev/null |
+            grep -vE "import( +[a-z]+)? +(${allowed})${import_end}"
     done
 }
 
@@ -149,7 +153,7 @@ check_targets() {
     fi
 
     report "Only the executable reads configuration" "$(
-        grep -rlE "${import_prefix} Configuration\$" $scope 2>/dev/null | grep -v "^${executable}/"
+        grep -rlE "${import_prefix} +Configuration${import_end}" $scope 2>/dev/null | grep -v "^${executable}/"
     )"
 
     report "Every use case protocol has typed throws" "$(
@@ -199,7 +203,7 @@ if [ "$1" = "$project" ]; then
 else
     monolith=0
     executable="Sources/$1"
-    # The package's own modules: its targets and its contract. A project product whose name
+    # What the package owns: its targets and its contract. A project product whose name
     # starts with the service's, such as BookshelfAuthentication beside a service named Book, is neither.
     own_modules="$(ls Sources | tr '\n' '|')${1}Protos"
     # shellcheck disable=SC2046

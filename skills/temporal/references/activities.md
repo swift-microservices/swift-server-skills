@@ -131,7 +131,7 @@ extension ActivityOptions {
 
     /// A pass over many rows: a heartbeat every page, so a stuck or cancelled pass is noticed within a minute.
     static let batch = ActivityOptions(
-        startToCloseTimeout: .minutes(30),
+        startToCloseTimeout: .seconds(1_800),
         heartbeatTimeout: .seconds(60),
         retryPolicy: RetryPolicy(initialInterval: .seconds(1), backoffCoefficient: 2, maximumInterval: .seconds(60))
     )

@@ -62,5 +62,4 @@ A modular monolith whose modules talk over in-process gRPC (the **architecture**
 - Interceptors apply by descriptor, as between processes: bearer authentication and `UserSettingsInterceptor` on the server's person-facing descriptors, and `BearerPropagationInterceptor` on the same descriptors of the client, so a call to an `XInternalService` carries no token.
 - The transport has no TLS, no certificate and no address: only the process's own code reaches it, which is the whole admission of an `XInternalService`.
 - A contract, a handler, a conversion and a port's client are a service's, unchanged. A message is still serialized on every call, which keeps each contract honest until its module moves.
-- `worker run` serves, on a transport of its own, the `XInternalService`s its activities and event handlers call.
 

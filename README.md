@@ -19,7 +19,7 @@
 | `executable` | `/swift-server-skills:executable` | The executable: its commands, each composition root's sections, the `ServiceGroup` and graceful shutdown |
 | `configuration` | `/swift-server-skills:configuration` | swift-configuration: providers, the defaults a deployment overrides, readers and keys |
 | `observability` | `/swift-server-skills:observability` | Logging, metrics and traces across every hop, and health checks |
-| `testing` | `/swift-server-skills:testing` | A test target per module, what each proves and over what, and hand-written mocks |
+| `testing` | `/swift-server-skills:testing` | A test target beside each target, what each proves and over what, and hand-written mocks |
 | `security` | `/swift-server-skills:security` | What each hop between processes proves: the trust model, mutual TLS, certificates and their reloading, secrets as files |
 | `delivery` | `/swift-server-skills:delivery` | Verify, package kinds, the gate, CI workflows, releases, images, the deployment contract, each platform's deploy, and preparing for production |
 | `authentication` | `/swift-server-skills:authentication` | Users: accounts, sessions, tokens and their signing keys, passwords, attempt limits, authorization in layers, the JWK Set |

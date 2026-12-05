@@ -62,8 +62,8 @@ Every package builds with the **architecture** skill's Swift settings.
 
 - Inside a service's package, what another target uses is `package`, the rest internal or `private`. `public` is for libraries other packages link: `<project>-core`, `<project>-protos`.
 - A `package` struct spells its `package init`.
-- Imports are internal by default. A file imports a module `package` when the module's types appear in its `package` declarations, `public` when in `public` ones, and plainly otherwise.
-- A file imports every module whose members it uses, since `MemberImportVisibility` hides members of modules it doesn't import: `SwiftProtobuf` for a message's `.with { … }`, `Persistence` or `PersistencePostgres` for `withTransaction`, `<Project>Authentication` for a `UserRole`'s `rawValue`, the Foundation block for `uuidString`.
+- Imports are internal by default. A file imports a target or product `package` when its types appear in its `package` declarations, `public` when in `public` ones, and plainly otherwise.
+- A file imports every target or product whose members it uses, since `MemberImportVisibility` hides the members of what it doesn't import: `SwiftProtobuf` for a message's `.with { … }`, `Persistence` or `PersistencePostgres` for `withTransaction`, `<Project>Authentication` for a `UserRole`'s `rawValue`, the Foundation block for `uuidString`.
 - Access levels go on members, never on an extension.
 
 ## Foundation

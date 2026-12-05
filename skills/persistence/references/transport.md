@@ -13,10 +13,11 @@ How each role logs in, the TLS mode, and the rest of a service's Postgres setup 
 
 ## A module's data
 
-In a modular monolith every module's data is on one instance, in a database or a schema of its own, as the plan answers (the **architecture** skill's monolith). A module's owner, roles, scopes, statements, policies and migrations are a service's under both, and the deployment makes the difference:
+In a modular monolith every module's data is on one instance, in a database or a schema of its own, as the plan answers (the **architecture** skill's monolith). A module's owner, roles, scopes, statements, policies and migrations are a service's under both, but for its grants, which the deployment makes:
 
-- With a database per module, it creates each module's database as it does a service's on a shared instance ([Postgres logins](#postgres-logins)).
-- With a schema per module, it creates one database for the backend and, in it, a schema per module, named for the module (`loans`) and owned by the module's owner. It sets the `search_path` of that owner and of each of the module's roles to the module's schema alone, grants each role usage of it, and revokes the `public` schema from `PUBLIC`.
+- With a database per module, it creates each module's database as it does a service's on a shared instance ([Postgres logins](#postgres-logins)); with a schema per module, one database for the backend.
+- Under both, it creates in the module's database a schema named for the module (`loans`), owned by the module's owner, and revokes the `public` schema from `PUBLIC`. It sets the `search_path` of that owner and of each of the module's roles to the module's schema alone.
+- It grants each runtime role usage of the schema and, through the owner's default privileges in it, what a service's grant migrations grant ([migrations](postgres.md#migrations)), so a module has no grant migrations.
 - So no statement, policy or migration names a schema: a role's unqualified `loans` is its own module's table, each module's migrations keep their history in its schema, and a role has no usage of another module's schema.
 - A process holds a pool per module and role, and every replica's pools together stay within the instance's connections ([connections and timeouts](#connections-and-timeouts)).
 

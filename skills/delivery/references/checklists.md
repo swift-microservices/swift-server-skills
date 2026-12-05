@@ -27,7 +27,7 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 
 ```
 - [ ] Each role's pool and timeouts, within Postgres's max_connections (the persistence skill's connections and timeouts)
-- [ ] Each root: grpc.health.v1 and observability (the observability skill), secrets from files (the security skill), the worker's shutdown period (the temporal skill's worker)
+- [ ] Each root: health and observability (the observability skill), secrets from files (the security skill), the worker's shutdown period (the temporal skill's worker)
 - [ ] The plan's Operations, answered by the user (the architecture skill's plan)
 - [ ] Verify
 ```

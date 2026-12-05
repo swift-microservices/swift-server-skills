@@ -154,7 +154,7 @@ package struct BookInternalService: Sendable {
 - It has the proto service's name (the **grpc** skill's naming) and a method per operation, named as its RPC would be, which takes the use case's input, throws its error and only forwards. An operation another module needs is added here first.
 - The root builds it from use cases on the owner's internal database and hands it to the callers' adapters alone. Its use cases trust their input to name the user they act for ([contracts](system.md#contracts)), so no controller holds one, or a use case built for one.
 - Its use cases read the user from their input alone. The caller's `OperationContext` is still bound across a direct call, and no longer is once the module moves.
-- Nothing proves the caller: being the process's own code is the whole admission, and the root's wiring and `scripts/check_boundaries.sh` hold what a certificate holds between services.
+- Nothing proves the caller: being the process's own code is the whole admission, and the root's wiring holds what a certificate holds between services. `scripts/check_boundaries.sh` refuses an `XInternalService` in `GatewayHTTP` and a use case protocol in `XClients`; no script sees which use case the root hands a controller.
 
 A port to another module is implemented by a struct in `XClients`, the one target that imports another module's Core:
 
@@ -207,7 +207,7 @@ Every module's data is on the backend's one Postgres instance per environment. E
 | Holds | `bookshelf_loans`, `bookshelf_catalog`, each admitting only its module's roles | One database, `bookshelf`, with a schema per module, `loans`, `catalog`, each usable only by its module's roles |
 | Fits | A backend whose modules are expected to become services: a module's database moves as it is | A backend expected to stay one deployable: one database to back up, restore and observe |
 
-- The code is the same under both: statements, policies and migrations name no schema, and each module's migrations keep their own history (the **persistence** skill's a schema per module).
+- The code is the same under both: statements, policies and migrations name no schema, and each module's migrations keep their own history (the **persistence** skill's a module's data).
 - No foreign key, join or view crosses two modules under either: a module holds another's id as a plain column.
 - Short-lived values share one Valkey, each module under its own key prefix and ACL user (the **persistence** skill's Valkey).
 
@@ -221,7 +221,7 @@ The executable has a service's commands, and each runs every module (the **execu
 | `bookshelf worker run` | Every module's background work: its Temporal worker, its relay and its event handlers |
 | `bookshelf migrate` | Every module's migrations, each as its owner |
 
-- Each scales by its replicas: `serve` with requests, `worker run` with background work, apart from each other.
+- Each scales by its replicas: `serve` with requests, `worker run` with background work, apart from each other, but for a worker on the Valkey driver (the **events** skill's driver).
 - Nothing a request or a run depends on lives in a process's memory. What one replica starts another finishes, because every hand-off is a Postgres row, a Temporal run, a Valkey value or an outbox's event.
 - One worker process runs every module's background work, so an event's publisher and its handlers always run together (the **events** skill's in process). A module whose background work must scale apart from the rest has met a reason to become a service.
 
@@ -230,9 +230,9 @@ The executable has a service's commands, and each runs every module (the **execu
 The plan is `PLAN.md` at the root of the one repository, from [the plan](system.md#the-plan)'s template, with these changes:
 
 - Decisions opens with the architecture, how modules talk and where their data lives, each with the reason for the recommendation and the user's answer.
-- Services lists the modules, and Module maps has one section, for the package: each module's targets, then the executable's commands.
+- Services lists the modules, and Package maps has one section, for the package: each module's targets, then the executable's commands.
 - Contracts lists each module's RPCs by audience with in-process gRPC. With direct calls it lists each module's use cases by audience, the ones of its `XInternalService` with their callers.
-- Operations asks for one platform, one image and one Postgres instance.
+- Operations asks for one platform, one image, one Postgres instance and one Temporal namespace, and for the events' driver only when a consumer is outside the backend.
 - Build order:
 
 ```markdown

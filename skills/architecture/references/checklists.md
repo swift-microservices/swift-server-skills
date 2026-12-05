@@ -8,7 +8,7 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 - [ ] Requirements, scale and trade-offs; each open choice searched online (system.md#building-the-established-way)
 - [ ] Microservices or a modular monolith: recommend one from the project's facts and ask; for a monolith, how modules talk and where their data lives too (monolith.md#choosing-the-architecture)
 - [ ] The capabilities and the data each owns; a service or a module per capability (system.md#splitting-a-system-into-services)
-- [ ] Name each service, its target names clashing with no module in the graph
+- [ ] Name each service, its target names clashing with no target in the graph
 - [ ] Per service: XService RPCs by audience, XInternalService RPCs and callers with no call cycle, tables (tenant or not), workflows, events, short-lived state
 - [ ] Per service: its targets and commands; its own Postgres and roles, if it stores data (system.md#data-placement)
 - [ ] <project>-core's products, <project>-protos' contracts, the gateway's routes by tier
@@ -38,7 +38,7 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 - [ ] X<Provider> behind its port (models.md#ports), as the plan needs
 - [ ] Run the executable skill's Add the executable
 - [ ] Run the hummingbird skill's Add a route for each public RPC, once the gateway is built
-- [ ] Run the testing skill's Add tests for each module
+- [ ] Run the testing skill's Add tests for each target
 - [ ] Run the delivery skill's Set up CI/CD, as a service
 - [ ] The delivery skill's Verify
 ```
@@ -68,7 +68,7 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 - [ ] Each root: configuration read only there, every component in the ServiceGroup in dependency order (the executable skill)
 - [ ] Workflows (the temporal skill), events (the events skill) and the gateway (the hummingbird skill), for each one the backend has
 - [ ] Tests (the testing skill)
-- [ ] Swift settings, each target listing every module it imports (packages.md#packageswift-template), naming (conventions.md)
+- [ ] Swift settings, each target listing every target and product it imports (packages.md#packageswift-template), naming (conventions.md)
 - [ ] What each hop proves (the security skill); performance and correctness; hand-rolled schemes (system.md#building-the-established-way)
 - [ ] Run the authentication skill's Review authentication, if the backend issues or verifies tokens
 - [ ] Findings ranked blocking (tenant isolation, authorization, credentials, the build), major (shapes), minor (naming, layout, logging), each with a file and line or an empty grep, the rule and the fix; change code only when asked

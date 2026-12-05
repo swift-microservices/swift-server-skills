@@ -16,10 +16,12 @@ let catalogPostgresConfig = catalogConfig.scoped(to: "postgres")
 // MARK: Loans
 let loansConfig = config.scoped(to: "loans")
 …  // loansPostgresClient and loansInternalPostgresClient the same way
-let loansTaskQueue = try loansConfig.requiredString(forKey: "temporal.worker.taskqueue")
+let loansTemporalConfig = loansConfig.scoped(to: "temporal")
+let loansTaskQueue = try loansTemporalConfig.requiredString(forKey: "worker.taskqueue")
 
 // MARK: In process
-let serverHostname = try config.requiredString(forKey: "grpc.server.hostname")
+let serverConfig = config.scoped(to: "grpc.server")
+let serverHostname = try serverConfig.requiredString(forKey: "hostname")
 let transport = InProcessTransport()
 let clientTracing = ClientOTelTracingInterceptor(serverHostname: serverHostname, networkTransportMethod: "inproc")
 let propagation = BearerPropagationInterceptor<UserIdentity>()
