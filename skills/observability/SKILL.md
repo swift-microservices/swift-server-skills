@@ -24,7 +24,7 @@ swift-otel is the backend of swift-log, swift-metrics and swift-distributed-trac
 ## Logging
 
 - Each record carries its trace and span ids, so a line is found from its request's trace.
-- The label is `<project>-<x>` for a serve process, `<project>-<x>-worker` for its worker and `<project>-gateway` for the gateway (`bookshelf-loans-worker`).
+- The label is `<project>-<x>` for a serve process, `<project>-<x>-worker` for its worker and `<project>-gateway` for the gateway (`bookshelf-loans-worker`). A modular monolith's are `<project>` and `<project>-worker`.
 - The root's `logger` is passed to every client, database, use case and server that takes one, and bound around the group's run with `withLogger(logger)` for the libraries that log through `Logger.current`, such as swift-temporal-sdk. Nothing creates a logger of its own.
 - Metadata keys are lowerCamelCase: `loanID`, `userID`, `error`.
 - Never logged: tokens, passwords, secrets and their digests, email addresses, names, request bodies.
@@ -42,6 +42,7 @@ Each serve process reports its health over gRPC, and the gateway over HTTP, so t
 - Serve registers grpc-swift-extras' `HealthService` (`grpc.health.v1`) beside its services and marks the server serving as it builds it (the **executable** skill's composition root). No interceptor applies to its descriptor, so a probe needs no token.
 - The gateway answers `GET /health` with `200 OK`, outside `/v1` and every tier, on a route registered before the router's middleware, which applies only to the routes added after it (the **hummingbird** skill's gateway's root).
 - Health reports the process, never its dependencies: a status that followed Postgres or an upstream would mark every replica unhealthy when one dependency fails, and the platform would restart them all at once.
+- A modular monolith's serve answers `GET /health` as the gateway does, and nothing probes its in-process gRPC server.
 - The worker serves nothing and has no health check; Temporal shows whether it polls, and the events' driver whether a consumer keeps up (the **events** skill's transport).
 
 ## Troubleshooting

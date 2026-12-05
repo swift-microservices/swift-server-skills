@@ -15,7 +15,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Commands
 
-- One executable per service, its command named for the service in lowercase. `serve` is the default subcommand.
+- One executable per service, its command named for the service in lowercase. `serve` is the default subcommand. A modular monolith has one for the whole backend, named for the project, whose commands each run every module ([a monolith's roots](references/roots.md#a-monoliths-roots)).
 - `migrate` applies pending migrations as the owner and exits (the **persistence** skill's migrations): a short-lived command, which each deploy runs before serve and the worker start (the **delivery** skill's deployment contract).
 - `build-indexes` builds the indexes XPostgres lists for building concurrently, as the owner, since only a table's owner may index it. It's a short-lived command an operator runs after the deploy that lists a new index, never a step of the deploy, so a build that takes minutes holds up no deploy.
 - A service with workflows or events (the **events** skill's worker) adds the group `worker`, whose default subcommand `run` starts its background work, the Temporal worker, the relay and the event consumers: `loans worker run`. The serve process and the worker are separate processes from one image.
@@ -69,7 +69,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 | Reference | Read when |
 |---|---|
 | [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
-| [roots.md](references/roots.md) | Writing or reviewing the command, a short-lived command's root, Serve's root or the worker's |
+| [roots.md](references/roots.md) | Writing or reviewing the command, a short-lived command's root, Serve's root, the worker's or a modular monolith's |
 
 ## Instructions
 

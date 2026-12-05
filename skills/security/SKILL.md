@@ -21,6 +21,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 | Edge to the gateway | TLS between proxies, as the deployment chooses; plain HTTP on the gateway's private interface | Nothing more: the gateway trusts its private network for this hop only |
 | Gateway to a service's `XService` | gRPC over mTLS, with the caller's token | Both processes by certificate; the user by the token, verified again by the service |
 | A service or worker to another's `XInternalService` | gRPC over mTLS | Both processes by certificate; the request names the user it acts for |
+| A module to another, in a modular monolith | In process (the **architecture** skill's how modules talk) | Nothing: only the process's own code reaches a module; the user by the token `GatewayHTTP` verified |
 | A process to Temporal | As the plan's answer sets (the **temporal** skill's connecting) | The process, admitted to its service's namespace only |
 | A process to Postgres | As the plan's answers set (the **persistence** skill's Postgres logins) | The process, as one of its service's roles |
 | A process to Valkey | TLS, required, against the environment's authority, as its service's ACL user (`authentication.*`; the **persistence** skill's transport) | The server by certificate; the process by its password, admitted to its service's keys only |

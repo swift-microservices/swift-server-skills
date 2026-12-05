@@ -1,12 +1,13 @@
 # Checklists
 
-One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it.
+One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it. In a modular monolith a line on a service is its module's, and a line on a package, an executable, CI or a deploy applies once, to the one package ([the plan](monolith.md#the-plan)).
 
 ## Plan a backend
 
 ```
 - [ ] Requirements, scale and trade-offs; each open choice searched online (system.md#building-the-established-way)
-- [ ] The capabilities and the data each owns; a service per capability (system.md#splitting-a-system-into-services)
+- [ ] Microservices or a modular monolith: recommend one from the project's facts and ask; for a monolith, how modules talk and where their data lives too (monolith.md#choosing-the-architecture)
+- [ ] The capabilities and the data each owns; a service or a module per capability (system.md#splitting-a-system-into-services)
 - [ ] Name each service, its target names clashing with no module in the graph
 - [ ] Per service: XService RPCs by audience, XInternalService RPCs and callers with no call cycle, tables (tenant or not), workflows, events, short-lived state
 - [ ] Per service: its targets and commands; its own Postgres and roles, if it stores data (system.md#data-placement)
@@ -60,7 +61,7 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 ## Review a backend
 
 ```
-- [ ] scripts/check_boundaries.sh from each service's and the gateway's root
+- [ ] scripts/check_boundaries.sh from each service's and the gateway's root, or a monolith's
 - [ ] Run the code-style skill's Review code style
 - [ ] Each use case: its files, its authorization and the right database role (use-cases.md)
 - [ ] Each adapter only converts and delegates; every error case is mapped (the persistence and grpc skills)

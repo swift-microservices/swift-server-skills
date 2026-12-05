@@ -61,6 +61,7 @@ In Bookshelf:
 ## Troubleshooting
 
 - An event published after its commit, not from the outbox, is lost if the process stops first ([the outbox](references/outbox.md)).
+- In a modular monolith, a topic's relay built before its handlers subscribe publishes to no one, and the events are dropped ([in process](references/transport.md#in-process)).
 
 ## Prerequisites
 
@@ -85,7 +86,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 | [contract.md](references/contract.md) | An event's message, its kinds, its topic, what it carries |
 | [outbox.md](references/outbox.md) | Recording an event in a use case's transaction; the relay, its publisher and the event's encoding |
 | [consumers.md](references/consumers.md) | An event handler, the use case it runs, what it skips |
-| [transport.md](references/transport.md) | Choosing the driver; the worker's Events section; how each driver connects, its user and what it promises |
+| [transport.md](references/transport.md) | Choosing the driver; the worker's Events section; how each driver connects, its user and what it promises; events inside a modular monolith |
 
 ## Instructions
 

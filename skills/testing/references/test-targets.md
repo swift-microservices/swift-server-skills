@@ -35,6 +35,7 @@ Loans' `LoansCoreTests`:
 
 - A workflow's suite takes the trait `.temporalTimeSkippingTestServer`, and a starting use case's `.temporalTestServer`; how a test connects a client or runs a worker on it is `TemporalTestKit`'s documentation.
 - `XPostgresTests` share one harness, in `Support/TestDatabase.swift`, that creates the service's roles as the deployment does, applies `XMigrations.all(…)`, the list the executable applies, and gives each test a `PostgresDatabase` per role, so a test of row-level security runs the statements the service runs, as the role that runs them.
+- A modular monolith's test targets are a service's, per module, in the one package, each dependency named as a target. With direct calls (the **architecture** skill's how modules talk) it has no `XGRPCTests`: `XClientsTests` test each adapter's mapping over the owner's `XInternalService`, built on mocks of its use cases, and `GatewayHTTPTests` run over mock use cases.
 - `X<Provider>Tests` test the provider target's mapping the same way, and the executable's readers and defaults, when tested, are in `XTests`.
 
 ## The core package's test targets

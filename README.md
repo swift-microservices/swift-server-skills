@@ -3,13 +3,13 @@
 [![Validate](https://github.com/swift-microservices/swift-server-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/swift-microservices/swift-server-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Agent skills](https://agentskills.io) that teach Claude and Codex to design, build, review and ship Swift server backends: gRPC microservices behind a Hummingbird gateway, with Postgres row-level security, Valkey and Temporal. They ship as one plugin, `swift-server-skills`, and each skill owns one topic.
+[Agent skills](https://agentskills.io) that teach Claude and Codex to design, build, review and ship Swift server backends: gRPC microservices or a modular monolith, behind a Hummingbird gateway, with Postgres row-level security, Valkey and Temporal. They ship as one plugin, `swift-server-skills`, and each skill owns one topic.
 
 ## Skills
 
 | Skill | In Claude Code | Decides |
 |---|---|---|
-| `architecture` | `/swift-server-skills:architecture` | How a backend splits into services, the plan, each package's targets and what they may import, who owns what, names and folders, and Core: domain models, errors, repositories and commands, ports, use cases, transactions and authorization |
+| `architecture` | `/swift-server-skills:architecture` | Microservices or a modular monolith, how a backend splits into services or modules, the plan, each package's targets and what they may import, who owns what, names and folders, and Core: domain models, errors, repositories and commands, ports, use cases, transactions and authorization |
 | `code-style` | `/swift-server-skills:code-style` | How the Swift reads: errors and typed throws, building values before a call, concurrency, access control and imports, Foundation, documentation comments, formatting |
 | `persistence` | `/swift-server-skills:persistence` | Postgres and Valkey: database roles, row-level security and tenants, repositories and statements, pages, pools, migrations and short-lived values |
 | `grpc` | `/swift-server-skills:grpc` | Contracts in the protos package, the services a service implements, handlers and conversions, pages, status codes, interceptors, clients and transports |
@@ -57,14 +57,14 @@ agents/                             Claude Code subagents: builder.md runs a che
                                     a step or one area, researcher.md searches for how an open choice is solved
 skills/
 ├── architecture/      SKILL.md, agents/openai.yaml, scripts/ (check_boundaries.sh, common.sh),
-│                      references/ (system.md, packages.md, stack.md, conventions.md, use-cases.md,
-│                      models.md, transactions.md, system-use-cases.md)
+│                      references/ (system.md, monolith.md, packages.md, stack.md, conventions.md,
+│                      use-cases.md, models.md, transactions.md, system-use-cases.md)
 ├── code-style/        SKILL.md, agents/openai.yaml, scripts/ (check_style.sh, common.sh), references/ (style.md)
 ├── persistence/       SKILL.md, agents/openai.yaml, references/ (postgres.md, valkey.md, transport.md)
 ├── grpc/              SKILL.md, agents/openai.yaml, references/ (contracts.md, handlers.md, transport.md)
 ├── events/            SKILL.md, agents/openai.yaml, references/ (contract.md, outbox.md, consumers.md, transport.md)
 ├── temporal/          SKILL.md, agents/openai.yaml, references/ (workflows.md, activities.md, transport.md)
-├── hummingbird/       SKILL.md, agents/openai.yaml, references/ (gateway.md, transport.md)
+├── hummingbird/       SKILL.md, agents/openai.yaml, references/ (gateway.md, transport.md, monolith.md)
 ├── executable/        SKILL.md, agents/openai.yaml, references/ (roots.md)
 ├── configuration/     SKILL.md, agents/openai.yaml, references/ (readers.md)
 ├── observability/     SKILL.md, agents/openai.yaml, references/

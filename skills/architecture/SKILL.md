@@ -1,13 +1,13 @@
 ---
 name: architecture
-description: Architects and checks Swift server backends. Use when planning a Swift backend or splitting it into services, adding a service or an operation across its packages, writing a use case, domain model, error, repository or port, drawing a Swift server's module boundaries, laying out its packages and targets or writing its Package.swift, placing and naming its files, or reviewing a Swift server's architecture. Builds them as gRPC microservices behind a Hummingbird gateway, one Swift package per service, with Postgres row-level security, Valkey and Temporal. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
+description: Architects and checks Swift server backends. Use when planning a Swift backend, choosing between microservices and a modular monolith, splitting it into services or modules, adding a service, a module or an operation across its packages, writing a use case, domain model, error, repository or port, drawing a Swift server's module boundaries, laying out its packages and targets or writing its Package.swift, placing and naming its files, or reviewing a Swift server's architecture. Builds them as gRPC microservices, a Swift package per service, or as a modular monolith in one package, behind a Hummingbird gateway, with Postgres row-level security, Valkey and Temporal. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
 ---
 
 # Architecture
 
 ## Purpose
 
-Decides how a Swift backend splits into services and modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, the folders and names that place every file, and Core's use cases, models and ports. What goes inside the other targets is a sibling's: each adapter its technology's skill, the executable the **executable** skill's. A backend built another way, such as one on another HTTP framework or a monolith, keeps its framework, transports and module layout: it takes only this skill's [use cases](references/use-cases.md) and [models](references/models.md) and the **code-style** skill's style, and gRPC, the gateway, Temporal or events only when the user asks to adopt this architecture.
+Decides whether a Swift backend is microservices or a modular monolith, how it splits into services or modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, the folders and names that place every file, and Core's use cases, models and ports. What goes inside the other targets is a sibling's: each adapter its technology's skill, the executable the **executable** skill's. A backend built another way, such as one on another HTTP framework or a monolith without these modules, keeps its framework, transports and module layout: it takes only this skill's [use cases](references/use-cases.md) and [models](references/models.md) and the **code-style** skill's style, and gRPC, the gateway, Temporal or events only when the user asks to adopt this architecture.
 
 ## Examples
 
@@ -31,6 +31,8 @@ Service, worker ── gRPC, mTLS ──► another service's XInternalService
 Service, worker ──► Temporal, and its own Postgres, as the plan's answers set
 Worker ── TLS ──► the events' driver, Kafka or Valkey
 ```
+
+A modular monolith is the same shape in one package and one executable: each service is a module, a group of the same targets, whose calls stay in process, and every rule on a service holds for a module ([a modular monolith](references/monolith.md)). The plan recommends one of the two and asks.
 
 ## A service's package
 
@@ -89,7 +91,7 @@ It's in this skill's `scripts/`, runs from the package's root and exits non-zero
 
 | Script | Purpose | Arguments |
 |---|---|---|
-| `scripts/check_boundaries.sh` | The boundaries SPM can't check | `<X> <Project>` from a service's or the gateway's root: `Loans Bookshelf` |
+| `scripts/check_boundaries.sh` | The boundaries SPM can't check | `<X> <Project>` from a service's or the gateway's root, `<Project> <Project>` from a monolith's: `Loans Bookshelf` |
 
 ## Limitations
 
@@ -103,6 +105,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 |---|---|
 | [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [system.md](references/system.md) | Planning, adding or splitting a service; how services talk; where data lives |
+| [monolith.md](references/monolith.md) | Choosing microservices or a modular monolith; a module, its package, how modules talk, their data and processes; moving a module into a service |
 | [packages.md](references/packages.md) | A package, a target's dependencies, what Core may link |
 | [stack.md](references/stack.md) | A library or version, or whether one links full Foundation |
 | [conventions.md](references/conventions.md) | Naming a service, a package, a target or a product, or placing a file |

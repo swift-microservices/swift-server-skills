@@ -105,7 +105,7 @@ public struct UserSettingsInterceptor: ServerInterceptor {
 }
 ```
 
-A service without tenant tables applies no `UserSettingsInterceptor`.
+A service without tenant tables applies no `UserSettingsInterceptor`. In a modular monolith with direct calls (the **architecture** skill's how modules talk) no interceptor runs, so `<Project>Persistence` holds `UserSettingsMiddleware` in the interceptor's place, a Hummingbird middleware that binds the same settings after `BearerAuthenticationMiddleware`, which binds the same principal.
 
 ## Organization tenants
 

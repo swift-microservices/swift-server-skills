@@ -55,6 +55,7 @@ let temporalClient = try TemporalClient(
 
 - Each service has its own namespace, named like its package (`bookshelf-loans`), so its runs, schedules and retention are its own. No service reaches another's runs: what another service must do, it asks through that service's contract.
 - Each service has one task queue, named for it (`loans`), under the SDK's key `temporal.worker.taskqueue`, which the serve process also reads for its starts.
+- In a modular monolith a module with workflows keeps its own namespace and task queue, and the readers' keys, under its scope (`loans.temporal.worker.taskqueue`), while the process connects once: `temporal.host`, `temporal.port` and `temporal.tls` stay at the root. `serve` builds a `TemporalClient` per such module and `worker run` a `TemporalWorker` per such module, each over that one connection's target and security, in the root's one `ServiceGroup` (the **executable** skill's monolith's roots). A module reaches only its own runs, as a service does.
 
 ## The readers' keys
 
