@@ -73,5 +73,5 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 - [ ] Run the authentication skill's Review authentication, if the backend issues or verifies tokens
 - [ ] Findings ranked blocking (tenant isolation, authorization, credentials, the build), major (shapes), minor (naming, layout, logging), each with a file and line or an empty grep, the rule and the fix; change code only when asked
 - [ ] The delivery skill's swift_ci.sh build and test; report each result, or why it couldn't run
-- [ ] The report names each skill a line names that wasn't loaded, and why
+- [ ] Each line's skills loaded, whatever the package's size; the report names any that couldn't be loaded, and why
 ```

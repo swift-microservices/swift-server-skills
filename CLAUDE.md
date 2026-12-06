@@ -181,6 +181,8 @@ A new reference file gets a lowercase name for its topic, never its skill's own 
   | `🔨 semver/patch` | A correction, clearer wording or a better example, with no rule changed |
   | `semver/none` | Nothing a skill says changes: the README, this file, CI, `.github/scripts` |
 
+- Until the plugin reaches 1.0.0, a change the table calls major is labeled `🆕 semver/minor`, and `⚠️ semver/major` is never proposed.
+
 - The Validate workflow runs `.github/scripts/check_skill.py` on every pull request and push to `main`, with skill-creator's `quick_validate.py` and Claude Code installed.
 - Dependabot checks the workflows' pinned actions weekly and opens a pull request labeled `semver/none` for each update. The Claude Code version the workflows install, and the commit of `quick_validate.py` they download, are shell commands Dependabot doesn't read, so they're raised by hand.
 - A release is the Release workflow, run by hand on `main`. It takes the next version from the labels merged since the last release, writes it to the two version fields (the marketplace's plugin entry in `.claude-plugin/marketplace.json`, and `.codex-plugin/plugin.json`), commits, tags and publishes the notes. The first release and every major release are cut by hand: the pull request writes the version to both fields, and the tag and release are created on `main` once it merges. Nothing else changes a version.
