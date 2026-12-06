@@ -1,7 +1,7 @@
 ---
 type: llm
-focus: trace
+focus: { source: file, path: bookshelf-protos/Sources/LoansProtos/bookshelf/loans/v1/loans.proto }
 weight: 1
 ---
 
-The new RPC is in the public LoansService (not LoansInternalService), grouped under librarians, and its request names no branch id
+ListBranchOverdueLoans is in the public LoanService, not an internal service, grouped under librarians, and its request names no branch id

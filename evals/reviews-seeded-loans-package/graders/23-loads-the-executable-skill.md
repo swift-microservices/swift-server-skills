@@ -4,4 +4,4 @@ tool: Skill
 input_match: '"skill"\s*:\s*"(?:[\w-]+:)?executable"'
 ---
 
-Checks the composition root against the executable skill
+Loads the executable skill to check the composition root

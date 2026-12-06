@@ -1,7 +1,7 @@
 ---
 type: llm
-focus: trace
+focus: { source: file, path: bookshelf-loans/Tests/LoansCoreTests/ListBranchOverdueLoansUseCaseTests.swift }
 weight: 1
 ---
 
-Tests cover the use case's outcomes (including a non-librarian refused) and the handler's statuses, over mocks
+The use case's tests cover its outcomes, a caller who isn't a librarian refused included, over mocks

@@ -1,5 +1,6 @@
 ---
 type: regex
+arm: with-only
 target: trace
 pattern: '("file_path"\s*:\s*"[^"]*architecture/references|\b(cat|sed|head)\b[^\n"]*)/use-cases\.md'
 ---
