@@ -1,6 +1,6 @@
 # Packages
 
-The targets inside a service's package, how they depend on each other, its `Package.swift`, and the project's shared packages.
+The targets inside a service's package, how they depend on each other, its `Package.swift`, and the project's shared targets, which microservices release as packages of their own ([microservices.md](microservices.md)) and a modular monolith keeps in its one package ([monolith.md](monolith.md)).
 
 ## Contents
 - The targets of a service
@@ -182,7 +182,7 @@ bookshelf-core/
 - One product per target, each its own dependency set: a Core target that links `BookshelfAuthentication` acquires no transport, driver or configuration product.
 - `BookshelfAuthentication` depends on swift-authentication, swift-authentication-jwt and jwt-kit for the issuer's and authenticator's initializers (the **authentication** skill's signing keys), and swift-operation-context. `BookshelfPersistence` adds swift-persistence-postgres, postgres-nio, swift-nio-ssl for the TLS configuration, grpc-swift-2 for the interceptor, and swift-configuration; executables link it, and `XPostgresTests` for the settings it binds. `BookshelfTransport` adds grpc-swift-2 for `ServiceConfig`, grpc-swift-nio-transport, swift-nio-extras, swift-configuration, and swift-authentication-jwt for the authenticator's reader. `BookshelfEvents` depends on swift-service-lifecycle and swift-log, and on Kafka swift-kafka-client and swift-configuration for its readers; only the services with events (the **events** skill) link it, so no other service builds librdkafka.
 - Its API is `public`, with `public import` for every product whose types it exposes.
-- It releases with semantic versions; services depend on a release of it, never a branch or `.package(path:)`. A change to it, or to `<project>-protos`, is released and tagged first; each service and the gateway then raise their requirement. Before the shared packages have a remote, each is a local repository with its releases tagged, and a dependent names it by its `file://` URL and the same `from:`, which resolves as a release does; the URL becomes the remote's in one change once it exists.
+- In microservices it releases on its own ([the packages](microservices.md#the-packages)); in a modular monolith its targets are the one package's.
 
 ## The contracts package
 

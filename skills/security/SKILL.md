@@ -19,8 +19,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 |---|---|---|
 | Client to the edge | TLS | The edge to the client |
 | Edge to the gateway | TLS between proxies, as the deployment chooses; plain HTTP on the gateway's private interface | Nothing more: the gateway trusts its private network for this hop only |
-| Gateway to a service's `XService` | gRPC over mTLS, with the caller's token | Both processes by certificate; the user by the token, verified again by the service |
-| A service or worker to another's `XInternalService` | gRPC over mTLS | Both processes by certificate; the request names the user it acts for |
+| A process to another, in microservices | gRPC over mTLS ([between services](references/mutual-tls.md#between-services)) | Both processes by certificate; the user by the caller's token, or as the request names it |
 | A module to another, in a modular monolith | In process (the **architecture** skill's how modules talk) | Nothing: only the process's own code reaches a module; the user by the token `GatewayHTTP` verified, and each module again over in-process gRPC. `serve` holds every module's logins and the issuer's signing key, where the gateway holds none, so a module's roles confine a mistake, never code running in the process |
 | A process to Temporal | As the plan's answer sets (the **temporal** skill's connecting) | The process, admitted to its own namespace only |
 | A process to Postgres | As the plan's answers set (the **persistence** skill's Postgres logins) | The process, as one of its service's roles |
@@ -30,10 +29,9 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Mutual TLS
 
-Every gRPC connection between processes is mutual TLS against a private certificate authority per environment. Valkey and Kafka connections are TLS against that authority, with a password proving the process. Temporal and Postgres connect as the plan's answers set (the **temporal** and **persistence** skills' transport). Each process has a certificate and key, mounted read-only at configured paths, whose DNS names cover the hosts its clients dial and include its identity: `<x>` for the serve process and `<x>-worker` for the worker (`loans`, `loans-worker`).
+Each environment has a private certificate authority. Valkey and Kafka connections are TLS against it, with a password proving the process, and in microservices every gRPC connection between processes is mutual TLS against it ([between services](references/mutual-tls.md#between-services)). Temporal and Postgres connect as the plan's answers set (the **temporal** and **persistence** skills' transport). Each process has a certificate and key, mounted read-only at configured paths, whose DNS names cover the hosts its clients dial and include its identity: `<x>` for the serve process and `<x>-worker` for the worker (`loans`, `loans-worker`).
 
 - `<Project>Transport`'s readers build every gRPC transport's mTLS, and a `TimedCertificateReloader` per certificate pair reloads it from disk as the deployment renews it ([the readers](references/mutual-tls.md#the-readers)).
-- Between processes the certificate is the whole admission: every process the environment's authority signed may call any `XInternalService` RPC ([the readers](references/mutual-tls.md#the-readers)).
 
 ## Secrets
 
@@ -65,7 +63,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 | Reference | Read when |
 |---|---|
 | [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
-| [mutual-tls.md](references/mutual-tls.md) | `<Project>Transport`'s TLS and mTLS readers, the certificate reloader and trust roots |
+| [mutual-tls.md](references/mutual-tls.md) | `<Project>Transport`'s TLS and mTLS readers, the certificate reloader and trust roots; what each hop between microservices' processes proves |
 
 ## Instructions
 

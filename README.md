@@ -57,7 +57,7 @@ agents/                             Claude Code subagents: builder.md runs a che
                                     a step or one area, researcher.md searches for how an open choice is solved
 skills/
 ├── architecture/      SKILL.md, agents/openai.yaml, scripts/ (check_boundaries.sh, common.sh),
-│                      references/ (system.md, monolith.md, packages.md, stack.md, conventions.md,
+│                      references/ (system.md, microservices.md, monolith.md, packages.md, stack.md, conventions.md,
 │                      use-cases.md, models.md, transactions.md, system-use-cases.md)
 ├── code-style/        SKILL.md, agents/openai.yaml, scripts/ (check_style.sh, common.sh), references/ (style.md)
 ├── persistence/       SKILL.md, agents/openai.yaml, references/ (postgres.md, valkey.md, transport.md)

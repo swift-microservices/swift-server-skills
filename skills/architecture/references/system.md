@@ -1,6 +1,6 @@
 # The system
 
-How a backend splits into services, how they talk, and the packages they share. A modular monolith's modules split, talk and own their data by the same rules, with what [monolith.md](monolith.md) changes. The examples are Bookshelf, the lending library in `SKILL.md`.
+How a backend splits into services, how they talk, and the packages they share. A modular monolith's modules split, talk and own their data by the same rules, with what [monolith.md](monolith.md) changes; microservices' packages, processes and data placement are [microservices.md](microservices.md). The examples are Bookshelf, the lending library in `SKILL.md`.
 
 ## Contents
 - Splitting a system into services
@@ -76,8 +76,7 @@ Message rules and the package layout: the **grpc** skill's contracts in the prot
 
 ## Data placement
 
-- A service that stores data has its own Postgres instance, holding its database (`bookshelf_loans`). A service that stores nothing has none, and one whose state is all short-lived has Valkey alone.
-- A plan may instead put every service's database on one instance per environment, recorded under Decisions. Databases, roles and policies stay as they are, since each role's name carries its service's name (the **persistence** skill's naming); each database admits only its own roles (the **persistence** skill's Postgres logins), and every service's pools together stay within that instance's connections.
+- Which instance holds a service's data is the architecture's: [microservices](microservices.md#data-placement), [a modular monolith](monolith.md#data-placement).
 - Its processes connect as the owner for migrations, then a role per audience, `<x>_service`, `<x>_internal` and `<x>_worker`, each with its own policy and none with `BYPASSRLS` (the **persistence** skill's database roles). A service with no tenant table has one role; a plan that joins `<x>_internal` and `<x>_worker` records it under Decisions ([the plan](#the-plan)).
 - How the roles log in, the TLS mode and the rest of the instance's setup are the user's answers (the **persistence** skill's Postgres logins).
 - A table whose rows belong to a user, or to an organization its callers act for, is a tenant table under row-level security (the **persistence** skill).
@@ -85,7 +84,7 @@ Message rules and the package layout: the **grpc** skill's contracts in the prot
 
 ## The shared packages
 
-Besides the swift-microservices libraries ([stack](stack.md)), every service and the gateway depend on two packages of the project's own.
+Besides the swift-microservices libraries ([stack](stack.md)), every service and the gateway share the project's own code: two packages in microservices ([the packages](microservices.md#the-packages)), and the same targets in a modular monolith's one package.
 
 **`<project>-core`** holds what every service would otherwise write identically:
 
@@ -99,7 +98,7 @@ Besides the swift-microservices libraries ([stack](stack.md)), every service and
 
 It holds none of these: a service's models, repositories, scopes or migrations; contracts; deployment defaults such as mount paths, ports and role names, which stay in each executable's `InMemoryProvider` defaults; generic abstractions, which belong to the swift-microservices libraries; a process identity or service token, since certificates prove processes.
 
-**`<project>-protos`** holds one target per contract (`IdentityProtos`, `CatalogProtos`, `LoansProtos`), generated at build time, so a consumer links only the contracts it calls. A package of its own lets contracts release apart from `<project>-core`.
+**`<project>-protos`** holds one target per contract (`IdentityProtos`, `CatalogProtos`, `LoansProtos`), generated at build time, so a consumer links only the contracts it calls.
 
 Both packages: [the project's core package](packages.md#the-projects-core-package), [the contracts package](packages.md#the-contracts-package).
 
