@@ -1,6 +1,6 @@
 # Checklists
 
-One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it. In a modular monolith a line on a service is its module's, and a line on a package, an executable, CI or a deploy applies once, to the one package ([the plan](monolith.md#the-plan)). With direct calls, a line that runs the grpc skill's Change a contract instead adds the operation to the module's `XInternalService` and its callers' `XClients`, where another module calls it ([how modules talk](monolith.md#how-modules-talk)).
+One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it. A line on a package, a process or where data lives reads the plan's architecture's reference first, [microservices.md](microservices.md) or [monolith.md](monolith.md). In a modular monolith a line on a service is its module's, and a line on a package, an executable, CI or a deploy applies once, to the one package ([the plan](monolith.md#the-plan)). With direct calls, a line that runs the grpc skill's Change a contract instead adds the operation to the module's `XInternalService` and its callers' `XClients`, where another module calls it ([how modules talk](monolith.md#how-modules-talk)).
 
 ## Plan a backend
 

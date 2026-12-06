@@ -11,13 +11,13 @@ Decides the shape of the public HTTP API, built on Hummingbird: the gateway's pa
 
 ## Examples
 
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: `BookshelfAPI`, `LoanController`, the request contexts and `ErrorMiddleware` in `bookshelf-gateway`.
+Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: `BookshelfAPI`, `LoanController`, the request contexts and `ErrorMiddleware` in `GatewayHTTP`.
 
 ## Naming
 
 | Kind | Name | Example |
 |---|---|---|
-| Gateway | Targets `GatewayHTTP`, `Gateway`; router builder `<Project>API`; `<Resource>Controller` per resource; `IdentityRequestContext`, `AdministratorRequestContext` | `BookshelfAPI`, `LoanController` |
+| Gateway | Target `GatewayHTTP`, and in microservices the executable `Gateway`; router builder `<Project>API`; `<Resource>Controller` per resource; `IdentityRequestContext`, `AdministratorRequestContext` | `BookshelfAPI`, `LoanController` |
 
 ## Troubleshooting
 

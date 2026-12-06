@@ -13,44 +13,46 @@ Decides whether a Swift backend is microservices or a modular monolith, how it s
 
 In names, `X` stands for the service in a target (`LoansCore`) and for what a type is named after (`BorrowBookUseCase`, `LoanRepository`); `<Project>` and `<project>` stand for the project's name. Examples are Bookshelf, a lending library, whose names teach the shapes; a user's plan, code and review use the user's own names and state the rule itself, never "as Bookshelf does":
 
-| Package | Holds |
+| Service | Holds |
 |---|---|
-| `bookshelf-identity` | Accounts, sessions, branches and their librarians; issues every access token; reset codes in Valkey; members for other services |
-| `bookshelf-catalog` | Books: anyone reads, administrators edit, Loans looks up internally; counts borrows from Loans' events |
-| `bookshelf-loans` | A member's loans, a tenant table a branch's librarians read too; a workflow marks a loan overdue and sends a notice |
-| `bookshelf-gateway` | The public HTTP API over the services' gRPC contracts |
-| `bookshelf-core` | `BookshelfAuthentication`, `BookshelfPersistence`, `BookshelfTransport`, `BookshelfEvents`, `BookshelfTesting` |
-| `bookshelf-protos` | `IdentityProtos`, `CatalogProtos`, `LoansProtos` |
+| Identity | Accounts, sessions, branches and their librarians; issues every access token; reset codes in Valkey; members for other services |
+| Catalog | Books: anyone reads, administrators edit, Loans looks up internally; counts borrows from Loans' events |
+| Loans | A member's loans, a tenant table a branch's librarians read too; a workflow marks a loan overdue and sends a notice |
+| The gateway | The public HTTP API, `GatewayHTTP`, over the services |
+| Shared targets | `BookshelfAuthentication`, `BookshelfPersistence`, `BookshelfTransport`, `BookshelfEvents`, `BookshelfTesting`, and a contract per service, `IdentityProtos`, `CatalogProtos`, `LoansProtos` |
 
 ## The shape
 
 ```
-Clients ── HTTPS ──► edge (TLS ends) ── HTTP ──► Gateway (Hummingbird, OpenAPI)
-Gateway ── gRPC, mTLS, the caller's JWT ──► each service's XService
-Service, worker ── gRPC, mTLS ──► another service's XInternalService
-Service, worker ──► Temporal, and its own Postgres, as the plan's answers set
-Worker ── TLS ──► the events' driver, Kafka or Valkey
+Clients ── HTTPS ──► edge (TLS ends) ── HTTP ──► GatewayHTTP (Hummingbird, OpenAPI)
+GatewayHTTP ── the caller's JWT ──► each service's XService
+A service's use cases and workflows ──► another's XInternalService, through a Core port
+A service ──► its own Postgres data, Valkey, Temporal and the events' driver
 ```
 
-A modular monolith is the same shape in one package and one executable: each service is a module, a group of the same targets, whose calls stay in process, and every rule on a service holds for a module ([a modular monolith](references/monolith.md)). The plan recommends one of the two and asks.
+| | [Microservices](references/microservices.md) | [Modular monolith](references/monolith.md) |
+|---|---|---|
+| Packages and processes | A package and processes per service, and the gateway's | One package and one executable; each service is a module |
+| A call to another service | gRPC over mutual TLS | In-process gRPC, or direct calls |
 
-## A service's package
+Every rule on a service holds for a module. The plan recommends one of the two and asks.
+
+## A service's targets
 
 ```
-<project>-x
-├── XCore         models, errors, repository protocols and commands, ports, use cases, workflows, activity containers, event handlers
-├── XPostgres     a scope per database role, repositories, statements, migrations
-├── XGRPC         XService and XInternalService, Protobuf conversions, gRPC clients for Core's ports
-├── XValkey       repositories for short-lived values
-├── X<Provider>   a third-party API behind a Core port (LoansResend); a broker's client the same way (XKafka)
-└── X             executable: commands, configuration defaults, migrations, composition roots
+XCore         models, errors, repository protocols and commands, ports, use cases, workflows, activity containers, event handlers
+XPostgres     a scope per database role, repositories, statements, migrations
+XGRPC         XService and XInternalService, Protobuf conversions, gRPC clients for Core's ports
+XValkey       repositories for short-lived values
+X<Provider>   a third-party API behind a Core port (LoansResend); a broker's client the same way (XKafka)
+X             executable: commands, configuration defaults, migrations, composition roots; a monolith's one, <Project>
 ```
 
 A service has only the targets it needs, each importing only what [its row](references/packages.md#the-targets-of-a-service) lists. XCore is the domain layer, and links an external dependency when the project commits to it as a framework, such as `Logging`, `Events`, or `Temporal` in a service with workflows ([what Core may link](references/packages.md#what-core-may-link)). Hard rules:
 - Adapter targets never import each other or Temporal, so each swaps or tests alone; the executable hands one to another through Core's protocols.
-- Generated contract types never leave XGRPC, the gateway's HTTP target, executables and, for an event's message, XCore's `Events/`, so a contract change touches only conversions.
+- Generated contract types never leave XGRPC, `GatewayHTTP`, executables and, for an event's message, XCore's `Events/`, so a contract change touches only conversions.
 - Only an executable reads configuration, builds clients and runs the `ServiceGroup`, so wiring lives in one place and the code below it takes typed values.
-- No service reads another's database; data crosses services only through contracts, so each owner changes its schema alone.
+- No service reads another's database; data crosses services only through the owner's `XInternalService` and events, so each owner changes its schema alone.
 
 ## Who owns what
 
@@ -58,13 +60,13 @@ A service has only the targets it needs, each importing only what [its row](refe
 |---|---|
 | Business rules, authorization decisions, what an error means | The use case, in XCore ([use cases](references/use-cases.md)); adapters only convert and delegate |
 | What a service knows about another's data | A model in an XCore folder named for the owning service (`LoansCore/Catalog/`), never in `Ports/` |
-| Protobuf ↔ domain, HTTP ↔ protobuf | `Protobuf/` in XGRPC and in XCore's `Events/`; the gateway's `Schemas/` |
-| Messages between processes; the public API | `<project>-protos`; the gateway's OpenAPI document |
-| Who the caller is | The token, verified by the gateway and again by each service (the **authentication** skill) |
+| Protobuf ↔ domain, HTTP ↔ protobuf | `Protobuf/` in XGRPC and in XCore's `Events/`; `GatewayHTTP`'s `Schemas/` |
+| Contracts; the public API | Each service's `XProtos`; `GatewayHTTP`'s OpenAPI document |
+| Who the caller is | The token, verified by `GatewayHTTP` and again by each service's gRPC surface (the **authentication** skill) |
 | Tenant isolation | Row-level security; `<Project>Persistence` binds the caller per transaction, and each audience's use cases run as its database role (the **persistence** skill) |
 | Durable, delayed or multi-service work | A Temporal workflow in XCore's `Workflows/` (the **temporal** skill) |
 | Facts other services react to | An event (the **events** skill) |
-| What every service needs identically | `<project>-core`: identity, tenant binding, transport readers, `<Project>Events` |
+| What every service needs identically | The shared targets: identity, tenant binding, transport readers, `<Project>Events` |
 
 ## The established way
 
@@ -83,7 +85,7 @@ Every Swift file in `Sources/` follows the **code-style** skill. Load it before 
 
 ## Prerequisites
 
-- The sibling skills **code-style**, which every file in `Sources/` follows; **persistence**, for Postgres and Valkey; **grpc**, for contracts and handlers; **events**, for events and their driver; **temporal**, for workflows; **hummingbird**, for the gateway; **executable**, for commands, composition roots and shutdown; **configuration**, for settings; **observability**, for logs, metrics, traces and health; **testing**, for test targets and mocks; **authentication**, for users and their tokens; **security**, for TLS, certificates and secrets; and **delivery**, for Verify and each package's CI, releases and deploys.
+- The plugin's other thirteen skills, each loaded at the checklist line that names it ([Instructions](#instructions)).
 
 ## Available Scripts
 
@@ -105,6 +107,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 |---|---|
 | [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [system.md](references/system.md) | Planning, adding or splitting a service; how services talk; where data lives |
+| [microservices.md](references/microservices.md) | Microservices: their processes, packages and releases, and each service's Postgres instance |
 | [monolith.md](references/monolith.md) | Choosing microservices or a modular monolith; a module, its package, how modules talk, their data and processes; moving a module into a service |
 | [packages.md](references/packages.md) | A package, a target's dependencies, what Core may link |
 | [stack.md](references/stack.md) | A library or version, or whether one links full Foundation |
