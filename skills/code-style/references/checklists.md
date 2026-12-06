@@ -16,5 +16,5 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 - [ ] scripts/check_style.sh from every package's root
 - [ ] Each use case: typed throws, one catch per case, no helpers (style.md#errors)
 - [ ] Package access and imports (style.md#access-control-and-imports); actors, Mutexes and unchecked concurrency (style.md#concurrency)
-- [ ] Findings, each with a file and line or an empty grep, the rule and the fix; change code only when asked
+- [ ] Findings, each its own bullet with a file and line or an empty grep, the rule and the fix; change code only when asked
 ```

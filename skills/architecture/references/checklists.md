@@ -71,7 +71,7 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 - [ ] Swift settings, each target listing every target and product it imports (packages.md#packageswift-template), naming (conventions.md)
 - [ ] What each hop proves (the security skill); performance and correctness; hand-rolled schemes (system.md#building-the-established-way)
 - [ ] Run the authentication skill's Review authentication, if the backend issues or verifies tokens
-- [ ] Findings ranked blocking (tenant isolation, authorization, credentials, the build), major (shapes), minor (naming, layout, logging), each with a file and line or an empty grep, the rule and the fix; change code only when asked
+- [ ] Findings ranked blocking (tenant isolation, authorization, credentials, the build), major (shapes), minor (naming, layout, logging); every finding at every rank is its own bullet with a file and line or an empty grep, the rule and its skill, and the fix, each kept whole from its reviewer's report; change code only when asked
 - [ ] The delivery skill's swift_ci.sh build and test; report each result, or why it couldn't run
 - [ ] Each line's skills loaded, whatever the package's size; the report names any that couldn't be loaded, and why
 ```
