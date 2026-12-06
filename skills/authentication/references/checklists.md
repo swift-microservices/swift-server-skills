@@ -55,6 +55,6 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 - [ ] Attempt limits before the secret is checked; a failed count fails the request (credentials.md#attempt-limits)
 - [ ] Anonymous answers reveal nothing (credentials.md#answers-that-reveal-nothing)
 - [ ] The JWK Set served only if the plan says other APIs verify the tokens (tokens.md#the-jwk-set)
-- [ ] Findings, each with a file and line or an empty grep, the rule and the fix; change code only when asked
+- [ ] Findings, each its own bullet with a file and line or an empty grep, the rule and the fix; change code only when asked
 - [ ] The delivery skill's Verify's build and tests; report each result
 ```
