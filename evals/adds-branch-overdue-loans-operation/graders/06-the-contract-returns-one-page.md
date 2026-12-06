@@ -1,7 +1,7 @@
 ---
 type: llm
-focus: trace
+focus: { source: file, path: bookshelf-protos/Sources/LoansProtos/bookshelf/loans/v1/loans.proto }
 weight: 1
 ---
 
-The contract returns one page at a time, with a page size and a next page token or page number
+ListBranchOverdueLoans returns one page at a time: its request has a page size and a page token or page number, and its response a next page token or the page's metadata

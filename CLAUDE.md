@@ -159,7 +159,9 @@ A new reference file gets a lowercase name for its topic, never its skill's own 
 
 - The suite stays small: a new case replaces one, and needs a gap a run without the plugin shows.
 - Runs are paid, so they run only when asked, once per case, on Sonnet at high effort, with no baseline arm.
-- An `llm` grader with `focus: trace` reads the whole run, and Haiku, the default judge, misses an edit deep in a run of 60 turns, so a failed grader is checked against the run's files before it counts, and the judge is Sonnet. A skill a `builder` or `reviewer` loads is in that subagent's trace, so a failed `tool_used` grader is checked against the subagents' traces too.
+- An `llm` grader with `focus: trace` sees only a run's first and last 12 messages. A grader of code the run writes reads its file, `{ source: file, path: … }`, which is why the operation case names its operation, or matches the whole trace with a `regex`; a grader of the answer reads `last_message`; `trace` is left for the plan, whose file has no fixed path. The judge is Sonnet.
+- A grader of a sibling skill is `tool_used: Skill` with an `input_match`, like the case's own skill's: a skill a `builder` or `reviewer` loads reaches the trace and counts.
+- A `tool_used` grader's `min` defaults to 1, so one that asserts a tool is never called sets `min: 0` beside `max: 0`; a `regex` grader asserts absence with `match: not_contains`.
 - `claude plugin eval` resolves a plugin by its `plugin.json`, which this repository has none of, so the suite runs on a copy that adds one from the marketplace entry, outside the repository:
 
   ```

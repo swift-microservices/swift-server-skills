@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: trace
+focus: { source: file, path: bookshelf-loans/Sources/LoansCore/Loans/UseCases/ListBranchOverdueLoans/ListBranchOverdueLoansUseCase.swift }
 weight: 1
 ---
 

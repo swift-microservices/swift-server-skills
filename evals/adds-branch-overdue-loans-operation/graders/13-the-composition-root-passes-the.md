@@ -1,7 +1,7 @@
 ---
 type: llm
-focus: trace
+focus: { source: file, path: bookshelf-loans/Sources/Loans/Serve/Serve.swift }
 weight: 1
 ---
 
-The composition root passes the new use case the tenant database and the handler's service holds it
+The root passes the new use case to LoanService, which holds it for the handler

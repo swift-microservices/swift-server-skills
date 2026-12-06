@@ -4,4 +4,4 @@ tool: Skill
 input_match: '"skill"\s*:\s*"(?:[\w-]+:)?temporal"'
 ---
 
-Checks the workflow, and the use case that reaches its run, against the temporal skill
+Loads the temporal skill to check the workflow and the use case that reaches its run

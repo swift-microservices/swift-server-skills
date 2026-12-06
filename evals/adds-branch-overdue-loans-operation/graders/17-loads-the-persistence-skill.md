@@ -4,4 +4,4 @@ tool: Skill
 input_match: '"skill"\s*:\s*"(?:[\w-]+:)?persistence"'
 ---
 
-Hands the scope and the page statement to the persistence skill
+Loads the persistence skill for the scope and the page statement

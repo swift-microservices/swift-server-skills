@@ -4,4 +4,4 @@ tool: Skill
 input_match: '"skill"\s*:\s*"(?:[\w-]+:)?hummingbird"'
 ---
 
-Hands the gateway route to the hummingbird skill
+Loads the hummingbird skill for the gateway route
