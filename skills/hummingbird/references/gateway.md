@@ -232,10 +232,10 @@ package struct LoanController: Sendable {
 }
 ```
 
-- A controller registers its routes in `addPublicRoutes(to:)`, `addAuthenticatedRoutes(to:)` and `addAdministratorRoutes(to:)`, each taking the group of its tier; the router decides the paths.
+- A controller registers its routes only in `addPublicRoutes(to:)`, `addAuthenticatedRoutes(to:)` and `addAdministratorRoutes(to:)`, each taking its tier's group at the resource's path, which the router decides.
 - A handler is a `private func` with the signature `(Request, Context) async throws -> Response`: decode the body or parameters, call the client, convert the answer. Nothing else.
 - A handler makes one upstream call. An answer that needs another service's data is the owning service's to assemble, through its port and a batch read for a list (the **grpc** skill's clients for Core's ports), so the gateway never joins two services' answers.
-- A route belongs to the controller of the resource it answers with, whatever its path: `books/:id/loans` is `LoanController`'s, registered by the router under `books`.
+- A route belongs to the controller of the resource it answers with and sits under that resource's path, whichever role may call it: a branch's loans, which only its librarians list, are `LoanController`'s `GET loans/branch`, in `addAuthenticatedRoutes(to:)`, with the branch the librarian's token names.
 - A create reads its key from the IETF `Idempotency-Key` header, never a body field, with `requireIdempotencyKey()`, an extension on `HTTPFields` in `Schemas/Shared/` that answers `400` for a request without it.
 - A read of a resource that people edit answers its `etag` as the `ETag` header too, and an update reads it from `If-Match` with `requireIfMatch()`, beside `requireIdempotencyKey()`, which answers `428` without it, as RFC 6585 gives a request that must be conditional (the **architecture** skill's transactions).
 - A query value that is present and malformed answers `400`, like a malformed body; only an absent one takes the service's default.
