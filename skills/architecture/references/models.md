@@ -35,7 +35,7 @@ package enum LoanStatus: String, Equatable, Sendable {
 - A model is `Equatable` and `Sendable`, shaped as the **code-style** skill's types and values give it.
 - It's named for what it is in the service's language ([naming](#naming)).
 - A string holds only the domain's free text. A validated value, such as an `EmailAddress`, travels as itself through models, commands and ports. A field earns such a type once two use cases validate it: the input carries the raw value, and each use case makes the type in a `guard`, throwing its case (`invalidEmail`).
-- A rule more than one use case applies lives on a model or a policy: `LoanPolicy.dueDate(borrowedAt:)`, a failable `EmailAddress(_:)` that normalizes and validates.
+- A rule more than one use case applies lives on a model or a policy: `LoanPolicy.dueDate(borrowedAt:)`, a failable `EmailAddress(rawValue:)` that normalizes and validates.
 - A value operators change is a policy value (`LoanPolicy`, with `maximumActiveLoans` and `loanPeriod`), passed to the use cases that apply it and read from configuration by the executable (the **configuration** skill's readers). A limit the domain fixes, such as an email address's 254 characters, is a static on its model (`EmailAddress.maximumLength`).
 - What the service knows about another service's data is its own model, holding only what the service uses: Loans' `Catalog/Book.swift` holds an id and a title.
 

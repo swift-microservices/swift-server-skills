@@ -140,6 +140,7 @@ bookshelf-loans/
     │   ├── Repositories/Loans/     PostgresLoanRepository.swift
     │   ├── Statements/Loans/       CreateLoanStatement.swift, ActiveLoansByUserIDStatement.swift, LoansByUserIDStatement.swift,
     │   │                           CountLoansByUserIDStatement.swift, Loan+PostgresRow.swift
+    │   ├── Extensions/             LoanStatus+PostgresDecodable.swift
     │   └── Migrations/             LoansMigrations.swift, Role/GrantServiceRolePrivileges.swift, …, Loans/CreateLoansTable.swift, Loans/CreateLoansRLSPolicy.swift
     ├── LoansGRPC/
     │   ├── Loans/                  LoanService.swift, Protobuf/BorrowBookUseCaseInput+Protobuf.swift, Protobuf/Loan+Protobuf.swift
