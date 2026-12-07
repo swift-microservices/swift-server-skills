@@ -23,12 +23,12 @@ do {
 } catch let error as BorrowBookUseCaseError {
     throw error
 } catch CatalogClientError.unavailable {
-    logger.warning("Borrowing failed: the catalog is unavailable")
+    Logger.current.warning("Borrowing failed: the catalog is unavailable")
     throw .catalogUnavailable
 } catch is CancellationError {
     throw .unknown
 } catch {
-    logger.error("Borrowing failed: unknown error", metadata: ["error": "\(error)"])
+    Logger.current.error("Borrowing failed: unknown error", metadata: ["error": "\(error)"])
     throw .unknown
 }
 ```
@@ -38,11 +38,11 @@ do {
 
   ```swift
   let statement = ActiveLoansByUserIDStatement(userID: userID)
-  let rows = try await connection.execute(statement, logger: logger)
+  let rows = try await connection.execute(statement, logger: Logger.current)
   ```
 
 - No helper methods in use cases, workflows or activities, so each reads top to bottom as its requirement; a step worth naming is a policy's method, a port or another activity. No `Result` juggling, steering flags, `try?` or force unwraps, which hide a failure the caller must map.
-- Everything crossing a boundary is `Sendable`; no `Task {}` or `Task.detached {}`, and unchecked concurrency only where [concurrency](references/style.md#concurrency) allows.
+- Everything crossing a boundary is `Sendable`; no unstructured tasks, and unchecked concurrency only where [concurrency](references/style.md#concurrency) allows.
 
 ## Troubleshooting
 
@@ -66,7 +66,7 @@ Each is in this skill's `scripts/`, runs from the package's root and exits non-z
 ## Limitations
 
 - `scripts/check_style.sh` sees only what a pattern can find in the sources; the Review code style checklist covers the rest.
-- Some of its checks find files by the **architecture** skill's layout (`*UseCase.swift`, `Configuration/`, Core's `Workflows/`, `Tests/`); in a package laid out another way, a finding from one of them is checked against the package's own layout before it counts.
+- Some of its checks find files by name or folder (`*UseCase.swift`, Core's `Workflows/`, the gateway's `Controllers/`, `Tests/`); in a package laid out another way, their findings are checked against its layout before they count.
 
 ## References
 

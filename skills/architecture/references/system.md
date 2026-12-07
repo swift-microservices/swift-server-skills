@@ -41,7 +41,7 @@ A step that was atomic across the two becomes a workflow. Moving or dropping dat
 ## Naming a service
 
 - A noun for the capability: `Identity`, `Catalog`, `Loans`. [Naming](conventions.md#naming) gives its package, repository and targets.
-- Target names are unique across the whole package graph. A service named `Authentication` collides twice, its executable with swift-authentication's `Authentication` and its gRPC target with `AuthenticationGRPC`. Check a name's targets against every product in the graph (`Logging`, `Configuration`, `Metrics`, `Tracing`, `Crypto`, `Temporal`, `Valkey`) and pick another name rather than an exception to the target scheme.
+- Target names are unique across the whole package graph. A service named `Authentication` collides twice, its executable with swift-authentication's `Authentication` and its gRPC target with `AuthenticationGRPC`. Check a name's targets against every product in the graph (`Logging`, `Configuration`, `Metrics`, `Tracing`, `Crypto`, `Temporal`, `Valkey`) and pick another name for the service.
 - A model's name clashes the same way with a type every file sees: Swift Testing's `Test`, `Suite` and `Tag` in test files, the standard library's `Task` and `Result` everywhere. The model takes a fuller noun, and its repository, use cases and folders follow it.
 
 ## Contracts
@@ -68,7 +68,7 @@ Message rules and the package layout: the **grpc** skill's contracts in the prot
 | An answer now from the owner of the data | Unary gRPC to its `XInternalService`, over mTLS, as the calling process |
 | A person's request | The gateway, which forwards the caller's token to the owning service's `XService` (the **hummingbird** skill's gateway) |
 | Work that must happen eventually, waits for time or a signal, retries, or touches several services | A Temporal workflow in Core, started by a use case (the **temporal** skill's workflows) |
-| A fact about a service's data that other services react to, each on its own | An event on a topic, recorded in the transaction that makes the change (the **events** skill's events) |
+| A fact about a service's data that other services react to, each on its own | An event on a topic, recorded in the transaction that makes the change (the **events** skill's publishing and consuming) |
 
 - The **events** skill's choosing a mechanism decides between a call, a workflow and an event.
 - Calls between services form no cycle. Break one by moving ownership, extracting a third capability, or making one direction a workflow or an event.
@@ -92,7 +92,7 @@ Besides the swift-microservices libraries ([stack](stack.md)), every service and
 |---|---|
 | `<Project>Authentication` | `UserIdentity` (the token's claims), `UserRole`, `OperationContext.user`, `JWTIssuer(privateKey:)` and `JWTAuthenticator(publicKeys:)` |
 | `<Project>Persistence` | `PostgresSettings.user(_:)`, `UserSettingsInterceptor`, `PostgresClient.Configuration(config:role:)`, shaped by the plan's answer on how roles log in |
-| `<Project>Transport` | The configuration readers every executable shares: mTLS transport security, the certificate reloader's configuration, HTTP/2 transport tuning, `ServiceConfig`, the token authenticator |
+| `<Project>Transport` | The configuration readers every executable shares: mTLS transport security, the certificate reloader's configuration, the token authenticator |
 | `<Project>Events` | `OutboxRelay`, and on Kafka the Kafka readers, for a service with events (the **events** skill) |
 | `<Project>Testing` | The mocks every service would write alike: `MockDatabase<Scope>`, `MockAuthenticator` (the **testing** skill's mocks) |
 
@@ -160,12 +160,13 @@ The plan stays current: each Build order line is ticked once its checklist is do
 
 ## Decisions
 - Microservices or a modular monolith, with the reason for the recommendation and the user's answer ([choosing the architecture](monolith.md#choosing-the-architecture))
+- How lists page: by page number, the default, or by key (the **grpc** skill's lists and pages)
 - Each boundary and why it holds; each departure from a default or exception to a rule, and each open choice's pick, with its reason and the sources the search found ([building the established way](#building-the-established-way))
 
 ## Operations
 - The platform each environment deploys to, its servers' CPU architectures, the image registry and the CI host: the user's answers, with no default (the **delivery** skill)
 - Each service's Postgres instance: how its roles log in, its TLS mode and the rest of its setup: the user's answers (the **persistence** skill's Postgres logins)
-- How each process connects to Temporal, each service's namespace and its retention: the user's answers (the **temporal** skill's connecting, and its namespaces and task queues)
+- How each process connects to Temporal, the namespace's retention, and whether a service needs a namespace of its own: the user's answers (the **temporal** skill's connecting, and its namespaces and task queues)
 - Backups and point-in-time recovery of Postgres and Temporal's store, and whether Temporal's authorizer confines each identity to its namespace: the user's answers
 - Each environment's certificate authority, a developer's machine included, and how a developer runs Postgres, Valkey and Temporal: the user's answers
 - The events' driver, Kafka or Valkey: the user's answer, with no default; each topic's retention, and on Kafka its partitions (the **events** skill's transport)

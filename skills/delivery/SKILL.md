@@ -23,8 +23,6 @@ Where a service runs is the plan's platform (the **architecture** skill's plan).
 |---|---|
 | Dokploy | [dokploy.md](references/dokploy.md) |
 
-A platform without a reference here deploys by the contract alone, and the response tells the user that the skill has no reference for it.
-
 ## Package kinds
 
 | Kind | Packages | Ships as |
@@ -48,21 +46,21 @@ Every CI host holds each change to the same gate: these flags on `swift build` a
 
 The tests run on Ubuntu noble, on these toolchains and architectures:
 
-| | Library | Service |
+| | Public library | System library and service |
 |---|---|---|
-| Swift | Each supported release from the package's `swift-tools-version` up, `nightly-release` and `nightly-main` | The package's `swift-tools-version` |
-| Architectures | `x86_64` and `aarch64`; a system library the plan's | The plan's |
+| Swift | Each supported release from the package's `swift-tools-version` up, `nightly-release` and `nightly-main` | The services' `swift-tools-version` |
+| Architectures | `x86_64` and `aarch64` | The plan's |
 | Also builds with | The Static Linux SDK | Nothing else |
 
-- A library builds wherever its users do, on toolchains and machines it doesn't choose, so its tests cover them, such as aarch64's weaker memory ordering, which surfaces a race x86_64 hides. A service ships one binary to servers it knows, so it tests exactly what it ships. Soundness and Foundation linking run on the package's `swift-tools-version` for both.
+- A public library builds wherever its users do, on toolchains and machines it doesn't choose, so its tests cover them, such as aarch64's weaker memory ordering, which surfaces a race x86_64 hides. A service ships one binary to servers it knows, so it tests exactly what it ships, and a system library, which only the project's services build, tests what they build. Soundness and Foundation linking run on the package's `swift-tools-version` for every kind.
 - A service's `Containerfile` builds on its `swift-tools-version` too, so moving a service to a newer Swift changes its tools version and its `Containerfile`'s `FROM` in one pull request.
-- The plan's architectures are the ones the platform's servers run. A service passes them as `linux_host_archs` (`'["aarch64"]'`, `'["x86_64"]'` or both), which `service.yml` requires, and its image builds for the same ones; with several, the commit's image is an index from which each server pulls its own. A system library passes the same `linux_host_archs`, since only the project's services build it; a public library passes none.
+- The plan's architectures are the ones the platform's servers run. A service passes them as `linux_host_archs` (`'["aarch64"]'`), which `service.yml` requires, and its image builds for the same ones; with several, the commit's image is an index from which each server pulls its own. A system library passes the same `linux_host_archs`, the services' toolchain as `linux_swift_versions` and `linux_static_sdk_build_enabled: false`; a public library passes none of them.
 - A library's pull request carries exactly one semver label, and its release tags the next version without a `v`; a tag never moves, and a bad release is fixed forward.
 - The gateway's CI fails a pull request whose `openapi.yaml` breaks a client of its base's (the **hummingbird** skill's versions); removing a route the base marks `deprecated: true` passes, as its sunset's pull request does.
 
 ## Tests
 
-- `XPostgresTests` need a real Postgres: the CI workflows pass `postgres_image: postgres:<major>-alpine`, the major the services run, 18 or later, and the tests reach it through `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`, which are unset without it. `XValkeyTests` need a real Valkey: a service with XValkey passes `valkey_image: valkey/valkey:<major>-alpine` too, the major its Valkey runs, 9 or later, and the tests reach it through `VALKEY_HOST` and `VALKEY_PORT`, unset without it.
+- `XPostgresTests` need a real Postgres: the CI workflows pass `postgres_image: postgres:<major>-alpine`, the major the services run, 18 or later, and the tests reach it through `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. `XValkeyTests` need a real Valkey: a service with XValkey passes `valkey_image: valkey/valkey:<major>-alpine` too, the major its Valkey runs, 9 or later, and the tests reach it through `VALKEY_HOST` and `VALKEY_PORT`.
 
 ## Foundation linking
 
@@ -77,7 +75,7 @@ What every platform's deploy does, whatever runs it:
 
 - CI publishes each commit's image once, by its commit, and every environment deploys it by its digest.
 - Before a service first deploys to an environment, the deployment creates its Postgres database, the database's owner and the service's roles, and its Valkey ACL user (the **persistence** skill's Postgres logins and Valkey).
-- Each command runs as its own process (the **executable** skill's commands): `loans migrate` at one replica, alone holding the owner's login (the **persistence** skill's Postgres logins), then `loans serve` and `loans worker run`.
+- Each command runs as its own process (the **executable** skill's commands): `loans migrate` at one replica, with the owner's login (the **persistence** skill's Postgres logins), then `loans serve` and `loans worker run`.
 - A modular monolith deploys as one service (the **architecture** skill's monolith's processes), and the deployment creates every module's database or schema, owner, roles and Valkey user first.
 - `migrate` runs to completion: serve and the worker deploy only once migrate's container of the new image exits 0, and a failed migration stops the deploy with serve and the worker on the previous image (the **persistence** skill's migrations). Nothing restarts a migrate that exited.
 - Each other process waits for the one before it to run, and to pass its health check where it has one (the **observability** skill's health).
@@ -112,7 +110,7 @@ It's in this skill's `scripts/`, runs from the package's root and exits non-zero
 ## Limitations
 
 - Setting up the platform and its servers, the edge proxy and certificate issuance are outside this skill, as the **architecture** skill's out of scope lists.
-- Dokploy is the only platform with a reference; another deploys by [the deployment contract](#the-deployment-contract) alone.
+- Dokploy is the only platform with a reference; another deploys by [the deployment contract](#the-deployment-contract) alone, and the response tells the user so.
 
 ## References
 
@@ -125,7 +123,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with Verify's lines in place of its final `Verify` item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture** and **code-style** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with Verify's lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture** and **code-style** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The `.md` files a checklist names are in `references/`.
 
 | Checklist | When |
 |---|---|

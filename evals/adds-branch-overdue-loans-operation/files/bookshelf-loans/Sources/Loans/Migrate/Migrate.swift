@@ -34,14 +34,11 @@ struct Migrate: AsyncParsableCommand {
         let internalRole = try postgresConfig.requiredString(forKey: "internal.user")
 
         // MARK: - Composition
-        try await PostgresClient.withClient(configuration: ownerPostgresConfiguration, logger: logger) { client in
-            let migrations = Migrations(
-                client: client,
-                serviceRole: serviceRole,
-                internalRole: internalRole,
-                logger: logger
-            )
-            try await migrations.apply()
+        try await withLogger(logger) { _ in
+            try await PostgresClient.withClient(configuration: ownerPostgresConfiguration, logger: logger) { client in
+                let migrations = Migrations(client: client, serviceRole: serviceRole, internalRole: internalRole)
+                try await migrations.apply()
+            }
         }
     }
 }

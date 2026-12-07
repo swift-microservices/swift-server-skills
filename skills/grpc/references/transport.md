@@ -33,25 +33,24 @@ package struct GRPCCatalogClient<Transport: ClientTransport>: CatalogClient {
             return try Book(response)
         } catch let error as RPCError where error.code == .notFound {
             return nil
-        } catch let error as RPCError where error.code == .unavailable || error.code == .deadlineExceeded {
+        } catch let error as RPCError where error.code == .unavailable {
             throw CatalogClientError.unavailable
         }
     }
 }
 ```
 
-- It translates only the statuses a use case acts on; any other error propagates unchanged, so the use case that logs it logs its cause.
+- It translates the statuses a use case or an activity acts on into the port's error (the **architecture** skill's errors); any other error propagates unchanged, so the use case that logs it logs its cause.
 - A list that shows another service's data for each item reads it in one call, never a call per item. The owner's internal contract offers a batch read, `BatchGetBooks`, which takes `ids` up to the list's maximum page size and returns the books it found; the port reads `books(ids: Set<UUID>) async throws -> [UUID: Book]`, and an id with no book is absent from the dictionary.
 - `notFound` on a lookup becomes `nil`, matching the port's optional.
-- The response conversion (`Book+Protobuf.swift` in `Clients/Protobuf/`) throws on a malformed message, such as an id that isn't a UUID or an unset field the domain needs, rather than inventing a value.
+- The response conversion (`Book+Protobuf.swift` in `Clients/Protobuf/`) throws on a malformed message, such as an id that isn't a UUID.
 
 ## Transports
 
-The executable builds the server's and each client's transport from `<Project>Transport`'s readers (the **security** skill's mutual TLS), as the **executable** skill's composition root shows:
+The executable builds the server's and each client's transport over `<Project>Transport`'s mTLS security (the **security** skill's mutual TLS), with the transport's default configuration, as the **executable** skill's composition root shows:
 
-- Each call chain has one owner of retries: Temporal for activities, and the app calling the public API, with an idempotency key, for public creates. A client neither retries nor hedges, and a port call inside an activity never retries on its own.
-- A client's host resolves to every replica of the upstream, never to one virtual address in front of them, as the platform's reference names it (the **delivery** skill), and the upstream's certificate names it. Its `ServiceConfig` balances `.roundRobin` across those addresses and waits for a ready connection within the call's deadline.
-- Every call has a deadline, from the client's `ServiceConfig`, or from `CallOptions` with its own `timeout` for a method that needs a tighter bound, and the server bounds each connection's age and concurrent calls, all read from the scope's configuration (the **configuration** skill).
+- Each call chain has one owner of retries: Temporal for activities, and the app calling the public API, with an idempotency key, for public creates. A client neither retries nor hedges.
+- A client's host resolves to every replica of the upstream, never to one virtual address in front of them, as the platform's reference names it (the **delivery** skill), and the upstream's certificate names it. Its `ServiceConfig(loadBalancingConfig: [.roundRobin])` balances across those addresses.
 - One long-lived `GRPCClient` per upstream process, shared by every port and handler that calls it, runs in the `ServiceGroup`. `GRPCServiceLifecycle` makes `GRPCServer` and `GRPCClient` services.
 
 ## In process

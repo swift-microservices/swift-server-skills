@@ -71,7 +71,7 @@ package struct LoanActivities {
 }
 ```
 
-- A container is injected only with use case protocols (`any MarkLoanOverdueUseCaseProtocol`) and port protocols (`any CatalogClient`), plus a `Logger` if needed. It never receives a repository, a database or scope, a concrete adapter type, `TemporalClient` or configuration.
+- A container holds only use case protocols (`any MarkLoanOverdueUseCaseProtocol`) and port protocols (`any CatalogClient`).
 - An activity runs a system use case (the **architecture** skill's system use cases) when the step reads or writes this service's data, on the worker's database, and calls a port when the step is one effect another system owns; a use case that would only forward to the port adds nothing.
 - It makes no business decision: the use case decides, and the activity reports what it decided, never discarding what the use case returned, since the workflow's next step depends on that answer.
 - Activities are registered by name, the method's name capitalized (`MarkOverdue`). Every activity is a regular one: a local activity skips the task queue and loses its durability between steps, which no step here needs.
@@ -96,12 +96,12 @@ package func sendOverdueNotice(input: SendOverdueNoticeInput) async throws {
 
 ## Errors and retries
 
-An activity maps its use case's error as a handler does (the **code-style** skill's errors): one `do`, and a `switch` over every case with no `default`. What a case becomes decides whether Temporal tries again:
+An activity maps its use case's error as a handler does (the **code-style** skill's errors), and a port's in a `catch` that names its type: one `do`, and a `switch` over every case with no `default`. What a case becomes decides whether Temporal tries again:
 
 | The step failed because | Temporal | The activity throws |
 |---|---|---|
 | A network error, a timeout, a rate limit, or a provider or service briefly unavailable | Retries, with backoff | The error, unchanged |
-| The input is invalid, a rule refuses it, the resource is missing, or credentials are refused | Stops | `ApplicationError(message:type:isNonRetryable: true)`, its `type` naming the case |
+| The input is invalid, a rule refuses it, a remote refuses it as a case of the port's error, the resource is missing, or credentials are refused | Stops | `ApplicationError(message:type:isNonRetryable: true)`, its `type` naming the case |
 
 - A case no retry can change is non-retryable, or the run retries it until its options give up. A case a retry can change is never non-retryable, or a brief outage fails the run.
 - An activity never catches an error to return a fallback the use case didn't decide.
@@ -118,7 +118,7 @@ extension ActivityOptions {
         retryPolicy: RetryPolicy(initialInterval: .seconds(1), backoffCoefficient: 2, maximumInterval: .seconds(60))
     )
 
-    /// A message to a member: a few attempts, then the run fails and the loan stays as recorded.
+    /// A message to a member: a few attempts, then the step fails.
     static let notification = ActivityOptions(
         startToCloseTimeout: .seconds(30),
         retryPolicy: RetryPolicy(

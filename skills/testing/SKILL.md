@@ -15,12 +15,12 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Test targets
 
-Each target has a test target, except `<Project>Testing`, `<project>-protos`' targets and an executable with no readers worth testing. It depends on that target, the targets whose types its tests name (`XCore` for an adapter's), and the mocks it needs, never another adapter or the executable. What each target proves, and over what, is in [test-targets.md](references/test-targets.md).
+Each target has a test target, except `<Project>Testing`, `<Project>Transport`, `<project>-protos`' targets and an executable with no readers worth testing. It depends on that target, the targets whose types its tests name (`XCore` for an adapter's), and the mocks it needs, never another adapter or the executable. What each target proves, and over what, is in [test-targets.md](references/test-targets.md).
 
 - A test runs only its target's code, over mocks of the rest: a handler's test doesn't build a use case, and a use case's test never reaches Postgres.
 - `XPostgresTests` and `XValkeyTests` fail, rather than skip, when `POSTGRES_HOST` or `VALKEY_HOST` is unset. Each names a server the test run starts, never a shared or production one, since the harness creates its roles, migrates it and writes as every role. No check is turned off to make CI pass.
 
-A test target holds `Mocks/`, `Support/` for a harness or fixtures several suites share, then a file per tested type, never one per group of them:
+A test target holds `Mocks/`, `Support/` for a harness or fixtures several suites share, then a file per tested type:
 
 ```
 Tests/
@@ -31,8 +31,8 @@ Tests/
 ## Mocks
 
 - A mock is named `Mock` + the protocol's name, without `Protocol` (`MockCatalogClient`, `MockBorrowBookUseCase`, `MockDatabase`), and conforms to the protocol it stands in for.
-- It's hand-written: it returns, or throws, what its initializer was given. One that records its calls is a `final class` keeping them in a `Mutex`, so it stays `Sendable` without `@unchecked`. There's no mocking framework.
-- A mock every service would write alike comes from a shared package's testing product instead. `<Project>Testing` holds `MockDatabase<Scope>`, which runs a transaction's closure on the scope a test gives it, and `MockAuthenticator`, which maps tokens to identities. A library whose protocols services depend on may ship such a product too.
+- It's hand-written: it returns, or throws, what its initializer was given. One that records its calls is a `final class` keeping them in a `Mutex`, so it stays `Sendable` without `@unchecked`.
+- A mock every service would write alike comes from a shared package's testing product. `<Project>Testing` holds `MockDatabase<Scope>`, which runs a transaction's closure on the scope a test gives it, and `MockAuthenticator`, which maps tokens to identities. A library whose protocols services depend on may ship such a product too.
 
 ## Troubleshooting
 
@@ -62,7 +62,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **architecture** skill's Add a service and Add an operation run Add tests, as do tests added or fixed on their own; the **temporal**, **events** and **hummingbird** skills' checklists name this skill at their test lines. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **architecture** skill's Add a service and Add an operation run Add tests, as do tests added or fixed on their own; the **temporal**, **events** and **hummingbird** skills' checklists name this skill at their test lines. The `.md` files a checklist names are in `references/`.
 
 | Checklist | When |
 |---|---|

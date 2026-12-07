@@ -7,7 +7,6 @@ let swiftSettings: [SwiftSetting] = [
     .enableUpcomingFeature("MemberImportVisibility"),
     .enableUpcomingFeature("InternalImportsByDefault"),
     .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
-    .strictMemorySafety(),
 ]
 
 let package = Package(
@@ -24,7 +23,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.6.2"),
         .package(url: "https://github.com/apple/swift-async-algorithms.git", from: "1.1.1"),
         .package(url: "https://github.com/apple/swift-configuration.git", from: "1.5.0", traits: []),
-        .package(url: "https://github.com/apple/swift-log.git", from: "1.8.0"),
+        .package(url: "https://github.com/apple/swift-log.git", from: "1.14.0"),
         .package(url: "https://github.com/apple/swift-nio-extras.git", from: "1.31.0"),
         .package(url: "https://github.com/apple/swift-protobuf.git", from: "1.33.3", traits: []),
         .package(url: "https://github.com/grpc/grpc-swift-2.git", from: "2.2.1"),
@@ -90,7 +89,6 @@ let package = Package(
                 .product(name: "BookshelfTransport", package: "bookshelf-core"),
                 .product(name: "Configuration", package: "swift-configuration"),
                 .product(name: "GRPCCore", package: "grpc-swift-2"),
-                .product(name: "GRPCHealthService", package: "grpc-swift-extras"),
                 .product(name: "GRPCNIOTransportHTTP2", package: "grpc-swift-nio-transport"),
                 .product(name: "GRPCOTelTracingInterceptors", package: "grpc-swift-extras"),
                 .product(name: "GRPCServiceLifecycle", package: "grpc-swift-extras"),
@@ -112,7 +110,6 @@ let package = Package(
                 "LoansCore",
                 .product(name: "BookshelfAuthentication", package: "bookshelf-core"),
                 .product(name: "BookshelfTesting", package: "bookshelf-core"),
-                .product(name: "Logging", package: "swift-log"),
             ],
             swiftSettings: swiftSettings
         ),

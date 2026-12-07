@@ -6,7 +6,6 @@ import BookshelfPersistence
 import BookshelfTransport
 import Configuration
 import GRPCCore
-import GRPCHealthService
 import GRPCNIOTransportHTTP2
 import GRPCOTelTracingInterceptors
 import GRPCServiceLifecycle
@@ -38,6 +37,9 @@ struct Serve: AsyncParsableCommand {
         // MARK: - Observability
         var otelConfiguration = OTel.Configuration.default
         otelConfiguration.serviceName = "bookshelf-loans"
+        otelConfiguration.traces.otlpExporter.protocol = .grpc
+        otelConfiguration.metrics.otlpExporter.protocol = .grpc
+        otelConfiguration.logs.otlpExporter.protocol = .grpc
         let observability = try OTel.bootstrap(configuration: otelConfiguration)
         let logger = Logger(label: "bookshelf-loans")
 
@@ -73,8 +75,8 @@ struct Serve: AsyncParsableCommand {
             logger: logger
         )
 
-        let listLoansUseCase = ListLoansUseCase(database: database, logger: logger)
-        let listAllLoansUseCase = ListAllLoansUseCase(database: internalDatabase, logger: logger)
+        let listLoansUseCase = ListLoansUseCase(database: database)
+        let listAllLoansUseCase = ListAllLoansUseCase(database: internalDatabase)
         let loanService = LoanService(
             listLoansUseCase: listLoansUseCase,
             listAllLoansUseCase: listAllLoansUseCase
@@ -84,25 +86,21 @@ struct Serve: AsyncParsableCommand {
         let serverConfig = config.scoped(to: "grpc.server")
         let serverHost = try serverConfig.requiredString(forKey: "host")
         let serverPort = try serverConfig.requiredInt(forKey: "port")
-        let serverTransportConfig = HTTP2ServerTransport.Posix.Config(config: serverConfig)
         let serverSecurity: HTTP2ServerTransport.Posix.TransportSecurity = try .mTLS(
             config: tlsConfig,
             certificateReloader: certificateReloader
         )
         let serverTransport = HTTP2ServerTransport.Posix(
             address: .ipv4(host: serverHost, port: serverPort),
-            transportSecurity: serverSecurity,
-            config: serverTransportConfig
+            transportSecurity: serverSecurity
         )
         let serverHostname = try serverConfig.requiredString(forKey: "hostname")
         let serverTracing = ServerOTelTracingInterceptor(serverHostname: serverHostname, networkTransportMethod: "tcp")
         let bearerAuthentication = BearerAuthenticationInterceptor(authenticator: authenticator)
         let userSettings = UserSettingsInterceptor()
-        let healthService = HealthService()
-        healthService.provider.updateStatus(.serving, forService: "")
         let server = GRPCServer(
             transport: serverTransport,
-            services: [loanService, healthService],
+            services: [loanService],
             interceptorPipeline: [
                 .apply(serverTracing, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
                 .apply(bearerAuthentication, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),

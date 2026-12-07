@@ -51,7 +51,7 @@ package func callAsFunction() async throws(PublishLoanEventsUseCaseError) -> Int
     } catch is CancellationError {
         throw .unknown
     } catch {
-        logger.error("Publishing loan events failed: unknown error", metadata: ["error": "\(error)"])
+        Logger.current.error("Publishing loan events failed: unknown error", metadata: ["error": "\(error)"])
         throw .unknown
     }
 }

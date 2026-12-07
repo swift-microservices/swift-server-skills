@@ -31,10 +31,10 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 
 ```
 - [ ] The route's tier (the hummingbird skill's request contexts and tiers)
-- [ ] The handler's requireUser() before converting the request (Authorization in layers, above)
+- [ ] The handler's requireUser() before converting the request (Authorization in layers)
 - [ ] The use case's rule: the role, the resource's ownership and state (the architecture skill's authorization)
 - [ ] Row-level security under the tenant's rows (the persistence skill's row-level security)
-- [ ] Another user's resource answers as a missing one does
+- [ ] A resource the caller may not read answers as a missing one does
 - [ ] The delivery skill's Verify
 ```
 

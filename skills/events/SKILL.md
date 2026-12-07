@@ -15,7 +15,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Choosing a mechanism
 
-Each need between processes has one mechanism. Ask in this order, and take the first yes:
+Each need between processes has one mechanism. Ask in this order and take the first yes:
 
 | Question | Mechanism |
 |---|---|
@@ -37,8 +37,8 @@ In Bookshelf:
 | Whether a book exists when a member borrows it | `GetBook` on Catalog's internal service | A consumer's copy lags its owner, so a decision that must see the owner's current state asks the owner |
 
 - A topic is never a work queue. An event that one consumer must see through with retries, backoff or waits is a workflow: a consumer retries only in place, holding what its driver orders behind the one event, and has no timers.
-- Temporal is never an event bus. A workflow never starts or signals another service's runs (the **temporal** skill's namespaces and task queues), and a stream of facts would grow a run's history without bound.
-- They meet at a service's boundary: an event crosses between services, and a consumer whose reaction waits, retries a remote call or spans services starts a workflow of its own from the event ([consumers](references/consumers.md)).
+- Temporal is never an event bus: each service reaches only its own runs (the **temporal** skill's namespaces and task queues), and a stream of facts would grow a run's history without bound.
+- They meet at a service's boundary: an event crosses between services, and a consumer whose reaction waits, retries a remote call or spans services starts or signals a workflow of its own ([consumers](references/consumers.md)).
 - A step inside one service is never an event: it's a use case's transaction, or a workflow's activity.
 
 ## Publishing and consuming
@@ -90,7 +90,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The `.md` files a checklist names are in `references/`.
 
 | Checklist | When |
 |---|---|

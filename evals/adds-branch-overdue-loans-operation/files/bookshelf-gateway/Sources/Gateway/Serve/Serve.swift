@@ -33,6 +33,9 @@ struct Serve: AsyncParsableCommand {
         // MARK: - Observability
         var otelConfiguration = OTel.Configuration.default
         otelConfiguration.serviceName = "bookshelf-gateway"
+        otelConfiguration.traces.otlpExporter.protocol = .grpc
+        otelConfiguration.metrics.otlpExporter.protocol = .grpc
+        otelConfiguration.logs.otlpExporter.protocol = .grpc
         let observability = try OTel.bootstrap(configuration: otelConfiguration)
         let logger = Logger(label: "bookshelf-gateway")
 
@@ -58,12 +61,10 @@ struct Serve: AsyncParsableCommand {
         let loansConfig = config.scoped(to: "grpc.loans")
         let loansHost = try loansConfig.requiredString(forKey: "host")
         let loansPort = try loansConfig.requiredInt(forKey: "port")
-        let loansTransportConfig = HTTP2ClientTransport.Posix.Config(config: loansConfig)
-        let loansServiceConfig = ServiceConfig(config: loansConfig)
+        let loansServiceConfig = ServiceConfig(loadBalancingConfig: [.roundRobin])
         let loansTransport = try HTTP2ClientTransport.Posix(
             target: .dns(host: loansHost, port: loansPort),
             transportSecurity: clientSecurity,
-            config: loansTransportConfig,
             serviceConfig: loansServiceConfig
         )
         let loansTracing = ClientOTelTracingInterceptor(serverHostname: loansHost, networkTransportMethod: "tcp")

@@ -48,7 +48,7 @@ namingStrategy: idiomatic
 ```
 
 - The routes are Hummingbird's, so request contexts and middleware stay native; the generated `Components.Schemas` types are the request and response bodies.
-- `openapi.yaml` is the contract clients code against: it changes before the routes do, and a handler answers only the statuses its operation documents. Every operation documents `500`, `503` and `504` besides its own, through shared `Problem` responses; the statuses any route can answer before its handler runs or from the edge (`413`, `429`, `499`, `501`) are documented once, in the document's description, and an operation whose use case refuses with `resourceExhausted`, such as an attempt limit, documents `429` too:
+- `openapi.yaml` is the contract clients code against: it changes before the routes do, and a handler answers only the statuses its operation documents. Every operation documents `500` and `503` besides its own, through shared `Problem` responses; the statuses any route can answer before its handler runs or from the edge (`413`, `429`, `499`, `501`) are documented once, in the document's description, and an operation whose use case refuses with `resourceExhausted`, such as an attempt limit, documents `429` too:
 
 ```yaml
 paths:
@@ -232,11 +232,11 @@ package struct LoanController: Sendable {
 }
 ```
 
-- A controller registers its routes only in `addPublicRoutes(to:)`, `addAuthenticatedRoutes(to:)` and `addAdministratorRoutes(to:)`, each taking its tier's group at the resource's path, which the router decides.
+- A controller registers its routes only in `addPublicRoutes(to:)`, `addAuthenticatedRoutes(to:)` and `addAdministratorRoutes(to:)`, each taking its tier's group at the path the router decides.
 - A handler is a `private func` with the signature `(Request, Context) async throws -> Response`: decode the body or parameters, call the client, convert the answer. Nothing else.
-- A handler makes one upstream call. An answer that needs another service's data is the owning service's to assemble, through its port and a batch read for a list (the **grpc** skill's clients for Core's ports), so the gateway never joins two services' answers.
-- A route belongs to the controller of the resource it answers with and sits under that resource's path, whichever role may call it: a branch's loans, which only its librarians list, are `LoanController`'s `GET loans/branch`, in `addAuthenticatedRoutes(to:)`, with the branch the librarian's token names.
-- A create reads its key from the IETF `Idempotency-Key` header, never a body field, with `requireIdempotencyKey()`, an extension on `HTTPFields` in `Schemas/Shared/` that answers `400` for a request without it.
+- A handler makes one upstream call: an answer that needs another service's data is the owning service's to assemble (the **grpc** skill's clients for Core's ports).
+- A route belongs to the controller of the resource it answers with. A role's route in the caller tier sits under the resource's path: a branch's loans, which only its librarians list, are `LoanController`'s `GET loans/branch`, in `addAuthenticatedRoutes(to:)`, with the branch the librarian's token names. Administrators' routes are at `admin/<resource>`, as the router wires them.
+- A create reads its key from the IETF `Idempotency-Key` header with `requireIdempotencyKey()`, an extension on `HTTPFields` in `Schemas/Shared/` that answers `400` for a request without it.
 - A read of a resource that people edit answers its `etag` as the `ETag` header too, and an update reads it from `If-Match` with `requireIfMatch()`, beside `requireIdempotencyKey()`, which answers `428` without it, as RFC 6585 gives a request that must be conditional (the **architecture** skill's transactions).
 - A query value that is present and malformed answers `400`, like a malformed body; only an absent one takes the service's default.
 - The caller's own routes send no user id upstream: the forwarded token names the caller.
@@ -270,11 +270,11 @@ extension Bookshelf_Loans_V1_BorrowBookRequest {
 
 - An id passes through as the string it is: a response takes the service's lowercase id unchanged, and a request parses a body's id with `UUID(uuidString:)`, answering `400` for one that isn't a UUID, and sends it lowercased. A path's id is read with `context.parameters.require("id", as: UUID.self)`.
 - A request conversion takes the body unlabeled, then what the path or headers gave, labeled for what it is (`idempotencyKey:`, `loanID:`).
-- A response conversion throws `UpstreamValueError`, in `Schemas/Shared/`, on a malformed upstream value, such as an unspecified enum or an unset field the schema requires. It isn't an HTTP error, so `ErrorMiddleware`'s final `catch` logs it and answers `500` with no detail, rather than dropping or inventing a field.
+- A response conversion throws `UpstreamValueError`, in `Schemas/Shared/`, on a malformed upstream value, such as an unspecified enum. It isn't an HTTP error, so `ErrorMiddleware`'s final `catch` logs it and answers `500` with no detail.
 - An upstream's unset `optional` field becomes an absent property, read with its `has…` property, never by testing for an empty string.
 - A shape several contracts declare, such as `PageInfo`, is one file in `Schemas/Shared/` with an initializer per contract.
 - A body field the client omits reaches the service as the proto default; the service's conversion decides what an empty value means.
-- A paged route reads `pageSize` and `pageToken` or `page` from the query, answers the items with `pageInfo` or `nextPageToken`, and passes each through unchanged; the service applies the **grpc** skill's lists and pages.
+- A paged route reads `pageSize` and `page` from the query and answers the items with `pageInfo`, or, where the plan pages by key, reads `pageToken` and answers `nextPageToken`; it passes each through unchanged, and the service applies the **grpc** skill's lists and pages.
 
 ## Errors
 
@@ -299,13 +299,13 @@ package struct ErrorMiddleware<Context: RequestContext>: RouterMiddleware {
         } catch let error as RPCError {
             let status = HTTPResponse.Status(error)
             guard status.kind == .clientError else {
-                context.logger.error("Upstream call failed", metadata: ["error": "\(error)"])
+                Logger.current.error("Upstream call failed", metadata: ["error": "\(error)"])
                 throw Problem(status: status)
             }
 
             throw Problem(status: status, detail: error.message)
         } catch {
-            context.logger.error("Request failed: unknown error", metadata: ["error": "\(error)"])
+            Logger.current.error("Request failed: unknown error", metadata: ["error": "\(error)"])
             throw Problem(status: .internalServerError)
         }
     }
@@ -352,7 +352,6 @@ package struct Problem: HTTPResponseError {
 | `cancelled` | `499` |
 | `unimplemented` | `501` |
 | `unavailable` | `503` |
-| `deadlineExceeded` | `504` |
 | `unknown`, `internalError`, `dataLoss`, anything else | `500` |
 
 ## Versions

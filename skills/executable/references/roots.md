@@ -54,9 +54,11 @@ struct Migrate: AsyncParsableCommand {
         let ownerPostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "owner")
 
         // MARK: - Composition
-        try await PostgresClient.withClient(configuration: ownerPostgresConfiguration, logger: logger) { client in
-            let migrations = Migrations(client: client, …, logger: logger)
-            try await migrations.apply()
+        try await withLogger(logger) { _ in
+            try await PostgresClient.withClient(configuration: ownerPostgresConfiguration, logger: logger) { client in
+                let migrations = Migrations(client: client, …)
+                try await migrations.apply()
+            }
         }
     }
 }
@@ -83,6 +85,9 @@ struct Serve: AsyncParsableCommand {
         // MARK: - Observability
         var otelConfiguration = OTel.Configuration.default
         otelConfiguration.serviceName = "bookshelf-loans"
+        otelConfiguration.traces.otlpExporter.protocol = .grpc
+        otelConfiguration.metrics.otlpExporter.protocol = .grpc
+        otelConfiguration.logs.otlpExporter.protocol = .grpc
         let observability = try OTel.bootstrap(configuration: otelConfiguration)
         let logger = Logger(label: "bookshelf-loans")
 
@@ -105,7 +110,7 @@ struct Serve: AsyncParsableCommand {
         …  // internalPostgresClient the same way, for the role "internal"
 
         let catalogConfig = config.scoped(to: "grpc.catalog")
-        let catalogTransport = …  // HTTP2ClientTransport.Posix from catalogConfig's readers, over clientSecurity
+        let catalogTransport = …  // HTTP2ClientTransport.Posix at catalogConfig's host and port, over clientSecurity, balancing .roundRobin
         let catalogGRPCClient = …  // GRPCClient over catalogTransport, ClientOTelTracingInterceptor first
 
         let jwtConfig = config.scoped(to: "jwt")
@@ -134,25 +139,22 @@ struct Serve: AsyncParsableCommand {
             catalogClient: catalogClient,
             temporalClient: temporalClient,
             taskQueue: taskQueue,
-            policy: policy,
-            logger: logger
+            policy: policy
         )
-        let listAllLoansUseCase = ListAllLoansUseCase(database: internalDatabase, logger: logger)
+        let listAllLoansUseCase = ListAllLoansUseCase(database: internalDatabase)
         …  // every other use case the same way, on its audience's database
         let loanService = …  // LoanService over every use case above, by name
 
         // MARK: - gRPC
         let serverConfig = config.scoped(to: "grpc.server")
-        let serverTransport = …  // HTTP2ServerTransport.Posix from serverConfig's readers, mTLS over certificateReloader
+        let serverTransport = …  // HTTP2ServerTransport.Posix at serverConfig's host and port, mTLS over certificateReloader
         let serverHostname = try serverConfig.requiredString(forKey: "hostname")
         let serverTracing = ServerOTelTracingInterceptor(serverHostname: serverHostname, networkTransportMethod: "tcp")
         let bearerAuthentication = BearerAuthenticationInterceptor(authenticator: authenticator)
         let userSettings = UserSettingsInterceptor()
-        let healthService = HealthService()
-        healthService.provider.updateStatus(.serving, forService: "")
         let server = GRPCServer(
             transport: serverTransport,
-            services: [loanService, healthService],
+            services: [loanService],
             interceptorPipeline: [
                 .apply(serverTracing, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
                 .apply(bearerAuthentication, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
@@ -193,7 +195,7 @@ let workerPostgresClient = PostgresClient(configuration: workerPostgresConfigura
 
 // MARK: - Composition
 let workerDatabase = PostgresDatabase<PostgresLoansWorkerScope>(client: workerPostgresClient, logger: logger)
-let markLoanOverdueUseCase = MarkLoanOverdueUseCase(database: workerDatabase, logger: logger)
+let markLoanOverdueUseCase = MarkLoanOverdueUseCase(database: workerDatabase)
 let identityClient = GRPCIdentityClient(client: identityGRPCClient)
 let catalogClient = GRPCCatalogClient(client: catalogGRPCClient)
 let noticeSender = ResendNoticeSender(…)
@@ -223,7 +225,7 @@ let worker = try TemporalWorker(
 ```
 
 - The root builds each activity container from system use cases and port implementations, here XGRPC's and the provider target's, so no adapter target imports another, and registers the workflows. `activityContainers:` takes each container as its own argument.
-- It sets `gracefulShutdownPeriod` as the **temporal** skill's worker requires, since the SDK's reader leaves it at zero.
+- It sets `gracefulShutdownPeriod` as the **temporal** skill's worker requires.
 - It applies the service's schedules before running its `ServiceGroup` (the **temporal** skill's recurring work).
 - A service with events adds their section, and a service with events and no workflows builds no Temporal client or worker (the **events** skill's worker).
 - The worker builds no server and no authenticator: it serves no RPCs, and the users it acts for are named in workflow inputs.

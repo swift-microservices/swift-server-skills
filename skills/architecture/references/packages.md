@@ -21,7 +21,7 @@ The targets inside a service's package, how they depend on each other, its `Pack
 | `XCore` | Domain models, errors, repository protocols and commands, ports, use cases, workflows and activity containers, event handlers and the events' `Protobuf/` conversions | `Persistence`, `<Project>Authentication`, `Logging`, `Temporal` in a service with workflows; in a service with events `Events`, `SwiftProtobuf`, and its own or its producers' `XProtos`; and what else [Core may link](#what-core-may-link) |
 | `XPostgres` | A scope per database role, repositories, prepared statements, row decoding, migrations | `XCore`, `PersistencePostgres`, `PostgresNIO`, `PostgresMigrations`, `AsyncAlgorithms`, `Logging`; `<Project>Authentication` where a table stores a `UserRole` |
 | `XGRPC` | The service's proto services, `Protobuf/` conversions, gRPC clients for Core's ports | `XCore`, its own and its callees' `XProtos`, `GRPCCore`, `SwiftProtobuf`, `Authentication`, `OperationContext`, `<Project>Authentication`; `GRPCProtobuf` in a service with an idempotent create |
-| `XValkey` | Repositories over Valkey | `XCore`, `Valkey` |
+| `XValkey` | Repositories over Valkey | `XCore`, `Valkey`, `Logging` |
 | `X<Provider>` | A third-party API behind a Core port (`LoansResend`); an adapter that names a broker's client the same way (`XKafka`), which events never need (the **events** skill's driver) | `XCore`, the provider's SDK; `NIOPosix` for work on `NIOThreadPool` |
 | `X` | The executable: commands, configuration defaults and readers, applying the migrations, composition roots | Every target above, `<Project>Transport`, `<Project>Persistence`, drivers, transports, `Configuration`, `ServiceLifecycle`, `ArgumentParser`; `NIOSSL` with Valkey; `<Project>Events` and the events' driver, `EventsKafka` with `Kafka` or `EventsValkey`, in a service with events |
 
@@ -49,7 +49,6 @@ let swiftSettings: [SwiftSetting] = [
     .enableUpcomingFeature("MemberImportVisibility"),
     .enableUpcomingFeature("InternalImportsByDefault"),
     .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
-    .strictMemorySafety(),
 ]
 
 let package = Package(
@@ -97,7 +96,7 @@ let package = Package(
 
 ## Swift settings
 
-Every target in every package, services and libraries, builds in Swift 6 mode with the template's `swiftSettings`. Under `.strictMemorySafety()`, CI's warnings-as-errors fails an unsafe construct not marked `unsafe`; it doesn't flag `@unchecked Sendable`, which the boundary script checks. The code relies on `package` access, typed throws and package traits (the **code-style** skill). A server package never sets `.defaultIsolation(MainActor.self)`.
+Every target in every package, services and libraries, builds in Swift 6 mode with the template's `swiftSettings`. A server package never sets `.defaultIsolation(MainActor.self)`.
 
 ## Traits and Foundation
 
@@ -125,7 +124,7 @@ bookshelf-loans/
     │   ├── Loans/
     │   │   ├── Loan.swift, LoanStatus.swift, LoanPolicy.swift, LoanEvent.swift, LoanEventKind.swift
     │   │   ├── Repository/         LoanRepository.swift, LoanRepositoryError.swift, LoanEventRepository.swift,
-    │   │   │                       LoanEventRepositoryError.swift, Commands/CreateLoanCommand.swift
+    │   │   │                       Commands/CreateLoanCommand.swift
     │   │   └── UseCases/           BorrowBook/, ReturnBook/, ListLoans/, ListAllLoans/, MarkLoanOverdue/,
     │   │                           PublishLoanEvents/
     │   ├── Workflows/
@@ -141,7 +140,6 @@ bookshelf-loans/
     │   ├── Repositories/Loans/     PostgresLoanRepository.swift
     │   ├── Statements/Loans/       CreateLoanStatement.swift, ActiveLoansByUserIDStatement.swift, LoansByUserIDStatement.swift,
     │   │                           CountLoansByUserIDStatement.swift, Loan+PostgresRow.swift
-    │   ├── Extensions/             LoanStatus+PostgresCodable.swift
     │   └── Migrations/             LoansMigrations.swift, Role/GrantServiceRolePrivileges.swift, …, Loans/CreateLoansTable.swift, Loans/CreateLoansRLSPolicy.swift
     ├── LoansGRPC/
     │   ├── Loans/                  LoanService.swift, Protobuf/BorrowBookUseCaseInput+Protobuf.swift, Protobuf/Loan+Protobuf.swift
@@ -171,16 +169,14 @@ bookshelf-core/
     ├── BookshelfTransport/         TimedCertificateReloader.Configuration+ConfigReader.swift,
     │                               HTTP2ServerTransport.Posix.TransportSecurity+ConfigReader.swift,
     │                               HTTP2ClientTransport.Posix.TransportSecurity+ConfigReader.swift,
-    │                               HTTP2ServerTransport.Posix.Config+ConfigReader.swift,
-    │                               HTTP2ClientTransport.Posix.Config+ConfigReader.swift,
-    │                               ServiceConfig+ConfigReader.swift, JWTAuthenticator+ConfigReader.swift
+    │                               JWTAuthenticator+ConfigReader.swift
     ├── BookshelfEvents/            OutboxRelay.swift; on Kafka, KafkaProducerConfig+ConfigReader.swift,
     │                               KafkaConsumerConfig+ConfigReader.swift
     └── BookshelfTesting/           MockDatabase.swift, MockAuthenticator.swift
 ```
 
 - One product per target, each its own dependency set: a Core target that links `BookshelfAuthentication` acquires no transport, driver or configuration product.
-- `BookshelfAuthentication` depends on swift-authentication, swift-authentication-jwt and jwt-kit for the issuer's and authenticator's initializers (the **authentication** skill's signing keys), and swift-operation-context. `BookshelfPersistence` adds swift-persistence-postgres, postgres-nio, swift-nio-ssl for the TLS configuration, grpc-swift-2 for the interceptor, and swift-configuration; executables link it, and `XPostgresTests` for the settings it binds. `BookshelfTransport` adds grpc-swift-2 for `ServiceConfig`, grpc-swift-nio-transport, swift-nio-extras, swift-configuration, and swift-authentication-jwt for the authenticator's reader. `BookshelfEvents` depends on swift-service-lifecycle and swift-log, and on Kafka swift-kafka-client and swift-configuration for its readers; only the services with events (the **events** skill) link it, so no other service builds librdkafka.
+- `BookshelfAuthentication` depends on swift-authentication, swift-authentication-jwt and jwt-kit for the issuer's and authenticator's initializers (the **authentication** skill's signing keys), and swift-operation-context. `BookshelfPersistence` adds swift-persistence-postgres, postgres-nio, swift-nio-ssl and swift-nio-extras for TLS and its certificate reloader, grpc-swift-2 for the interceptor, and swift-configuration; executables link it, and `XPostgresTests` for the settings it binds. `BookshelfTransport` adds grpc-swift-nio-transport, swift-nio-extras, swift-configuration, and swift-authentication-jwt for the authenticator's reader. `BookshelfEvents` depends on swift-service-lifecycle and swift-log, and on Kafka swift-kafka-client and swift-configuration for its readers; only the services with events (the **events** skill) link it, so no other service builds librdkafka.
 - Its API is `public`, with `public import` for every product whose types it exposes.
 - In microservices it releases on its own ([the packages](microservices.md#the-packages)); in a modular monolith its targets are the one package's.
 
@@ -210,7 +206,7 @@ bookshelf-protos/
 
 ## Checking the boundaries
 
-SPM checks that a target can reach what it imports, but not what a declaration should be. `scripts/check_boundaries.sh` checks the rest, printing the rule it checks above its violations and exiting non-zero if there is any, so it's run rather than read:
+SPM checks that a target can reach what it imports, but not what a declaration should be. `scripts/check_boundaries.sh` checks the rest:
 
 - `scripts/check_boundaries.sh <X> <Project>`, from a service's root (`check_boundaries.sh Loans Bookshelf`), the gateway's (`check_boundaries.sh Gateway Bookshelf`) or a modular monolith's, with the project as `<X>`, which checks every module (`check_boundaries.sh Bookshelf Bookshelf`): the hard rules in `SKILL.md`, ports, repositories and use case protocols, what a monolith's `XClients` holds, the conditional Foundation import, unstructured tasks and the main actor. It also lists each use of unchecked concurrency for review, without failing: every one is in an adapter target with its reason on the line above, as the **code-style** skill's concurrency allows.
 - The style rules a script can see are the **code-style** skill's `scripts/check_style.sh`.

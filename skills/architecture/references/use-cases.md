@@ -41,7 +41,7 @@ with its error ([errors](models.md#errors)) and the implementation below.
 - `callAsFunction` takes `subject: UserIdentity` first when its RPC requires a caller ([authorization](#authorization)), then `input:` when the request carries values. A use case that needs neither takes neither.
 - It returns a domain model, an array of them, a page of them, or nothing. A result that combines values is a domain type named for what it is (`Session`), never `XUseCaseOutput`.
 - The input is a plain value of what the request carries, with an optional for a value the request may leave out. Wire validity, such as an id that isn't a UUID, is the conversion's to refuse (the **grpc** skill's conversions); business validity is the use case's, as an error case.
-- The implementation is generic over its database, `XUseCase<DatabaseType>` where `DatabaseType: Database` and `DatabaseType.Scope: XUseCaseScope`. It holds its ports as `any Port`, a `Logger`, and a policy when its rules are tunable.
+- The implementation is generic over its database, `XUseCase<DatabaseType>` where `DatabaseType: Database` and `DatabaseType.Scope: XUseCaseScope`. It holds its ports as `any Port` and a policy when its rules are tunable.
 - One that starts a workflow also holds what the **temporal** skill's starting a run names.
 - Its scope protocol lists only what it uses; the **persistence** skill's database roles give the scopes that adopt it.
 - An adapter holds it as `any XUseCaseProtocol` in a property named for the type (`borrowBookUseCase`) and calls it like a function: `try await borrowBookUseCase(subject: subject, input: input)`.
@@ -50,7 +50,7 @@ with its error ([errors](models.md#errors)) and the implementation below.
 
 ```swift
 package import BookshelfAuthentication
-package import Logging
+import Logging
 package import Persistence
 package import Temporal
 …  // FoundationEssentials, imported as the code-style skill's Foundation section shows
@@ -66,15 +66,13 @@ where DatabaseType: Database, DatabaseType.Scope: BorrowBookUseCaseScope {
     private let temporalClient: TemporalClient
     private let taskQueue: String
     private let policy: LoanPolicy
-    private let logger: Logger
 
     package init(
         database: DatabaseType,
         catalogClient: any CatalogClient,
         temporalClient: TemporalClient,
         taskQueue: String,
-        policy: LoanPolicy,
-        logger: Logger
+        policy: LoanPolicy
     ) {
         …
     }
@@ -89,7 +87,7 @@ where DatabaseType: Database, DatabaseType.Scope: BorrowBookUseCaseScope {
 
         do {
             guard let book = try await catalogClient.book(id: input.bookID) else {
-                logger.warning("Borrowing refused: no such book", metadata: ["bookID": "\(input.bookID)"])
+                Logger.current.warning("Borrowing refused: no such book", metadata: ["bookID": "\(input.bookID)"])
                 throw BorrowBookUseCaseError.bookNotFound
             }
 
@@ -111,7 +109,7 @@ where DatabaseType: Database, DatabaseType.Scope: BorrowBookUseCaseScope {
                 // The limit counts the loan just made, so a retry's loan, within the limit when made, passes again.
                 let activeLoans = try await scope.loanRepository.activeLoans(userID: subject.userID)
                 guard activeLoans.count <= policy.maximumActiveLoans else {
-                    logger.warning("Borrowing refused: loan limit reached")
+                    Logger.current.warning("Borrowing refused: loan limit reached")
                     throw BorrowBookUseCaseError.loanLimitReached
                 }
 
@@ -142,23 +140,23 @@ where DatabaseType: Database, DatabaseType.Scope: BorrowBookUseCaseScope {
                 }
             }
 
-            logger.info("Book borrowed", metadata: ["loanID": "\(loan.id)"])
+            Logger.current.info("Book borrowed", metadata: ["loanID": "\(loan.id)"])
             return loan
         } catch let error as BorrowBookUseCaseError {
             throw error
         } catch LoanRepositoryError.alreadyBorrowed {
-            logger.warning("Borrowing refused: the member already has this book")
+            Logger.current.warning("Borrowing refused: the member already has this book")
             throw .alreadyBorrowed
         } catch LoanRepositoryError.idempotencyConflict {
-            logger.warning("Borrowing refused: idempotency key reused for another book")
+            Logger.current.warning("Borrowing refused: idempotency key reused for another book")
             throw .idempotencyConflict
         } catch CatalogClientError.unavailable {
-            logger.warning("Borrowing failed: the catalog is unavailable")
+            Logger.current.warning("Borrowing failed: the catalog is unavailable")
             throw .catalogUnavailable
         } catch is CancellationError {
             throw .unknown
         } catch {
-            logger.error(
+            Logger.current.error(
                 "Borrowing failed: unknown error",
                 metadata: [
                     "bookID": "\(input.bookID)",
@@ -189,7 +187,7 @@ package func callAsFunction(
     input: ListAllLoansUseCaseInput
 ) async throws(ListAllLoansUseCaseError) -> KeyedPage<Loan> {
     guard subject.role == .admin else {
-        logger.warning("Loan list refused: not an administrator")
+        Logger.current.warning("Loan list refused: not an administrator")
         throw .forbidden
     }
 
@@ -200,7 +198,7 @@ package func callAsFunction(
     } catch is CancellationError {
         throw .unknown
     } catch {
-        logger.error("Loan list failed: unknown error", metadata: ["error": "\(error)"])
+        Logger.current.error("Loan list failed: unknown error", metadata: ["error": "\(error)"])
         throw .unknown
     }
 }
@@ -208,7 +206,7 @@ package func callAsFunction(
 
 ## Logging
 
-- Each use case logs through the `Logger` it's built with; what a line never holds is the **observability** skill's logging.
+- What a line never holds is the **observability** skill's logging.
 - Levels: `info` for a completed change, `warning` for a refusal, `error` for `unknown`. Input refused before the `do`, such as an empty idempotency key, throws without a log line, and a read logs nothing, whether it finds its row or not.
 - A refusal is logged where it's thrown, inside the transaction's closure included, so no `catch` exists only to log one. `info` follows the transaction's return: inside the closure the change can still roll back.
 - Messages are short sentences: `Book borrowed`, `Borrowing refused: no such book`, `Borrowing failed: unknown error`.

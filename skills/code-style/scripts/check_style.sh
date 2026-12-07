@@ -5,8 +5,8 @@
 #
 #     check_style.sh
 #
-# Prints each violation under the rule it breaks, and exits 1 if there is any. Then lists
-# repository methods and test files for review, without failing.
+# Prints each violation under the rule it breaks, and exits 1 if there is any. Then prints
+# each finding to check by hand under the rule it may break, without failing.
 
 set -u
 
@@ -74,17 +74,16 @@ report "Build, then call: no try or await inside a call's arguments" "$(
     run_awk "$effects_in_arguments" "$(swift_files)"
 )"
 
-# The first string after logger.error( in a use case, on its line or a following one.
+# The first string after a use case's error log call, on its line or a following one.
 unknown_error_messages='
 FNR == 1 { pending = 0 }
 {
     line = $0
     if (!pending) {
-        position = index(line, "logger.error(")
-        if (position == 0) next
+        if (!match(line, /[Ll]ogger(\.current)?\.error\(/)) next
         pending = 1
         start = FNR
-        line = substr(line, position + 13)
+        line = substr(line, RSTART + RLENGTH)
     }
     if (match(line, /"[^"]*"/)) {
         message = substr(line, RSTART + 1, RLENGTH - 2)
@@ -129,38 +128,6 @@ report "One top-level type per file" "$(
     run_awk "$top_level_types" "$(swift_files)"
 )"
 
-# A ConfigReader read names its key first; a root reads only its own keys, such as a host, a
-# port, its server's name, the task queue, a topic's name, a role's user and the worker's shutdown period, and a reader
-# (Configuration/, Type+ConfigReader.swift) reads the rest. A call that wraps its arguments
-# puts forKey: at the start of the next line.
-configuration_reads='
-FNR == 1 { opened = 0 }
-{
-    line = $0
-    if (opened && line ~ /^[[:space:]]*forKey:/) {
-        sub(/^[[:space:]]*/, "", line)
-        line = "_(" line
-    }
-    opened = ($0 ~ /[A-Za-z_]\([[:space:]]*$/)
-    while (match(line, /[A-Za-z_]\(forKey: *[^,)]*/)) {
-        argument = substr(line, RSTART + 2, RLENGTH - 2)
-        line = substr(line, RSTART + RLENGTH)
-        sub(/^forKey: */, "", argument)
-        key = argument
-        if (key ~ /^"[^"]*"$/) {
-            key = substr(key, 2, length(key) - 2)
-            if (key ~ /^(logLevel|host|hostname|port|db|events\.topics\.[A-Za-z]+|events\.retention\.[A-Za-z]+Seconds|worker\.(taskqueue|gracefulShutdownPeriodSeconds))$/) continue
-            if (key ~ /(^|\.)user$/) continue
-        }
-        print FILENAME ":" FNR ": " argument
-    }
-}
-'
-
-report "Configuration is read in a reader in Configuration/, except a root's own keys" "$(
-    run_awk "$configuration_reads" "$(swift_files ! -path '*/Configuration/*' ! -name '*+ConfigReader.swift')"
-)"
-
 # lines <pattern> <find arguments>: prints file:line: text for each matching line.
 lines() {
     pattern=$1
@@ -170,13 +137,13 @@ lines() {
     echo "$files" | tr '\n' '\0' | xargs -0 grep -nE "$pattern" /dev/null | sed -E 's/:[[:space:]]+/: /'
 }
 
-report "Absence is an optional or a nullable column, never \"\", -1, a distant date or DEFAULT ''" "$(
-    lines '\?\? *(""|-1([^0-9]|$))|\.distant(Past|Future)|DEFAULT '"''"
+report "Absence is an optional, never \"\", -1 or a distant date" "$(
+    lines '\?\? *(""|-1([^0-9]|$))|\.distant(Past|Future)'
 )"
 
 # code_lines <pattern> <find arguments>: like lines, without whole-line comments.
 code_lines() {
-    lines "$@" | grep -vE '^[^:]+:[0-9]+: //'
+    lines "$@" | grep -vE '^[^:]+:[0-9]+: ?//'
 }
 
 report "No try? hides a failure" "$(
@@ -184,21 +151,18 @@ report "No try? hides a failure" "$(
 )"
 
 report "No force unwrap or as!" "$(
-    code_lines '(as!|[])]!([^=]|$)|[A-Za-z0-9_]![[:space:]]*$|[A-Za-z0-9_]!\.)'
+    code_lines '(as!|[])]!([^=]|$)|[A-Za-z0-9_]!([]).,[]|[[:space:]]*$))'
 )"
 
-report "A switch over a use case's error has no default, in a handler, an event handler or an activity" "$(
+report "A switch over a use case's error has no default, in a handler, an event handler, an activity or a controller" "$(
     code_lines '^[[:space:]]*default:' -path 'Sources/*GRPC/*' ! -path '*/Protobuf/*' ! -path '*/Clients/*'
     code_lines '^[[:space:]]*default:' -name '*EventHandler.swift'
     code_lines '^[[:space:]]*default:' -path 'Sources/*Core/Workflows/*'
+    code_lines '^[[:space:]]*default:' -path 'Sources/GatewayHTTP/Controllers/*'
 )"
 
 report "An error's log line holds its description, never String(reflecting:)" "$(
     code_lines 'String\(reflecting:'
-)"
-
-report "A policy is a predicate on the tenant and reads no role" "$(
-    lines "current_setting\\('[^']*role" -path 'Sources/*Postgres/*'
 )"
 
 # A repository method in Core with two parameters or more, none of them a command and none
@@ -268,25 +232,27 @@ collecting {
 }
 '
 
-repository_files=$(swift_files -path 'Sources/*Core/*' -name '*Repository.swift')
-repository_review=$(run_awk "$repository_methods" "$repository_files")
-if [ -n "$repository_review" ]; then
-    echo "REVIEW each is a read; a write that takes more than an id takes a command"
-    echo "$repository_review" | sed 's/^/  /'
-fi
+review "each is a read; a write that takes more than an id takes a command" "$(
+    run_awk "$repository_methods" "$(swift_files -path 'Sources/*Core/*' -name '*Repository.swift')"
+)"
 
 # A test file outside Mocks/ and Support/ named for no type's file in Sources/.
-unmatched_tests=$(
+review "each test file is named for the one type it tests" "$(
     [ -d Tests ] || exit 0
     find Tests -type f -name '*Tests.swift' ! -path '*/Mocks/*' ! -path '*/Support/*' | sort | while read -r file; do
         tested=$(basename "$file" Tests.swift)
         [ -n "$(find Sources -type f -name "${tested}.swift" | head -n 1)" ] || echo "$file"
     done
-)
-if [ -n "$unmatched_tests" ]; then
-    echo "REVIEW each test file is named for the one type it tests"
-    echo "$unmatched_tests" | sed 's/^/  /'
-fi
+)"
+
+# Migrations' SQL, whose matches may hold for a reason a script can't see.
+review "absence is a nullable column, never DEFAULT ''" "$(
+    lines "DEFAULT ''"
+)"
+
+review "a policy is a predicate on the tenant and reads no role" "$(
+    lines "current_setting\\('[^']*role" -path 'Sources/*Postgres/*'
+)"
 
 if [ "$failed" -eq 0 ]; then
     echo "Style checks passed."

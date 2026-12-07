@@ -33,26 +33,28 @@ struct BuildIndexes: AsyncParsableCommand {
         let ownerPostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "owner")
 
         // MARK: - Composition
-        try await PostgresClient.withClient(configuration: ownerPostgresConfiguration, logger: logger) { client in
-            for index in LoansIndexes.all {
-                let validityQuery: PostgresQuery = """
-                    SELECT pg_index.indisvalid
-                    FROM pg_index JOIN pg_class ON pg_class.oid = pg_index.indexrelid
-                    WHERE pg_class.relname = \(index.name)
-                    """
-                let validityRows = try await client.query(validityQuery, logger: logger)
+        try await withLogger(logger) { _ in
+            try await PostgresClient.withClient(configuration: ownerPostgresConfiguration, logger: logger) { client in
+                for index in LoansIndexes.all {
+                    let validityQuery: PostgresQuery = """
+                        SELECT pg_index.indisvalid
+                        FROM pg_index JOIN pg_class ON pg_class.oid = pg_index.indexrelid
+                        WHERE pg_class.relname = \(index.name)
+                        """
+                    let validityRows = try await client.query(validityQuery, logger: logger)
 
-                // An interrupted build leaves an invalid index behind, which IF NOT EXISTS would keep.
-                for try await isValid in validityRows.decode(Bool.self) where !isValid {
-                    let dropSQL = "DROP INDEX CONCURRENTLY IF EXISTS \(index.name)"
-                    let dropQuery = PostgresQuery(unsafeSQL: dropSQL)
-                    try await client.query(dropQuery, logger: logger)
+                    // An interrupted build leaves an invalid index behind, which IF NOT EXISTS would keep.
+                    for try await isValid in validityRows.decode(Bool.self) where !isValid {
+                        let dropSQL = "DROP INDEX CONCURRENTLY IF EXISTS \(index.name)"
+                        let dropQuery = PostgresQuery(unsafeSQL: dropSQL)
+                        try await client.query(dropQuery, logger: logger)
+                    }
+
+                    let createSQL = "CREATE INDEX CONCURRENTLY IF NOT EXISTS \(index.name) \(index.definition)"
+                    let createQuery = PostgresQuery(unsafeSQL: createSQL)
+                    try await client.query(createQuery, logger: logger)
+                    logger.info("Index built", metadata: ["index": "\(index.name)"])
                 }
-
-                let createSQL = "CREATE INDEX CONCURRENTLY IF NOT EXISTS \(index.name) \(index.definition)"
-                let createQuery = PostgresQuery(unsafeSQL: createSQL)
-                try await client.query(createQuery, logger: logger)
-                logger.info("Index built", metadata: ["index": "\(index.name)"])
             }
         }
     }

@@ -73,6 +73,6 @@ extension Bookshelf_Loans_V1_Loan {
 }
 ```
 
-- Into Core, a conversion refuses what the wire allows and the domain doesn't: an id that isn't a UUID, an `…_UNSPECIFIED` or unrecognized enum value, an unset message field the domain needs, such as a `Timestamp` (`hasDueDate`). An unset `optional` field becomes `nil` in the input, and a `nil` going out leaves its field unset.
+- Into Core, a conversion refuses what the wire allows and the domain doesn't: an id that isn't a UUID, an `…_UNSPECIFIED` or unrecognized enum value. An unset `optional` field becomes `nil` in the input, and a `nil` going out leaves its field unset.
 - Out of Core, a conversion is total: every case of a Core enum maps to a proto value in an exhaustive `switch`, and an open set converts through its `rawValue`.
 - Conversions are the only code that sees both a generated type and a Core type.

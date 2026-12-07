@@ -41,10 +41,9 @@ let (kafkaProducer, _) = try KafkaProducer.makeProducer(config: producerConfig)
 let loanEventPublisher = KafkaEventPublisher(producer: kafkaProducer, topic: loanEventsTopic)
 let publishLoanEventsUseCase = PublishLoanEventsUseCase(
     database: workerDatabase,
-    loanEventPublisher: loanEventPublisher,
-    logger: logger
+    loanEventPublisher: loanEventPublisher
 )
-let loanEventRelay = OutboxRelay(logger: logger) {
+let loanEventRelay = OutboxRelay {
     try await publishLoanEventsUseCase()
 }
 
@@ -58,7 +57,7 @@ Catalog's builds a subscriber for the same topic:
 ```swift
 let consumerConfig = try KafkaConsumerConfig(config: kafkaConfig, topic: loanEventsTopic)
 let (loanEventConsumer, loanEventMessages, _) = try KafkaConsumer.makeConsumer(config: consumerConfig)
-let loanEventHandler = LoanEventHandler(recordBookBorrowUseCase: recordBookBorrowUseCase, logger: logger)
+let loanEventHandler = LoanEventHandler(recordBookBorrowUseCase: recordBookBorrowUseCase)
 let loanEventSubscriber = KafkaEventSubscriber(
     consumer: loanEventConsumer,
     messages: loanEventMessages,
@@ -113,14 +112,13 @@ A modular monolith whose every publisher and consumer is one of its modules need
 ```swift
 // MARK: - Events
 let loanEventPublisher = InProcessEventPublisher()
-let loanEventHandler = LoanEventHandler(recordBookBorrowUseCase: recordBookBorrowUseCase, logger: logger)
+let loanEventHandler = LoanEventHandler(recordBookBorrowUseCase: recordBookBorrowUseCase)
 loanEventPublisher.subscribe(loanEventHandler)
 let publishLoanEventsUseCase = PublishLoanEventsUseCase(
     database: loansWorkerDatabase,
-    loanEventPublisher: loanEventPublisher,
-    logger: logger
+    loanEventPublisher: loanEventPublisher
 )
-let loanEventRelay = OutboxRelay(logger: logger) {
+let loanEventRelay = OutboxRelay {
     try await publishLoanEventsUseCase()
 }
 ```

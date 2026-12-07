@@ -7,7 +7,7 @@ description: Secures connections between Swift services. Use when setting up TLS
 
 ## Purpose
 
-Decides who proves what on each hop between a backend's processes, and how: the trust model, mutual TLS against a private certificate authority per environment, each process's certificate and its reloading, `<Project>Transport`'s TLS and mTLS readers, and secrets as mounted files. How each technology's client applies it is that skill's `transport.md`; how users are known and admitted is the **authentication** skill's.
+Decides who proves what on each hop between a backend's processes, and how: the trust model, mutual TLS against a private certificate authority per environment, each process's certificate and its reloading, `<Project>Transport`'s mTLS readers, and secrets as mounted files. How each technology's client applies it is that skill's `transport.md`; how users are known and admitted is the **authentication** skill's.
 
 ## Examples
 
@@ -21,7 +21,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 | Edge to the gateway | TLS between proxies, as the deployment chooses; plain HTTP on the gateway's private interface | Nothing more: the gateway trusts its private network for this hop only |
 | A process to another, in microservices | gRPC over mTLS ([between services](references/mutual-tls.md#between-services)) | Both processes by certificate; the user by the caller's token, or as the request names it |
 | A module to another, in a modular monolith | In process (the **architecture** skill's how modules talk) | Nothing: only the process's own code reaches a module; the user by the token `GatewayHTTP` verified, and each module again over in-process gRPC. `serve` holds every module's logins and the issuer's signing key, where the gateway holds none, so a module's roles confine a mistake, never code running in the process |
-| A process to Temporal | As the plan's answer sets (the **temporal** skill's connecting) | The process, admitted to its own namespace only |
+| A process to Temporal | As the plan's answer sets (the **temporal** skill's connecting) | The process, admitted to its namespace only |
 | A process to Postgres | As the plan's answers set (the **persistence** skill's Postgres logins) | The process, as one of its service's roles |
 | A process to Valkey | TLS, required, against the environment's authority, as its service's ACL user (`authentication.*`; the **persistence** skill's transport) | The server by certificate; the process by its password, admitted to its service's keys only |
 | A worker to Kafka, on the Kafka driver | TLS, required, against the environment's authority, as its service's Kafka user, by SCRAM-SHA-512 (`kafka.authentication.*`; the **events** skill's transport) | The server by certificate; the process by its password, admitted to write its service's topics and read the ones the plan lists for it |
@@ -29,7 +29,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Mutual TLS
 
-Each environment has a private certificate authority. Valkey and Kafka connections are TLS against it, with a password proving the process, and in microservices every gRPC connection between processes is mutual TLS against it ([between services](references/mutual-tls.md#between-services)). Temporal and Postgres connect as the plan's answers set (the **temporal** and **persistence** skills' transport). Each process has a certificate and key, mounted read-only at configured paths, whose DNS names cover the hosts its clients dial and include its identity: `<x>` for the serve process and `<x>-worker` for the worker (`loans`, `loans-worker`).
+Each environment has a private certificate authority. Each process has a certificate and key, mounted read-only at configured paths, whose DNS names cover the hosts its clients dial and include its identity: `<x>` for the serve process and `<x>-worker` for the worker (`loans`, `loans-worker`).
 
 - `<Project>Transport`'s readers build every gRPC transport's mTLS, and a `TimedCertificateReloader` per certificate pair reloads it from disk as the deployment renews it ([the readers](references/mutual-tls.md#the-readers)).
 
@@ -37,11 +37,11 @@ Each environment has a private certificate authority. Valkey and Kafka connectio
 
 - A secret, such as a password, an API key or a private key, reaches the process as a file the deployment mounts, never in an image or a repository.
 - An environment variable holds a secret only on a platform that can deliver it no other way, recorded under the plan's Decisions with the exposure it accepts: `docker inspect` and `/proc/<pid>/environ` show it to anyone who can read the container's configuration.
-- Its configuration key is the file's path, named for the secret with `Path` (`jwt.privateKeyPath`, `resend.apiKeyPath`, `valkey.authentication.passwordPath`), and the reader that needs the secret loads the file (the **configuration** skill). A secret from an environment variable takes the key without `Path` (`jwt.privateKey`), read as a secret. The value never reaches a log line.
+- Its configuration key is the file's path, named for the secret with `Path` (`jwt.privateKeyPath`, `resend.apiKeyPath`, `valkey.authentication.passwordPath`), and the reader that needs the secret loads the file (the **configuration** skill). A secret from an environment variable takes the key without `Path` (`jwt.privateKey`), read as a secret.
 
 ## Troubleshooting
 
-- A server that never bounds a connection's age keeps a renewed certificate out of its long-lived connections (the **grpc** skill's transports).
+- A `TimedCertificateReloader` outside the `ServiceGroup` never reloads, so handshakes fail once the pair it loaded at startup expires ([the readers](references/mutual-tls.md#the-readers)).
 
 ## Prerequisites
 
@@ -63,11 +63,11 @@ Read a reference only when the task reaches its row or a checklist names it.
 | Reference | Read when |
 |---|---|
 | [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
-| [mutual-tls.md](references/mutual-tls.md) | `<Project>Transport`'s TLS and mTLS readers, the certificate reloader and trust roots; what each hop between microservices' processes proves |
+| [mutual-tls.md](references/mutual-tls.md) | `<Project>Transport`'s mTLS readers, the certificate reloader and trust roots; what each hop between microservices' processes proves |
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **executable** skill's Add the executable runs Secure a process, as does a new process or a change to what one presents; the **architecture** skill's Start a project, the **delivery** skill's Prepare for production and each skill's transport lines name this skill. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **executable** skill's Add the executable runs Secure a process, as does a new process or a change to what one presents; the **architecture** skill's Start a project, the **delivery** skill's Prepare for production and each skill's transport lines name this skill. The `.md` files a checklist names are in `references/`.
 
 | Checklist | When |
 |---|---|

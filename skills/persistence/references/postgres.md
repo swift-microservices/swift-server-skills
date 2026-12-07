@@ -2,7 +2,6 @@
 
 The Postgres adapter, database roles and row-level security, and migrations.
 
-This file gives the shapes: the roles, how the caller is bound, scopes, repositories, statements, pages and where migrations live.
 
 ## Contents
 - The Postgres target
@@ -16,7 +15,7 @@ This file gives the shapes: the roles, how the caller is bound, scopes, reposito
 
 ## The Postgres target
 
-XPostgres implements Core's repositories over swift-persistence-postgres and PostgresNIO. Folders are as the **architecture** skill's folders give them. Scopes, `Extensions/` and migrations are `package`; repositories and statements are internal, since only scopes build them.
+XPostgres implements Core's repositories over swift-persistence-postgres and PostgresNIO. Folders are as the **architecture** skill's folders give them. Scopes and migrations are `package`; repositories and statements are internal, since only scopes build them.
 
 ## Database roles
 
@@ -50,13 +49,13 @@ package struct PostgresLoansScope:
     package let loanRepository: any LoanRepository
 
     package init(connection: PostgresConnection, logger: Logger) {
-        self.loanRepository = PostgresLoanRepository(connection: connection, logger: logger)
+        self.loanRepository = PostgresLoanRepository(connection: connection)
     }
 }
 ```
 
 - A scope adopts exactly the scope protocols of the use cases that may run as its role. `PostgresLoansInternalScope` adopts `ListAllLoansUseCaseScope`; `PostgresLoansWorkerScope` adopts `MarkLoanOverdueUseCaseScope`. Composing `ListAllLoansUseCase` on the tenant database then fails to compile, so which role a use case runs as is checked by the compiler.
-- Several scopes hold the same repository types; each is built on its own role's connection.
+- Several scopes hold the same repository types; each is built over its own role's connection alone.
 
 ## Row-level security
 
@@ -129,11 +128,10 @@ CREATE POLICY organization_isolation ON loans FOR SELECT
 ```swift
 struct PostgresLoanRepository: LoanRepository {
     let connection: PostgresConnection
-    let logger: Logger
 
     func activeLoans(userID: UUID) async throws -> [Loan] {
         let statement = ActiveLoansByUserIDStatement(userID: userID)
-        let rows = try await connection.execute(statement, logger: logger)
+        let rows = try await connection.execute(statement, logger: Logger.current)
         return try await Array(rows)
     }
 
@@ -170,6 +168,7 @@ struct CreateLoanStatement: PostgresPreparedStatement {
 
 - Every query is a prepared statement with bindings; SQL is never built by interpolating values.
 - A statement lists its columns, in the order `Model+PostgresRow.swift` decodes them as one tuple (`row.decode((UUID, UUID, …).self)`).
+- A Core enum or validated value is bound and decoded as its raw value: the statement binds `command.status.rawValue`, and `Model+PostgresRow.swift` builds `LoanStatus(rawValue:)` from the decoded `String`, throwing `PostgresDecodingError.Code.failure` for a value the type refuses, which propagates like a driver's error (the **architecture** skill's errors). It's what PostgresNIO stores for an enum conforming to `PostgresCodable`, without Core's type conforming.
 - An idempotent create is one statement. Its key is unique with its owner, as the constraint `<table>_idempotency_key_key` (`UNIQUE (user_id, idempotency_key)`), and its insert ends `ON CONFLICT ON CONSTRAINT <table>_idempotency_key_key DO UPDATE SET idempotency_key = EXCLUDED.idempotency_key WHERE` the stored values match the request's, then `RETURNING` the row. A retry gets back the row its first request created; a key reused for another request returns no row, which the repository throws as `LoanRepositoryError.idempotencyConflict`. The no-op `SET` is what makes the existing row come back, which `DO NOTHING` doesn't return.
 - A rule over a count no constraint can state, such as the loan limit, takes a transaction-scoped advisory lock on what it counts, and nothing else takes one: `lockLoans(userID:)` runs `SELECT pg_advisory_xact_lock(hashtextextended('loans:' || $1::text, 0))`. The key starts with what it guards, so locks on different things for the same id don't wait on each other.
 - Any other unique violation the use case acts on is mapped by constraint name: `catch let error as PSQLError where error.serverInfo?[.sqlState] == "23505"`, then a `switch` on `error.serverInfo?[.constraintName]` that throws the repository's case or rethrows.
@@ -177,13 +176,13 @@ struct CreateLoanStatement: PostgresPreparedStatement {
 - A state transition is one statement whose `WHERE` names the states the row may leave: `UPDATE loans SET status = 'returned' WHERE id = $1 AND status <> 'returned' RETURNING …`. No row back means the row isn't in a state it may leave, such as a loan another transaction returned first, and the repository returns `nil` (`markReturned(id:) -> Loan?`). The method or command names only the destination; a read, a decision in Swift and an unconditional write never stand in for it.
 - The `WHERE` names the source states, never the destination, so a repeat of the same transition finds no row. A transition that a stored value guards names that value too: `markOverdue(id:)` runs `UPDATE loans SET status = 'overdue' WHERE id = $1 AND status = 'active' AND due_date <= now() RETURNING …`, so a loan extended after its run woke stays active.
 - A transition that also writes other columns, or that returns the row to a state it may leave again, keeps each of those writes repeat-safe on its own: it sets a value, never adds to one.
-- A write that returns its row takes the first of `RETURNING`'s rows. A stored value its type refuses to decode throws the decoding error, which propagates like a driver's (the **architecture** skill's errors).
+- A write that returns its row takes the first of `RETURNING`'s rows.
 - A delete is conditional like any transition: its `WHERE` names the row and, on a role that sees every row, its tenant, and it returns the deleted row or `nil`. A read, an ownership check in Swift and a delete by id never stand in for it.
 - Ids default in the database (`uuidv7()` on Postgres 18 and later), as do creation and update dates; commands carry neither.
 
 ## Paged statements
 
-A page by page number is two statements on the transaction's connection, the page and the count (the **grpc** skill's lists and pages):
+A list pages the way the plan answers: by page number, the default, or by key (the **grpc** skill's lists and pages). A page by page number is two statements on the transaction's connection, the page and the count:
 
 ```swift
 struct LoansByUserIDStatement: PostgresPreparedStatement {
@@ -202,8 +201,8 @@ struct LoansByUserIDStatement: PostgresPreparedStatement {
 - `CountLoansByUserIDStatement` is `SELECT count(*) FROM loans WHERE user_id = $1`, decoding an `Int`. The repository runs both and returns `Page(items:page:pageSize:totalCount:)`.
 - A page by key reads one row more than the page size, so the repository knows whether another page follows: `WHERE id < COALESCE($1, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid) ORDER BY id DESC LIMIT $2 + 1`, the greatest UUID standing for no token, never `$1 IS NULL OR id < $1`. It returns `KeyedPage(items:nextPageToken:)` without the extra row and, when that row came back, the last kept item's id as the token.
 - Both order by `id DESC`, and the statement, not Swift, turns a page number into an offset.
-- Each column a policy or a list's `WHERE` filters on leads an index, with `id` after it when the list orders by it, so a page and its policy read only the rows they need: `loans` has `(user_id, id DESC)` for `tenant_isolation` and `ListLoans`, and `(branch_id, id DESC)` for `organization_isolation`. The table's migration creates it, or `build-indexes` once the table holds rows ([migrations](#migrations)).
-- A list with an order of its own, such as a book's loans by due date, pages by number and orders by its columns, then `id`, so the order is total. An order the client chooses is a Core enum the statement maps to a fixed `ORDER BY` with a `CASE` over the bound raw value; a column name is never interpolated.
+- Each column a policy or a list's `WHERE` filters on leads an index, with `id` after it when the list orders by it, so a page and its policy read only the rows they need: `loans` has `(user_id, id DESC)` for `tenant_isolation` and `ListLoans`, and `(branch_id, id DESC)` for `organization_isolation`. Its table's migration or `build-indexes` creates it ([migrations](#migrations)).
+- A list with an order of its own, such as a book's loans by due date, orders by its columns, then `id`, so the order is total. An order the client chooses is a Core enum the statement maps to a fixed `ORDER BY` with a `CASE` over the bound raw value; a column name is never interpolated.
 - A read with more than two or three filters takes them as one value, `<Resource>Query` (the **architecture** skill's folders). A search's predicate uses the operator its index serves, and its threshold is the policy's.
 
 ## Migrations

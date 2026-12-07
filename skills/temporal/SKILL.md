@@ -7,7 +7,7 @@ description: Runs durable work on Temporal in a Swift server. Use when adding a 
 
 ## Purpose
 
-Decides how durable work runs on Temporal: when work is a workflow, how workflows and activities read, how a use case starts and reaches a run, retries and heartbeats, cancellation, long-lived runs, changing a workflow, recurring work, and how the client and the worker connect. Where Temporal sits in a service's targets is the **architecture** skill's, and the worker's composition root the **executable** skill's.
+Decides how durable work runs on Temporal: when work is a workflow, how workflows and activities read, how a use case starts and reaches a run, retries and heartbeats, cancellation, long-lived runs, changing a workflow, recurring work, and how the client and worker connect. Where Temporal sits in a service's targets is the **architecture** skill's, and the worker's composition root the **executable** skill's.
 
 ## Examples
 
@@ -20,15 +20,14 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 | Workflow, activity container | `<Process>Workflow`, `<Process>Activities`; a container an activity several workflows share is named for its step, `<Step>Activities`; activities are verbs, inputs `<Activity>Input` | `LoanWorkflow`, `LoanActivities.markOverdue(input:)`, `MarkOverdueInput` |
 | A use case's Temporal properties | `temporalClient`, `taskQueue` | `private let temporalClient: TemporalClient` |
 | Signals, queries, updates | Verbs for signals and updates, noun phrases for queries | `currentState(input:)` |
-| Workflow id, task queue, Temporal namespace | `<x>-<workflow>-<id>`; `x`; its package's name | `loans-loan-0193…`; `loans`; `bookshelf-loans` |
+| Workflow id, task queue, namespace | `<x>-<workflow>-<id>`; `x`; `<project>-<environment>` | `loans-loan-0193…`; `loans`; `bookshelf-production` |
 | Schedule id, scheduled workflow | `<x>-<process>`; `<Process>Workflow` | `loans-send-due-reminders`; `SendDueRemindersWorkflow` |
-| Named activity options | The kind of step, never where it's used | `ActivityOptions.database`, `.notification` |
+| Named activity options | The kind of step | `ActivityOptions.database`, `.notification` |
 
 ## Troubleshooting
 
 - Temporal checks `Codable` only at run time: every workflow and activity payload, and each type it holds, is `Codable, Sendable` ([workflows](references/workflows.md#a-workflow)).
-- Workflow code is replayed: the clock, `UUID()`, randomness, `Task.sleep(for:)` or any I/O breaks it ([determinism](references/workflows.md#determinism)).
-- Iterating a `Dictionary` or a `Set` in a workflow takes another order in another process, so a replay on another worker issues other commands ([determinism](references/workflows.md#determinism)).
+- Workflow code is replayed: the clock, `UUID()`, randomness, `Task.sleep(for:)`, any I/O or iterating a `Dictionary` or a `Set` breaks it ([determinism](references/workflows.md#determinism)).
 - An activity that never heartbeats can't learn it was cancelled, and runs to its end ([heartbeats and cancellation](references/activities.md#heartbeats-and-cancellation)).
 - The worker's `gracefulShutdownPeriod` defaults to zero, so every deploy cancels in-flight activities and repeats their effects ([the worker](references/transport.md#the-worker)).
 
@@ -58,7 +57,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The `.md` files a checklist names are in `references/`.
 
 | Checklist | When |
 |---|---|
