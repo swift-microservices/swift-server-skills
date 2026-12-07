@@ -26,7 +26,7 @@ package struct GrantServiceRolePrivileges: DatabaseMigration {
 
         for sql in statements {
             let query = PostgresQuery(unsafeSQL: sql)
-            try await connection.query(query, logger: logger)
+            try await connection.query(query, logger: Logger.current)
         }
     }
 
@@ -43,7 +43,7 @@ package struct GrantServiceRolePrivileges: DatabaseMigration {
 
         for sql in statements {
             let query = PostgresQuery(unsafeSQL: sql)
-            try await connection.query(query, logger: logger)
+            try await connection.query(query, logger: Logger.current)
         }
     }
 }

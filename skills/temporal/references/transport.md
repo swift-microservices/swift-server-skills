@@ -29,7 +29,9 @@ With mTLS, the process presents a pair under `temporal.tls`, reloaded like the p
 
 ```swift
 let temporalTLSConfig = temporalConfig.scoped(to: "tls")
-let temporalReloaderConfiguration = try TimedCertificateReloader.Configuration(config: temporalTLSConfig)
+var temporalReloaderConfiguration = try TimedCertificateReloader.Configuration(config: temporalTLSConfig)
+temporalReloaderConfiguration.logger = logger
+temporalReloaderConfiguration.onCertificateLoadFailed = { … }  // logs a warning
 let temporalReloader = try TimedCertificateReloader.makeReloaderValidatingSources(
     configuration: temporalReloaderConfiguration
 )

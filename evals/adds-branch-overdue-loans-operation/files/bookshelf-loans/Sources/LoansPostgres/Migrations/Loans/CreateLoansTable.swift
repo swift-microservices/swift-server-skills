@@ -21,18 +21,18 @@ package struct CreateLoansTable: DatabaseMigration {
                 CONSTRAINT loans_idempotency_key_key UNIQUE (user_id, idempotency_key)
             )
             """,
-            logger: logger
+            logger: Logger.current
         )
         try await connection.query(
             """
             CREATE UNIQUE INDEX loans_active_user_id_book_id_key ON loans (user_id, book_id)
             WHERE status <> 'returned'
             """,
-            logger: logger
+            logger: Logger.current
         )
     }
 
     package func revert(connection: PostgresConnection, logger: Logger) async throws {
-        try await connection.query("DROP TABLE IF EXISTS loans", logger: logger)
+        try await connection.query("DROP TABLE IF EXISTS loans", logger: Logger.current)
     }
 }
