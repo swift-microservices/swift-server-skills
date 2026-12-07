@@ -28,12 +28,12 @@ struct BuildIndexes: AsyncParsableCommand {
         }
         let logger = Logger(label: "bookshelf-loans")
 
-        // MARK: - Infrastructure
-        let postgresConfig = config.scoped(to: "postgres")
-        let ownerPostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "owner")
-
-        // MARK: - Composition
         try await withLogger(logger) { _ in
+            // MARK: - Infrastructure
+            let postgresConfig = config.scoped(to: "postgres")
+            let ownerPostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "owner")
+
+            // MARK: - Composition
             try await PostgresClient.withClient(configuration: ownerPostgresConfiguration, logger: logger) { client in
                 for index in LoansIndexes.all {
                     let validityQuery: PostgresQuery = """

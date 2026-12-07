@@ -49,12 +49,12 @@ struct Migrate: AsyncParsableCommand {
         // MARK: - Logging
         …  // LoggingSystem.bootstrap over StreamLogHandler at logLevel, then the logger
 
-        // MARK: - Infrastructure
-        let postgresConfig = config.scoped(to: "postgres")
-        let ownerPostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "owner")
-
-        // MARK: - Composition
         try await withLogger(logger) { _ in
+            // MARK: - Infrastructure
+            let postgresConfig = config.scoped(to: "postgres")
+            let ownerPostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "owner")
+
+            // MARK: - Composition
             try await PostgresClient.withClient(configuration: ownerPostgresConfiguration, logger: logger) { client in
                 let migrations = Migrations(client: client, …)
                 try await migrations.apply()
@@ -91,92 +91,92 @@ struct Serve: AsyncParsableCommand {
         let observability = try OTel.bootstrap(configuration: otelConfiguration)
         let logger = Logger(label: "bookshelf-loans")
 
-        // MARK: - Infrastructure
-        let tlsConfig = config.scoped(to: "tls")
-        var certificateReloaderConfiguration = try TimedCertificateReloader.Configuration(config: tlsConfig)
-        certificateReloaderConfiguration.logger = logger
-        certificateReloaderConfiguration.onCertificateLoadFailed = { … }  // logs a warning
-        let certificateReloader = try TimedCertificateReloader.makeReloaderValidatingSources(
-            configuration: certificateReloaderConfiguration
-        )
-        let clientSecurity: HTTP2ClientTransport.Posix.TransportSecurity = try .mTLS(
-            config: tlsConfig,
-            certificateReloader: certificateReloader
-        )
-
-        let postgresConfig = config.scoped(to: "postgres")
-        let servicePostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "service")
-        let postgresClient = PostgresClient(configuration: servicePostgresConfiguration, backgroundLogger: logger)
-        …  // internalPostgresClient the same way, for the role "internal"
-
-        let catalogConfig = config.scoped(to: "grpc.catalog")
-        let catalogTransport = …  // HTTP2ClientTransport.Posix at catalogConfig's host and port, over clientSecurity, balancing .roundRobin
-        let catalogGRPCClient = …  // GRPCClient over catalogTransport, ClientOTelTracingInterceptor first
-
-        let jwtConfig = config.scoped(to: "jwt")
-        let authenticator = try await JWTAuthenticator<UserIdentity>(config: jwtConfig)
-
-        let temporalConfig = config.scoped(to: "temporal")
-        let temporalClientConfiguration = try TemporalClient.Configuration(configReader: temporalConfig)
-        let temporalClient = …  // at temporal.host and temporal.port, secured as the plan's answer sets
-
-        // MARK: - Composition
-        // The caller's own loans run on the tenant database, where the policy confines each
-        // transaction to the caller; administrators' reads, which bind no caller, run on the
-        // internal one.
-        let database = PostgresDatabase<PostgresLoansScope>(client: postgresClient, logger: logger)
-        let internalDatabase = PostgresDatabase<PostgresLoansInternalScope>(
-            client: internalPostgresClient,
-            logger: logger
-        )
-        let catalogClient = GRPCCatalogClient(client: catalogGRPCClient)
-        let taskQueue = try temporalConfig.requiredString(forKey: "worker.taskqueue")
-        let loansConfig = config.scoped(to: "loans")
-        let policy = try LoanPolicy(config: loansConfig)
-
-        let borrowBookUseCase = BorrowBookUseCase(
-            database: database,
-            catalogClient: catalogClient,
-            temporalClient: temporalClient,
-            taskQueue: taskQueue,
-            policy: policy
-        )
-        let listAllLoansUseCase = ListAllLoansUseCase(database: internalDatabase)
-        …  // every other use case the same way, on its audience's database
-        let loanService = …  // LoanService over every use case above, by name
-
-        // MARK: - gRPC
-        let serverConfig = config.scoped(to: "grpc.server")
-        let serverTransport = …  // HTTP2ServerTransport.Posix at serverConfig's host and port, mTLS over certificateReloader
-        let serverHostname = try serverConfig.requiredString(forKey: "hostname")
-        let serverTracing = ServerOTelTracingInterceptor(serverHostname: serverHostname, networkTransportMethod: "tcp")
-        let bearerAuthentication = BearerAuthenticationInterceptor(authenticator: authenticator)
-        let userSettings = UserSettingsInterceptor()
-        let server = GRPCServer(
-            transport: serverTransport,
-            services: [loanService],
-            interceptorPipeline: [
-                .apply(serverTracing, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
-                .apply(bearerAuthentication, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
-                .apply(userSettings, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
-            ]
-        )
-
-        // MARK: - Lifecycle
-        let serviceGroup = ServiceGroup(
-            services: [
-                observability,
-                certificateReloader,
-                postgresClient,
-                internalPostgresClient,
-                catalogGRPCClient,
-                temporalClient,
-                server,
-            ],
-            gracefulShutdownSignals: [.sigterm, .sigint],
-            logger: logger
-        )
         try await withLogger(logger) { _ in
+            // MARK: - Infrastructure
+            let tlsConfig = config.scoped(to: "tls")
+            var certificateReloaderConfiguration = try TimedCertificateReloader.Configuration(config: tlsConfig)
+            certificateReloaderConfiguration.logger = logger
+            certificateReloaderConfiguration.onCertificateLoadFailed = { … }  // logs a warning
+            let certificateReloader = try TimedCertificateReloader.makeReloaderValidatingSources(
+                configuration: certificateReloaderConfiguration
+            )
+            let clientSecurity: HTTP2ClientTransport.Posix.TransportSecurity = try .mTLS(
+                config: tlsConfig,
+                certificateReloader: certificateReloader
+            )
+
+            let postgresConfig = config.scoped(to: "postgres")
+            let servicePostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "service")
+            let postgresClient = PostgresClient(configuration: servicePostgresConfiguration, backgroundLogger: logger)
+            …  // internalPostgresClient the same way, for the role "internal"
+
+            let catalogConfig = config.scoped(to: "grpc.catalog")
+            let catalogTransport = …  // HTTP2ClientTransport.Posix at catalogConfig's host and port, over clientSecurity, balancing .roundRobin
+            let catalogGRPCClient = …  // GRPCClient over catalogTransport, ClientOTelTracingInterceptor first
+
+            let jwtConfig = config.scoped(to: "jwt")
+            let authenticator = try await JWTAuthenticator<UserIdentity>(config: jwtConfig)
+
+            let temporalConfig = config.scoped(to: "temporal")
+            let temporalClientConfiguration = try TemporalClient.Configuration(configReader: temporalConfig)
+            let temporalClient = …  // at temporal.host and temporal.port, secured as the plan's answer sets
+
+            // MARK: - Composition
+            // The caller's own loans run on the tenant database, where the policy confines each
+            // transaction to the caller; administrators' reads, which bind no caller, run on the
+            // internal one.
+            let database = PostgresDatabase<PostgresLoansScope>(client: postgresClient, logger: logger)
+            let internalDatabase = PostgresDatabase<PostgresLoansInternalScope>(
+                client: internalPostgresClient,
+                logger: logger
+            )
+            let catalogClient = GRPCCatalogClient(client: catalogGRPCClient)
+            let taskQueue = try temporalConfig.requiredString(forKey: "worker.taskqueue")
+            let loansConfig = config.scoped(to: "loans")
+            let policy = try LoanPolicy(config: loansConfig)
+
+            let borrowBookUseCase = BorrowBookUseCase(
+                database: database,
+                catalogClient: catalogClient,
+                temporalClient: temporalClient,
+                taskQueue: taskQueue,
+                policy: policy
+            )
+            let listAllLoansUseCase = ListAllLoansUseCase(database: internalDatabase)
+            …  // every other use case the same way, on its audience's database
+            let loanService = …  // LoanService over every use case above, by name
+
+            // MARK: - gRPC
+            let serverConfig = config.scoped(to: "grpc.server")
+            let serverTransport = …  // HTTP2ServerTransport.Posix at serverConfig's host and port, mTLS over certificateReloader
+            let serverHostname = try serverConfig.requiredString(forKey: "hostname")
+            let serverTracing = ServerOTelTracingInterceptor(serverHostname: serverHostname, networkTransportMethod: "tcp")
+            let bearerAuthentication = BearerAuthenticationInterceptor(authenticator: authenticator)
+            let userSettings = UserSettingsInterceptor()
+            let server = GRPCServer(
+                transport: serverTransport,
+                services: [loanService],
+                interceptorPipeline: [
+                    .apply(serverTracing, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
+                    .apply(bearerAuthentication, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
+                    .apply(userSettings, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
+                ]
+            )
+
+            // MARK: - Lifecycle
+            let serviceGroup = ServiceGroup(
+                services: [
+                    observability,
+                    certificateReloader,
+                    postgresClient,
+                    internalPostgresClient,
+                    catalogGRPCClient,
+                    temporalClient,
+                    server,
+                ],
+                gracefulShutdownSignals: [.sigterm, .sigint],
+                logger: logger
+            )
             try await serviceGroup.run()
         }
     }

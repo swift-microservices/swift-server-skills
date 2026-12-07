@@ -25,7 +25,7 @@ swift-otel is the backend of swift-log, swift-metrics and swift-distributed-trac
 
 - Each record carries its trace and span ids, so a line is found from its request's trace.
 - The label is `<project>-<x>` for a serve process, `<project>-<x>-worker` for its worker and `<project>-gateway` for the gateway (`bookshelf-loans-worker`). A modular monolith's are `<project>` and `<project>-worker`.
-- Each root binds its `logger` with `withLogger(logger)` around the work it runs, such as the group's run, and passes it to each library initializer that takes one. Everything below reads `Logger.current` and takes no `logger:` parameter, and nothing creates a logger of its own.
+- Each root builds and runs everything after its `logger` inside `withLogger(logger) { _ in … }`, since several libraries read `Logger.current` as they're built, and passes `logger` to each library initializer that takes one. Everything below reads `Logger.current` and takes no `logger:` parameter; a library call that takes a logger gets `Logger.current`.
 - A boundary whose work is about one subject, such as an event handler's loan, adds that id once with `withLogger(mergingMetadata:)` around its use case call (the **events** skill's consumers).
 - Metadata keys are lowerCamelCase: `loanID`, `userID`, `error`.
 - Never logged: tokens, passwords, secrets and their digests, email addresses, names, request bodies.
