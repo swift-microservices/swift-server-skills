@@ -87,9 +87,9 @@ service LoanService {
 - The file and package are named as [naming](../SKILL.md#naming) gives them. Generated types take the package as a prefix: `Bookshelf_Loans_V1_Loan`, `Bookshelf_Loans_V1_LoanService`.
 - Comments in the contract say who calls each group of RPCs and what a request may name.
 - Fields are snake_case. An enum's values carry its name as a prefix, and value 0 is `…_UNSPECIFIED`, which a receiver refuses.
-- Ids are UUID strings, lowercase as the **code-style** skill's types and values give them; instants `google.protobuf.Timestamp`, nothing `google.protobuf.Empty`. A scalar the domain may lack is `optional` (`optional string email`), read with its `has…` property; an empty string never stands for absence. Only a closed set is a proto enum; an open set, such as `UserRole`, is its raw `string`.
-- A field number is never reused or renumbered; a removed field's number and name are `reserved`. An incompatible change is a new `v2` package beside `v1` until no caller uses `v1`. Before a contract's first deploy it changes in place, with no `v2`, as a major release of `<project>-protos`.
-- Contracts release before the services that implement or call them (the **architecture** skill's project's core package). A service that serves a new RPC or field deploys before any caller or gateway route that uses it, and never removes an RPC a deployed caller still uses.
+- Ids are UUID strings, lowercase as the **code-style** skill's types and values give them; instants `google.protobuf.Timestamp`, nothing `google.protobuf.Empty`. A scalar the domain may lack is `optional` (`optional string email`), read with its `has…` property. A closed set is a proto enum; an open set, such as `UserRole`, is its raw `string`.
+- A field keeps its number for good, a new field takes a new number, and a removed field's number and name are `reserved`. An incompatible change is a new `v2` package beside `v1` until no caller uses `v1`. Before a contract's first deploy it changes in place, as a major release of `<project>-protos`.
+- Contracts release before the services that implement or call them (the **architecture** skill's packages). A service that serves a new RPC or field deploys before any caller or gateway route that uses it, and removes an RPC only once no deployed caller uses it.
 
 ## A service's gRPC services
 
@@ -142,7 +142,8 @@ package struct LoanService: Bookshelf_Loans_V1_LoanService.SimpleServiceProtocol
 }
 ```
 
-- `SimpleServiceProtocol` gives each handler its messages; `ServiceProtocol` is only for a handler that reads request metadata or sets response metadata. A response-streaming handler runs after the interceptors have returned, so nothing they bound is visible in it: an RPC that needs the caller or the tenant answers with one message.
+- A handler takes and returns its messages through `SimpleServiceProtocol`; one that reads request metadata or sets response metadata uses `ServiceProtocol`.
+- An RPC that needs the caller or the tenant answers with one message, since a response-streaming handler runs after the interceptors have returned and sees nothing they bound.
 - `XService` and `XInternalService` are separate structs ([an internal service](#an-internal-service)).
 - The service holds use cases only.
 - A role's RPCs get a `// MARK: -` of their own, as the contract groups them (`// MARK: - Librarians`); the role itself is the use case's to check (the **architecture** skill's authorization).
@@ -181,13 +182,13 @@ package struct BookInternalService: Bookshelf_Catalog_V1_BookInternalService.Sim
 }
 ```
 
-- A handler requires no caller: no bearer or settings interceptor runs on its descriptor ([interceptors](transport.md#interceptors)).
-- Its use cases take no `subject:`. One that acts for a user takes the user's id in its input, as Identity's `GetMember` takes `user_id` (the **architecture** skill's authorization).
+- A handler requires no caller ([interceptors](transport.md#interceptors)).
+- A request names the user it acts for, as Identity's `GetMember` takes `user_id` (the **architecture** skill's authorization).
 - The server registers it beside `XService`: `services: [bookService, bookInternalService]`.
 
 ## Lists and pages
 
-The plan asks how the backend's lists page: by page number, the default, or by key. Every paged list in a backend pages that way, except one with an order of its own, which pages by number, since a key names a place in id order. A list that can grow large pages from its first version, since paging added later silently cuts old clients' lists short; one a rule keeps small, such as a member's active loans, comes back whole. A paged list reads newest first by id, which `uuidv7()` orders by creation. Bookshelf's examples show both shapes:
+The plan asks how the backend's lists page: by page number, the default, or by key. Every paged list in a backend pages that way, except one with an order of its own, which pages by number, since a key names a place in id order. A list that can grow large pages from its first version; one a rule keeps small, such as a member's active loans, comes back whole. A paged list reads newest first by id, which `uuidv7()` orders by creation. Bookshelf's examples show both shapes:
 
 | Paging | Request | Response metadata | Repository read |
 |---|---|---|---|
@@ -195,7 +196,7 @@ The plan asks how the backend's lists page: by page number, the default, or by k
 | By key (`ListAllLoans`) | `page_size`, `page_token` | `next_page_token`, empty after the last page | `loans(pageToken:pageSize:)` → `KeyedPage<Loan>` |
 
 - By page number, pages count from 1.
-- By key, the token is the page's last id, opaque to clients. A page carries a token only when another page follows.
+- By key, the token is the page's last id, opaque to clients.
 - `page_size` 0 asks for the service's default and more than its maximum gets the maximum, both constants in `PageSize.swift` (the **architecture** skill's folders); `page` 0, a field the client left out, asks for the first page. A negative size or page, or a token that isn't a UUID, is `invalidArgument`.
 - A list the client orders reads `order_by` into a Core enum in its conversion, and the statement maps the enum (the **persistence** skill's paged statements).
 - The input carries what the repository's read takes, the use case returns the repository's page, and the response conversion copies its metadata (the **persistence** skill's paged statements):
@@ -238,4 +239,4 @@ extension Bookshelf_Loans_V1_ListAllLoansResponse {
 
 A refusal that turns on who the caller is, such as approving a request the caller made, is `permissionDenied` even when it reads the resource; one that turns on the resource's state alone is `failedPrecondition`. A missing caller is `unauthenticated`, from `requireUser()`. A message is one sentence for the client, ending in a period, naming nothing internal.
 
-A case with an `ErrorInfo` reason throws grpc-swift-protobuf's `GoogleRPCStatus`, its detail `.errorInfo(reason:domain:)` in the project's domain, `bookshelf`, as AIP-193's richer error model gives it ([a handler](handlers.md#a-handler)): the gateway answers the reason with an HTTP status no code carries (the **hummingbird** skill's errors).
+A case with an `ErrorInfo` reason throws grpc-swift-protobuf's `GoogleRPCStatus` with the detail `.errorInfo(reason:domain:)` in the project's domain, `bookshelf` ([a handler](handlers.md#a-handler)), so the gateway can answer the reason with an HTTP status no code carries (the **hummingbird** skill's errors).

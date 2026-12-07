@@ -1,6 +1,6 @@
 # Stack
 
-The libraries the architecture is built on, what each provides, and whether it links full Foundation.
+The libraries the architecture is built on, one per concern, what each provides, and whether it links full Foundation.
 
 ## Contents
 - The swift-microservices libraries
@@ -21,7 +21,7 @@ Small libraries that give every service the same shape for identity, request-sco
 | [swift-authentication-grpc](https://github.com/swift-microservices/swift-authentication-grpc) | `AuthenticationGRPC` | `BearerAuthenticationInterceptor` (binds the principal a bearer token proves), `BearerPropagationInterceptor` (presents it on outgoing calls), `Metadata.bearer` |
 | [swift-authentication-hummingbird](https://github.com/swift-microservices/swift-authentication-hummingbird) | `AuthenticationHummingbird` | `BearerAuthenticationMiddleware<Context>`, which sets the context's identity and binds the principal in `OperationContext` |
 | [swift-persistence](https://github.com/swift-microservices/swift-persistence) | `Persistence` | `Database<Scope>` and `withTransaction(_:)`: the transaction boundary and the scope of repositories a unit of work may touch |
-| [swift-persistence-postgres](https://github.com/swift-microservices/swift-persistence-postgres) | `PersistencePostgres` | `PostgresDatabase<Scope>`, `PostgresScope`, `PostgresSettings` (transaction-local `set_config`, read from `OperationContext`), `PostgresClient.withClient` |
+| [swift-persistence-postgres](https://github.com/swift-microservices/swift-persistence-postgres) | `PersistencePostgres` | `PostgresDatabase<Scope>`, `PostgresScope`, `PostgresSettings` (transaction-local settings bound from `OperationContext`), `PostgresClient.withClient` |
 | [swift-events](https://github.com/swift-microservices/swift-events) | `Events` | `Event`, a key and a payload of bytes; `EventPublisher` and `EventHandler`; `InProcessEventPublisher`, which calls its handlers in the same process |
 | [swift-events-kafka](https://github.com/swift-microservices/swift-events-kafka) | `EventsKafka` | `KafkaEventPublisher` over a `KafkaProducer`, `KafkaEventSubscriber` over a `KafkaConsumer` |
 | [swift-events-valkey](https://github.com/swift-microservices/swift-events-valkey) | `EventsValkey` | `ValkeyEventPublisher` and `ValkeyEventSubscriber`, over a stream and a consumer group |
@@ -42,7 +42,7 @@ Small libraries that give every service the same shape for identity, request-sco
 | [swift-protobuf](https://github.com/apple/swift-protobuf) | `SwiftProtobuf` | Messages, well-known types (`Google_Protobuf_Timestamp`, `Google_Protobuf_Empty`) |
 | [swift-temporal-sdk](https://github.com/apple/swift-temporal-sdk) | `Temporal`, `TemporalTestKit` | Workflows, activities, `TemporalClient`, `TemporalWorker`; the test servers |
 | [valkey-swift](https://github.com/valkey-io/valkey-swift) | `Valkey` | `ValkeyClient`, commands, pipelines, transactions; the client the Valkey driver borrows |
-| [swift-kafka-client](https://github.com/swift-server/swift-kafka-client) | `Kafka` | `KafkaProducer`, `KafkaConsumer` and their configurations, over a librdkafka it builds from source |
+| [swift-kafka-client](https://github.com/swift-server/swift-kafka-client) | `Kafka` | `KafkaProducer`, `KafkaConsumer` and their configurations |
 | [swift-nio-ssl](https://github.com/apple/swift-nio-ssl) | `NIOSSL` | `TLSConfiguration` for the Postgres and Valkey clients |
 | postgres-nio | `PostgresNIO` | `PostgresClient` pools, prepared statements, row decoding |
 | [postgres-migrations](https://github.com/hummingbird-project/postgres-migrations) | `PostgresMigrations` | `DatabaseMigration`, `DatabaseMigrations` |
@@ -56,8 +56,6 @@ Small libraries that give every service the same shape for identity, request-sco
 | jwt-kit | `JWTKit` | `JWTPayload`, claims, EdDSA keys, `JWTKeyCollection` |
 | [async-http-client](https://github.com/swift-server/async-http-client) | `AsyncHTTPClient` | `HTTPClient` for an HTTP API that has no SDK |
 
-Hummingbird is the only HTTP framework, and AsyncHTTPClient the only HTTP client when an adapter calls an HTTP API that has no SDK.
-
 ## Managed services
 
 A managed service that speaks the same protocol keeps the stack: the same clients, shapes and trust model. Only how processes connect and authenticate changes, which the plan's answers already set ([the plan](system.md#the-plan)):
@@ -69,16 +67,16 @@ A managed service that speaks the same protocol keeps the stack: the same client
 | Kafka | Amazon MSK provisioned clusters with SASL/SCRAM, Redpanda |
 | Temporal | Temporal Cloud |
 
-A managed service that can't meet the **security** skill's trust model, such as a Kafka without SCRAM-SHA-512, is a question for the user, never a reason to weaken the model.
+A managed service that can't meet the **security** skill's trust model, such as a Kafka without SCRAM-SHA-512, is a question for the user.
 
 ## Full Foundation
 
-A few packages in the stack link full Foundation on Linux whatever their traits, such as postgres-nio and the gateway's generated OpenAPI code. Each product that depends on one is listed in `foundation_linking_check_excluded_products` (the **delivery** skill's Foundation linking); every other package stays Foundation-free with the traits [traits and Foundation](packages.md#traits-and-foundation) declares, and CI's check finds one that isn't.
+A few packages in the stack link full Foundation on Linux whatever their traits, such as postgres-nio and the gateway's generated OpenAPI code. Each product that depends on one is listed in `foundation_linking_check_excluded_products` (the **delivery** skill's Foundation linking); every other package stays on `FoundationEssentials` with the traits [traits and Foundation](packages.md#traits-and-foundation) declares.
 
 ## Choosing versions
 
-- A new package depends on each library from its latest release, never a version copied from an example.
-- A library from 1.0, such as swift-persistence, is `from:`, a lower bound up to the next major, so resolution picks up fixes and additions; raise it when the code needs a newer API, or to the version from which a package stops linking full Foundation ([full Foundation](#full-foundation)).
+- A new package depends on each library from its latest release.
+- A library from 1.0, such as swift-persistence, is `from:`, raised when the code needs a newer API, or to the release from which the library stops linking full Foundation ([full Foundation](#full-foundation)).
 - A library below 1.0 is `.upToNextMinor(from:)`, since its next minor may change its API. Moving to that minor is a change of its own, made by hand.
 - A service's package commits `Package.resolved`; a library's ignores it.
 - The gateway requires swift-openapi-generator `from: "1.14.3"`, whose generated imports don't warn.

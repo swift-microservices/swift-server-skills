@@ -5,7 +5,7 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 ## Add a durable process
 
 ```
-- [ ] Before designing, search online for its standard, then an implementation to adopt; invent nothing (the architecture skill's building the established way)
+- [ ] Before designing, search online for its standard, then an implementation to adopt (the architecture skill's building the established way)
 - [ ] Design the workflow: waiting, handlers, compensation, versioning (workflows.md#changing-a-workflow)
 - [ ] Each person's change: its use case writes it and signals the run in one transaction, or sends an update if only the run decides (workflows.md#reaching-a-run)
 - [ ] XCore: the system use cases its activities run, adopted by the worker scope (the architecture skill's system use cases)

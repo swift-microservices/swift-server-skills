@@ -20,7 +20,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 | Client to the edge | TLS | The edge to the client |
 | Edge to the gateway | TLS between proxies, as the deployment chooses; plain HTTP on the gateway's private interface | Nothing more: the gateway trusts its private network for this hop only |
 | A process to another, in microservices | gRPC over mTLS ([between services](references/mutual-tls.md#between-services)) | Both processes by certificate; the user by the caller's token, or as the request names it |
-| A module to another, in a modular monolith | In process (the **architecture** skill's how modules talk) | Nothing: only the process's own code reaches a module; the user by the token `GatewayHTTP` verified, and each module again over in-process gRPC. `serve` holds every module's logins and the issuer's signing key, where the gateway holds none, so a module's roles confine a mistake, never code running in the process |
+| A module to another, in a modular monolith | In process (the **architecture** skill's how modules talk) | Nothing: only the process's own code reaches a module; the user by the token `GatewayHTTP` verified, and again by each module over in-process gRPC. `serve` holds every module's logins and the issuer's signing key, so a module's roles confine a mistake, not code running in the process |
 | A process to Temporal | As the plan's answer sets (the **temporal** skill's connecting) | The process, admitted to its namespace only |
 | A process to Postgres | As the plan's answers set (the **persistence** skill's Postgres logins) | The process, as one of its service's roles |
 | A process to Valkey | TLS, required, against the environment's authority, as its service's ACL user (`authentication.*`; the **persistence** skill's transport) | The server by certificate; the process by its password, admitted to its service's keys only |
@@ -35,9 +35,9 @@ Each environment has a private certificate authority. Each process has a certifi
 
 ## Secrets
 
-- A secret, such as a password, an API key or a private key, reaches the process as a file the deployment mounts, never in an image or a repository.
-- An environment variable holds a secret only on a platform that can deliver it no other way, recorded under the plan's Decisions with the exposure it accepts: `docker inspect` and `/proc/<pid>/environ` show it to anyone who can read the container's configuration.
-- Its configuration key is the file's path, named for the secret with `Path` (`jwt.privateKeyPath`, `resend.apiKeyPath`, `valkey.authentication.passwordPath`), and the reader that needs the secret loads the file (the **configuration** skill). A secret from an environment variable takes the key without `Path` (`jwt.privateKey`), read as a secret.
+- A secret, such as a password, an API key or a private key, reaches the process as a file the deployment mounts.
+- Its configuration key is the file's path, named for the secret with `Path` (`jwt.privateKeyPath`, `resend.apiKeyPath`, `valkey.authentication.passwordPath`), and the reader that needs the secret loads the file (the **configuration** skill).
+- On a platform that delivers secrets only as environment variables, a secret comes as one, recorded under the plan's Decisions with the exposure it accepts, and its key drops `Path` (`jwt.privateKey`), read as a secret.
 
 ## Troubleshooting
 

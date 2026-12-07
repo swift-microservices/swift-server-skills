@@ -40,10 +40,10 @@ package func borrowBook(
 }
 ```
 
-1. Require a caller for the caller's own and administrators' RPCs (`requireUser()`); anyone's require nothing.
-2. Convert the request before the `do`: a malformed request is refused as `invalidArgument` by the conversion.
-3. One `do` holds the use case call and the response's conversion, which doesn't throw, so the `do` throws the use case's error alone. Its one `catch` switches over that error, a `case` per case in the order the enum declares them (the **code-style** skill's errors).
-4. No `default` (the **code-style** skill's errors), and no logging: the use case logged what happened.
+1. Require a caller for the caller's own and administrators' RPCs (`requireUser()`).
+2. Convert the request before the `do`; the conversion refuses a malformed request as `invalidArgument`.
+3. One `do` holds the use case call and the response's total conversion, so its one `catch` switches over the use case's error alone: a `case` per case, in the order the enum declares them (the **code-style** skill's errors).
+4. Leave logging to the use case, which logged what happened.
 
 ## Conversions
 

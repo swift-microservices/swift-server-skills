@@ -17,16 +17,16 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 - One executable per service, its command named for the service in lowercase. `serve` is the default subcommand. A modular monolith has one for the whole backend, named for the project, whose commands each run every module ([a monolith's roots](references/monolith.md)).
 - `migrate` applies pending migrations as the owner and exits (the **persistence** skill's migrations): a short-lived command, which each deploy runs before serve and the worker start (the **delivery** skill's deployment contract).
-- `build-indexes` builds the indexes XPostgres lists for building concurrently, as the owner, since only a table's owner may index it. It's a short-lived command an operator runs after the deploy that lists a new index, never a step of the deploy, so a build that takes minutes holds up no deploy.
+- `build-indexes`, a short-lived command, builds the indexes XPostgres lists for building concurrently, as the owner. An operator runs it after the deploy that lists a new index, so a build that takes minutes holds up no deploy.
 - A service with workflows or events (the **events** skill's worker) adds the group `worker`, whose default subcommand `run` starts its background work, the Temporal worker, the relay and the event consumers: `loans worker run`. The serve process and the worker are separate processes from one image.
-- An operation that must never be reachable over the network, such as a repair, a backfill or a one-off export, is a short-lived command, a subcommand of the executable. Its `run()` has the Configuration, Logging, Infrastructure and Composition sections and no `ServiceGroup`: it opens its client with `PostgresClient.withClient(configuration:logger:operation:)`, as migrations do, runs its use case inside, and returns.
-- A short-lived command's operands, such as whom it acts on, are its `@Option`s and go into the use case's input; only a value configuration also carries goes through the provider. It reports through its log line and exit status, and prints to standard output only a value the operator must read.
-- Any other short-lived command connects as `<x>_internal`, since no caller is bound, and reads a secret it needs from the file its configuration names (the **security** skill's secrets), never from a flag, which the process list shows.
+- An operation only an operator runs, such as a repair, a backfill or a one-off export, is a short-lived command, a subcommand of the executable. Its `run()` has the Configuration, Logging, Infrastructure and Composition sections: it opens its client with `PostgresClient.withClient(configuration:logger:operation:)`, as migrations do, runs its use case inside, and returns.
+- A short-lived command's operands, such as whom it acts on, are its `@Option`s and go into the use case's input. It reports through its log line and exit status, and prints to standard output only a value the operator must read.
+- Any other short-lived command connects as `<x>_internal`, since no caller is bound, and reads a secret from the file its configuration names (the **security** skill's secrets).
 
 ## The composition root
 
 - Each command's `run()` is a composition root: the only code that reads configuration, constructs concrete types and runs them.
-- A root builds its `ConfigReader` and all its wiring inline, in its own `run()`, so each command reads whole on its own. The duplication between subcommands, such as the clients Serve and the worker both build, is expected; no helper function, extension or shared type hides wiring.
+- A root builds its `ConfigReader` and all its wiring inline, in its own `run()`, so each command reads whole on its own. The duplication between subcommands, such as the clients Serve and the worker both build, is expected.
 - **Configuration, Observability, Infrastructure, Composition, the server, Lifecycle**: every long-running root has these sections, in this order: the server is `gRPC` in a service's root, `Worker` in the worker's and `Router` and `Hummingbird` in the gateway's, and a monolith's serve has the gateway's, after `gRPC` over in-process gRPC ([a monolith's roots](references/monolith.md)). A short-lived command's are in [commands](#commands).
 - Infrastructure builds what talks to the outside: certificate reloaders, database clients per role, upstream clients, the authenticator, the Temporal and Valkey clients.
 - Composition builds the application from them: a `PostgresDatabase` per role, adapters for Core's ports, use cases, and the services that hold them. A comment says which database each audience's use cases run on, since that choice is the authorization design.
@@ -35,13 +35,13 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## The ServiceGroup
 
-A root lists its long-lived components in one `ServiceGroup` and nothing else: no detached tasks, shutdown calls, `defer` blocks or ordering code.
+A root runs its long-lived components in one `ServiceGroup`, which starts them and shuts them down in order.
 
 - Every owned component with a `run()` is in the root's one `ServiceGroup`: `PostgresClient`, `ValkeyClient`, `GRPCClient` and `GRPCServer` (through `GRPCServiceLifecycle`), Hummingbird's `Application`, `TimedCertificateReloader`, `TemporalClient`, `TemporalWorker`, `OutboxRelay`, and the events' driver's clients and subscribers, such as `KafkaProducer`, `KafkaConsumer` and `KafkaEventSubscriber`.
-- `TimedCertificateReloader` is a `Service` itself and joins the group as it is: no type of the service's own wraps a reloader or turns TLS on or off.
+- `TimedCertificateReloader` is a `Service` itself and joins the group as it is.
 - Order is dependency order: the observability service first, so it flushes last, then certificate reloaders, database clients, upstream and Valkey clients, the Temporal client, and the server, application or worker last, so it drains before the clients it uses close.
 - `gracefulShutdownSignals: [.sigterm, .sigint]`, from `UnixSignals`. Running the group is the root's last line.
-- A process-wide singleton a library owns, such as `HTTPClient.shared` or `NIOThreadPool.singleton`, is borrowed and never shut down, and noted as such.
+- A process-wide singleton a library owns, such as `HTTPClient.shared` or `NIOThreadPool.singleton`, is borrowed for the life of the process, and a comment says so.
 - A long-running component of the service's own is a `Service` whose `run()` returns on graceful shutdown: its loop iterates `sequence.cancelOnGracefulShutdown()`, or wraps its work in `withGracefulShutdownHandler`.
 
 ## Troubleshooting

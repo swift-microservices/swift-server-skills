@@ -7,7 +7,7 @@ description: Publishes facts between Swift services. Use when another service mu
 
 ## Purpose
 
-Decides the facts a service publishes for other services to react to, with swift-events over the driver the plan names, Kafka or Valkey: when a fact is an event rather than a call or a workflow, its contract, publishing it through the outbox, consuming it, and the worker that runs both. A backend has no events until a need in [choosing a mechanism](#choosing-a-mechanism) calls for one.
+Decides the facts a service publishes for other services to react to, with swift-events over the driver the plan names, Kafka or Valkey: choosing between an event, a call and a workflow, an event's contract, publishing it through the outbox, consuming it, and the worker that runs both. A backend adds events when a need in [choosing a mechanism](#choosing-a-mechanism) calls for one.
 
 ## Examples
 
@@ -25,28 +25,27 @@ Each need between processes has one mechanism. Ask in this order and take the fi
 
 The last two split on who owns what follows:
 - A workflow is work with an owner. Its service names every step and every service it calls, knows when the work is done, and acts when it fails. Loans must send the overdue notice after the due date and know whether it went out, so the notice is `LoanWorkflow`'s.
-- An event is a fact with no owner of what follows. The publisher records what happened and is done: it never waits for a consumer, names one, or learns whether one succeeded. Each consumer's reaction, and its failure, is the consumer's own, and a new consumer subscribes without a change to the publisher.
+- An event is a fact with no owner of what follows. The publisher records what happened and is done. Each consumer's reaction, and its failure, is the consumer's own, and a new consumer subscribes without a change to the publisher.
 
 In Bookshelf:
 
-| Need | Mechanism | Not the other, because |
+| Need | Mechanism | Because |
 |---|---|---|
-| Mark a loan overdue at its due date and send a notice | `LoanWorkflow` | An event has no timer, and Loans must know when the notice fails |
-| Order Catalog's books by how often they're borrowed | Loans' `LoanEvent`, which Catalog counts | Catalog calling Loans would close a cycle with Loans' calls to Catalog, and a workflow in Loans would have to name Catalog, then every later consumer |
+| Mark a loan overdue at its due date and send a notice | `LoanWorkflow` | Loans waits for the due date and must know when the notice fails |
+| Order Catalog's books by how often they're borrowed | Loans' `LoanEvent`, which Catalog counts | The count is Catalog's own reaction, and calls run one way, from Loans to Catalog |
 | Feed loans to a warehouse or a search index | The same `LoanEvent` | Consumers arrive and leave without a change to Loans, and a new one reads the topic from its oldest event |
 | Whether a book exists when a member borrows it | `GetBook` on Catalog's internal service | A consumer's copy lags its owner, so a decision that must see the owner's current state asks the owner |
 
-- A topic is never a work queue. An event that one consumer must see through with retries, backoff or waits is a workflow: a consumer retries only in place, holding what its driver orders behind the one event, and has no timers.
-- Temporal is never an event bus: each service reaches only its own runs (the **temporal** skill's namespaces and task queues), and a stream of facts would grow a run's history without bound.
-- They meet at a service's boundary: an event crosses between services, and a consumer whose reaction waits, retries a remote call or spans services starts or signals a workflow of its own ([consumers](references/consumers.md)).
-- A step inside one service is never an event: it's a use case's transaction, or a workflow's activity.
+- Work that one consumer must see through with retries, backoff or waits is a workflow: a consumer retries only in place, holding what its driver orders behind the one event.
+- They meet at a service's boundary: an event crosses between services, and each service reaches only its own runs (the **temporal** skill's namespaces and task queues). A consumer whose reaction waits, retries a remote call or spans services starts or signals a workflow of its own ([consumers](references/consumers.md)).
+- A step inside one service is a use case's transaction or a workflow's activity.
 
 ## Publishing and consuming
 
-- An event is a `<Resource>Event` message in its publisher's proto package, on one topic per resource, carrying ids and never personal data ([contract](references/contract.md)).
+- An event is a `<Resource>Event` message in its publisher's proto package, on one topic per resource, carrying ids and no personal data ([contract](references/contract.md)).
 - The use case that makes a change records its event in the same transaction, into the service's outbox, and the worker's relay publishes it ([the outbox](references/outbox.md)).
 - A consumer is an event handler in its service's Core, in `Events/`, over a system use case that is safe to run twice, since an event arrives more than once and out of order ([consumers](references/consumers.md)).
-- Core links `Events` and no driver, so nothing in it names a broker. The worker's root alone builds the driver's publishers and subscribers, so a change of driver touches the root alone ([the driver](references/transport.md#the-driver)).
+- Core links `Events`, and the worker's root alone links the driver and builds its publishers and subscribers, so a change of driver touches the root alone ([the driver](references/transport.md#the-driver)).
 - The relay and the consumers run in the service's worker process ([the worker](references/transport.md#the-worker)).
 
 ## Naming
@@ -70,7 +69,7 @@ In Bookshelf:
 
 ## Available Scripts
 
-None of its own: the **delivery** skill's Verify, with the **architecture** skill's `scripts/check_boundaries.sh`, checks what this skill's code must pass.
+The **delivery** skill's Verify, with the **architecture** skill's `scripts/check_boundaries.sh`, checks what this skill's code must pass.
 
 ## Limitations
 

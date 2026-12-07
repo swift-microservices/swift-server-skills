@@ -1,6 +1,6 @@
 # Credentials
 
-What a user proves and how Identity keeps it: passwords and their hashing, the secrets Identity issues, reset codes, the limits on guessing either, and answers that never reveal whether an account exists.
+What a user proves and how Identity keeps it: passwords and their hashing, the secrets Identity issues, reset codes, the limits on guessing either, and answers that reveal nothing.
 
 ## Contents
 - Passwords
@@ -12,17 +12,16 @@ What a user proves and how Identity keeps it: passwords and their hashing, the s
 ## Passwords
 
 - Passwords are hashed with bcrypt in a provider target (`IdentityBcrypt`'s `BcryptPasswordHasher`, over `HummingbirdBcrypt`), behind Core's `PasswordHasher` port, off the cooperative pool (the **code-style** skill's concurrency).
-- bcrypt is the stack's maintained password hasher, and OWASP's password storage accepts it at this cost and limit; another algorithm is another provider target behind the same port.
 - The cost is a policy value, `PasswordPolicy.bcryptCost` (12), raised as hardware gets faster.
-- A password longer than 72 bytes of UTF-8 is refused as `invalidPassword` (`PasswordPolicy.maximumByteCount`): bcrypt ignores every byte after the 72nd, so two passwords that share their first 72 bytes would both sign in. The limit counts bytes, not characters.
+- A password longer than 72 bytes of UTF-8 is refused as `invalidPassword` (`PasswordPolicy.maximumByteCount`).
 
 ## Secrets a service issues
 
-Secrets a service issues, such as Identity's refresh tokens and reset codes, are random. Postgres and Valkey store their SHA-256 digest (`Crypto`), never the secret, Valkey with its expiry, so a leaked table or key holds nothing that signs in.
+Secrets a service issues, such as Identity's refresh tokens and reset codes, are random. Postgres and Valkey store their SHA-256 digest (`Crypto`), Valkey with its expiry, so a leaked table or key holds nothing that signs in.
 
 ## Reset codes
 
-A reset code lives in Valkey from the moment it's sent until it's redeemed or expires, keyed by its user and stored as its digest (the **persistence** skill's Valkey, whose example it is). Its redemption names the address it was sent to, so the user's failures are counted before the code is checked ([attempt limits](#attempt-limits)).
+A reset code lives in Valkey from the moment it's sent until it's redeemed or expires, keyed by its user and stored as its digest (the **persistence** skill's Valkey, whose example it is). Its redemption has an [attempt limit](#attempt-limits).
 
 ## Attempt limits
 
@@ -32,8 +31,8 @@ A request that proves a secret someone could guess, signing in with a password o
 - So the account is known before the secret is checked: a sign-in names its address, and a reset code's redemption names the address it was sent to. An unknown address counts nothing and answers as a wrong secret does ([answers that reveal nothing](#answers-that-reveal-nothing)).
 - The limit and its window are policy values the use case takes.
 - The use case's case is `tooManyAttempts` (the **grpc** skill's status codes).
-- Unlike a cache's read, a failed read of the count fails the request: a limit that Valkey's outage turned off would let guessing through.
-- Limits per address, against many accounts at once, are the edge's (the **hummingbird** skill's edge).
+- A failed read of the count fails the request.
+- Limits per client address, against many accounts at once, are the edge's (the **hummingbird** skill's edge).
 
 ## Answers that reveal nothing
 

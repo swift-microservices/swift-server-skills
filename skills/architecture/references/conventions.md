@@ -13,7 +13,7 @@ The names of a system's services, packages, targets and products, and the folder
 
 | Kind | Name | Example |
 |---|---|---|
-| Service | A noun for the capability, clashing with no target in the package graph ([naming a service](system.md#naming-a-service)) | `Identity`, `Catalog`, `Loans`; not `Authentication` |
+| Service | A noun for the capability, whose targets are unique in the package graph ([naming a service](system.md#naming-a-service)) | `Identity`, `Catalog`, `Loans` |
 | Service package and repository | `<project>-<x>`, lowercase; the gateway's `<project>-gateway` | `bookshelf-loans`, `bookshelf-gateway` |
 | Shared packages | `<project>-core`, `<project>-protos` | `bookshelf-core` |
 | A modular monolith's package | `<project>`, with the executable target `<Project>` and the product `<project>` ([a modular monolith](monolith.md#the-package)) | `bookshelf`, `Bookshelf` |

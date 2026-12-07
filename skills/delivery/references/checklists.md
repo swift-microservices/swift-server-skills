@@ -5,11 +5,11 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 ## Verify
 
 ```
-- [ ] scripts/swift_ci.sh build and test, with --library for a library and POSTGRES_* and VALKEY_* set for a service (Tests); report any suite that can't run
+- [ ] scripts/swift_ci.sh build and test, with --library for a library and POSTGRES_* and VALKEY_* set for a service (Tests)
 - [ ] The architecture skill's check_boundaries.sh from a service's, the gateway's or a monolith's root, and the code-style skill's Verify
-- [ ] Each skill the task's checklist names was loaded, whatever the package's size, or reported as one that couldn't be loaded
-- [ ] Fix and repeat until all pass; a concurrency diagnostic is never silenced
-- [ ] A check that couldn't run here, such as a missing toolchain, Postgres or swift-format, stays unticked, and the response says why
+- [ ] Confirm each skill the task's checklist names was loaded, or report one that couldn't be
+- [ ] Fix each failure at its cause and repeat until all pass
+- [ ] Leave unticked each check or test suite that couldn't run here, such as one missing a toolchain, Postgres or swift-format, and say why
 ```
 
 ## Set up CI/CD

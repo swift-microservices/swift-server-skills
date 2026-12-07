@@ -38,8 +38,8 @@ package protocol BorrowBookUseCaseScope: Sendable {
 with its error ([errors](models.md#errors)) and the implementation below.
 
 - A use case is `<Operation>UseCase`, its RPC's verb and noun, with `…UseCaseProtocol`, `…UseCaseInput`, `…UseCaseError` and `…UseCaseScope` beside it; a system use case is its step's verb and noun (`MarkLoanOverdueUseCase`), and the same effect for administrators adds `ByAdministrator` (`MarkLoanOverdueByAdministratorUseCase`). Two use cases that share steps each spell them out; what they share in storage is one repository method.
-- `callAsFunction` takes `subject: UserIdentity` first when its RPC requires a caller ([authorization](#authorization)), then `input:` when the request carries values. A use case that needs neither takes neither.
-- It returns a domain model, an array of them, a page of them, or nothing. A result that combines values is a domain type named for what it is (`Session`), never `XUseCaseOutput`.
+- `callAsFunction` takes `subject: UserIdentity` first when its RPC requires a caller ([authorization](#authorization)), then `input:` when the request carries values.
+- It returns a domain model, an array of them, a page of them, or nothing. A result that combines values is a domain type named for what it is (`Session`).
 - The input is a plain value of what the request carries, with an optional for a value the request may leave out. Wire validity, such as an id that isn't a UUID, is the conversion's to refuse (the **grpc** skill's conversions); business validity is the use case's, as an error case.
 - The implementation is generic over its database, `XUseCase<DatabaseType>` where `DatabaseType: Database` and `DatabaseType.Scope: XUseCaseScope`. It holds its ports as `any Port` and a policy when its rules are tunable.
 - One that starts a workflow also holds what the **temporal** skill's starting a run names.
@@ -173,8 +173,8 @@ The body reads in the order the requirement states it: refuse what needs no data
 
 ## Authorization
 
-- The caller reaches a use case as `subject: UserIdentity`. A use case never reads `OperationContext`.
-- **The caller's own.** The use case acts on `subject.userID`, never on a user id from its input, and runs on the tenant database, where row-level security confines it as well (the **persistence** skill's row-level security).
+- The caller reaches a use case as `subject: UserIdentity`; a use case reads its user from its parameters alone.
+- **The caller's own.** The use case takes the user it acts for from `subject.userID` and runs on the tenant database, where row-level security confines it as well (the **persistence** skill's row-level security).
 - **Any caller.** A use case any caller with a token may run still takes `subject`, so its signature states the requirement the handler's `requireUser()` enforces.
 - **A role.** Where a role other than administrator may act, such as a librarian, the use case checks `subject.role` before anything else and throws `forbidden`, as an administrators' does. A role held at an organization unwraps it in the same `guard`, as `ListBranchLoans` begins: `guard subject.role == .librarian, let branchID = subject.organizationID else { … }`. It runs on the tenant database when the rows it touches are its tenant's (the **persistence** skill's organization tenants), and on the internal database otherwise.
 - **Administrators.** The use case checks the role before anything else, then runs on the internal database in a service with tenant tables. The gateway's `AdministratorRequestContext` refuses earlier; the use case's check is the rule.
@@ -206,8 +206,8 @@ package func callAsFunction(
 
 ## Logging
 
-- What a line never holds is the **observability** skill's logging.
-- Levels: `info` for a completed change, `warning` for a refusal, `error` for `unknown`. Input refused before the `do`, such as an empty idempotency key, throws without a log line, and a read logs nothing, whether it finds its row or not.
-- A refusal is logged where it's thrown, inside the transaction's closure included, so no `catch` exists only to log one. `info` follows the transaction's return: inside the closure the change can still roll back.
+- What a line may hold is the **observability** skill's logging.
+- Levels: `info` for a completed change, `warning` for a refusal, `error` for `unknown`. Input refused before the `do`, such as an empty idempotency key, and a read, found or not, log nothing.
+- A refusal is logged where it's thrown, inside the transaction's closure included. `info` follows the transaction's return: inside the closure the change can still roll back.
 - Messages are short sentences: `Book borrowed`, `Borrowing refused: no such book`, `Borrowing failed: unknown error`.
 - `error` holds the error's description (the **code-style** skill's errors).

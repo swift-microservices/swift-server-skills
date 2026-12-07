@@ -20,13 +20,13 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 | Workflow, activity container | `<Process>Workflow`, `<Process>Activities`; a container an activity several workflows share is named for its step, `<Step>Activities`; activities are verbs, inputs `<Activity>Input` | `LoanWorkflow`, `LoanActivities.markOverdue(input:)`, `MarkOverdueInput` |
 | A use case's Temporal properties | `temporalClient`, `taskQueue` | `private let temporalClient: TemporalClient` |
 | Signals, queries, updates | Verbs for signals and updates, noun phrases for queries | `currentState(input:)` |
-| Workflow id, task queue, namespace | `<x>-<workflow>-<id>`; `x`; `<project>-<environment>` | `loans-loan-0193…`; `loans`; `bookshelf-production` |
+| Workflow id, task queue, namespace | `<x>-<workflow>-<id>`; `<x>`; `<project>-<environment>` | `loans-loan-0193…`; `loans`; `bookshelf-production` |
 | Schedule id, scheduled workflow | `<x>-<process>`; `<Process>Workflow` | `loans-send-due-reminders`; `SendDueRemindersWorkflow` |
 | Named activity options | The kind of step | `ActivityOptions.database`, `.notification` |
 
 ## Troubleshooting
 
-- Temporal checks `Codable` only at run time: every workflow and activity payload, and each type it holds, is `Codable, Sendable` ([workflows](references/workflows.md#a-workflow)).
+- Temporal checks `Codable` only at run time, so a payload type that lacks it compiles, then fails on every attempt ([workflows](references/workflows.md#a-workflow)).
 - Workflow code is replayed: the clock, `UUID()`, randomness, `Task.sleep(for:)`, any I/O or iterating a `Dictionary` or a `Set` breaks it ([determinism](references/workflows.md#determinism)).
 - An activity that never heartbeats can't learn it was cancelled, and runs to its end ([heartbeats and cancellation](references/activities.md#heartbeats-and-cancellation)).
 - The worker's `gracefulShutdownPeriod` defaults to zero, so every deploy cancels in-flight activities and repeats their effects ([the worker](references/transport.md#the-worker)).

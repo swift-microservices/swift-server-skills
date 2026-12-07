@@ -224,8 +224,8 @@ let worker = try TemporalWorker(
 // observability, certificateReloader, workerPostgresClient, identityGRPCClient, catalogGRPCClient, worker
 ```
 
-- The root builds each activity container from system use cases and port implementations, here XGRPC's and the provider target's, so no adapter target imports another, and registers the workflows. `activityContainers:` takes each container as its own argument.
+- The root builds each activity container from system use cases and port implementations, here XGRPC's and the provider target's, and registers the workflows.
 - It sets `gracefulShutdownPeriod` as the **temporal** skill's worker requires.
 - It applies the service's schedules before running its `ServiceGroup` (the **temporal** skill's recurring work).
-- A service with events adds their section, and a service with events and no workflows builds no Temporal client or worker (the **events** skill's worker).
-- The worker builds no server and no authenticator: it serves no RPCs, and the users it acts for are named in workflow inputs.
+- A service with events adds their section, and builds the Temporal worker when it has workflows (the **events** skill's worker).
+- The worker's Infrastructure builds the certificate reloaders and the clients its worker, relay, consumers and activities use.

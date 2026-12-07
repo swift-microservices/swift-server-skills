@@ -18,7 +18,7 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 ## Add a command
 
 ```
-- [ ] A subcommand of the executable, never an administrators' RPC, in Sources/X/<Command>/<Command>.swift (Commands)
+- [ ] A subcommand of the executable in Sources/X/<Command>/<Command>.swift (Commands)
 - [ ] The system use case it runs (the architecture skill's system use cases), on the internal database, whose scope adopts the use case's scope
 - [ ] Its operands as @Options, passed into the use case's input; a secret read from the file its configuration names
 - [ ] run(): Configuration, Logging, Infrastructure and Composition, its work inside withLogger(logger) and its client opened with PostgresClient.withClient (roots.md#a-short-lived-command)

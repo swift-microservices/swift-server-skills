@@ -19,13 +19,13 @@ How each process reaches Temporal: the client that serve's use cases and the wor
 `x worker run` builds the worker in its own root (the **executable** skill's worker's root):
 - It registers every workflow of the service and their activity containers.
 - It connects to Postgres as the worker role (the **persistence** skill's database roles).
-- The SDK's reader leaves `gracefulShutdownPeriod` at zero, which cancels in-flight activities at every deploy and retries them, repeating their effects. The root sets it from `temporal.worker.gracefulShutdownPeriodSeconds`, defaulting to the longest `startToCloseTimeout` of an activity that doesn't heartbeat (30), since one that heartbeats resumes from its last heartbeat.
+- The root sets `gracefulShutdownPeriod` from `temporal.worker.gracefulShutdownPeriodSeconds`, defaulting to the longest `startToCloseTimeout` of an activity that doesn't heartbeat (30), since one that heartbeats resumes from its last heartbeat.
 
 ## Connecting
 
 How each process connects to Temporal, such as Temporal Cloud with an API key over TLS, or a self-hosted server with mTLS, is a question the plan puts to the user, with no default; the roots build the connection the answer names. Whatever the answer, each process reaches only its namespace, and a setup that would let it reach another goes to the user as a question too.
 
-With mTLS, the process presents a pair of its own under `temporal.tls`, reloaded like the process's gRPC pair (the **security** skill's mutual TLS):
+With mTLS, the process presents a pair under `temporal.tls`, reloaded like the process's gRPC pair (the **security** skill's mutual TLS):
 
 ```swift
 let temporalTLSConfig = temporalConfig.scoped(to: "tls")
@@ -58,7 +58,7 @@ let temporalClient = try TemporalClient(
 
 ## The readers' keys
 
-swift-temporal-sdk's readers, `TemporalClient.Configuration(configReader:)` and `TemporalWorker.Configuration(configReader:)`, require their keys before a root runs, except the client's namespace, which falls back to `default`, where no worker polls; the defaults or the deployment set every one (the **configuration** skill):
+swift-temporal-sdk's readers, `TemporalClient.Configuration(configReader:)` and `TemporalWorker.Configuration(configReader:)`, require these keys, except the client's namespace, which falls back to `default`, where no worker polls; the defaults or the deployment set every one (the **configuration** skill):
 
 | Key | Value | Set by |
 |---|---|---|

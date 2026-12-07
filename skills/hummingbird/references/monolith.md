@@ -1,11 +1,11 @@
 # In a modular monolith
 
-The HTTP API of a modular monolith (the **architecture** skill's monolith): the same `GatewayHTTP`, as a target of the one package, served by the process that runs the modules. What this file doesn't change is as [gateway.md](gateway.md) and [transport.md](transport.md) give it.
+The HTTP API of a modular monolith (the **architecture** skill's monolith): the same `GatewayHTTP`, as a target of the one package, served by the process that runs the modules. Everything else is as [gateway.md](gateway.md) and [transport.md](transport.md) give it.
 
 ## The target
 
-- `GatewayHTTP` is a target of the monolith's package, with the gateway's folders, and has no executable of its own: the monolith's `serve` builds the router and runs Hummingbird's `Application` beside the modules (the **executable** skill's monolith's roots).
-- It owns the HTTP contract and no tables, rules or use cases, as the gateway does, and it's the only way in: no module listens on the network.
+- `GatewayHTTP` is a target of the monolith's package, with the gateway's folders; the monolith's `serve` builds the router and runs Hummingbird's `Application` beside the modules (the **executable** skill's monolith's roots).
+- It owns what the gateway owns ([what the gateway is](gateway.md#what-the-gateway-is)) and is the process's only network listener.
 - The router's middleware, CORS, health and the edge are the gateway's.
 
 ## Over in-process gRPC
@@ -14,7 +14,7 @@ The HTTP API of a modular monolith (the **architecture** skill's monolith): the 
 
 ## Over direct calls
 
-With direct calls, `GatewayHTTP` links each module's XCore in place of its contract, with no `GRPCCore` or `SwiftProtobuf`, and a controller holds the use case protocols behind its resource:
+With direct calls, `GatewayHTTP` links each module's XCore in place of its contract and the gRPC and Protobuf products, and a controller holds the use case protocols behind its resource:
 
 ```swift
 /// The `/v1/loans` resource, over Loans' use cases.
@@ -57,10 +57,11 @@ package struct LoanController: Sendable {
 }
 ```
 
-- A handler is the **grpc** skill's handler, answering in HTTP: it converts the request before the `do`, and its one `catch` switches over the use case's error, a `case` per case and no `default`. The subject is `context.requireIdentity()` in the caller tier and `context.identity` in the administrators'.
-- A case answers the status its RPC code would map to in [errors](gateway.md#errors), with a message written for clients, and a server error answers its status alone. `ErrorMiddleware` has no `catch` for `RPCError`, and the target has no `HTTPResponse.Status+RPCError.swift` or `UpstreamValueError`.
-- Conversions are `XRequest+Core.swift` and `XResponse+Core.swift`, in the gateway's folders. A request's builds the use case's input from the body, answering `400` for a value that isn't valid on the wire, such as an id that isn't a UUID. A response's is total, since a throwing call in the `do` would leave the `catch` an untyped error.
-- A paged list's default and maximum page size are constants in `Schemas/Shared/PageSize.swift`, which the request's conversion applies as the **grpc** skill's lists and pages do, since no handler follows it.
+- A handler has the shape of the **grpc** skill's handler, answering in HTTP. The subject is `context.requireIdentity()` in the caller tier and `context.identity` in the administrators'.
+- A case answers the status its RPC code would map to in [errors](gateway.md#errors), with a message written for clients, and a server error answers its status alone.
+- `ErrorMiddleware/` holds `ErrorMiddleware.swift`, with its `HTTPError`, `HTTPResponseError` and final catches, and `Problem.swift` ([errors](gateway.md#errors)).
+- Conversions are `XRequest+Core.swift` and `XResponse+Core.swift`, in the gateway's folders. A request's builds the use case's input from the body, answering `400` for a value that isn't valid on the wire, such as an id that isn't a UUID. A response's is total, so the `do` throws the use case's error alone.
+- A paged list's default and maximum page size are constants in `Schemas/Shared/PageSize.swift`, which the request's conversion applies as the **grpc** skill's lists and pages give them.
 - The root builds each controller from its module's use cases, and `BookshelfAPI` takes the controllers with the authenticator.
 - `UserSettingsMiddleware` follows `BearerAuthenticationMiddleware` on the same group where a module has tenant tables, so `GatewayHTTP` links `<Project>Persistence` (the **persistence** skill's binding the tenant).
-- A handler still makes one call, to one module: an answer that needs another module's data is the owning module's to assemble, through its port.
+- A handler makes one call, to one module: an answer that needs another module's data is the owning module's to assemble, through its port.

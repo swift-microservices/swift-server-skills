@@ -1,6 +1,6 @@
 # Checklists
 
-One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it. In a modular monolith the process presents a pair only where it connects out, as the plan answers, and builds no server or client over mTLS between its modules (the **architecture** skill's monolith).
+One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it. In a modular monolith the process presents a pair only where it connects out, as the plan answers (the **architecture** skill's monolith).
 
 ## Secure a process
 

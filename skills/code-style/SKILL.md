@@ -33,16 +33,16 @@ do {
 }
 ```
 
-- One `do` holds the work through its `return`, and each `catch` ends its path, so every outcome reads in one place: nothing is declared before the `do` for a `catch` to fill, and a `do` nests only around a workflow's start ([errors](references/style.md#errors)).
-- Build, then call: a value a call takes is a named `let`, never a conversion, `try` or `await` in the arguments, so each step reads as one named fact and a failure points at one line ([style](references/style.md#build-then-call)):
+- One `do` holds the work through its `return`, and each `catch` ends its path, so every outcome reads in one place; a `do` nests only around a workflow's start ([errors](references/style.md#errors)).
+- Build, then call: a value a call takes is a named `let`, so each step reads as one named fact and a failure points at one line ([style](references/style.md#build-then-call)):
 
   ```swift
   let statement = ActiveLoansByUserIDStatement(userID: userID)
   let rows = try await connection.execute(statement, logger: Logger.current)
   ```
 
-- No helper methods in use cases, workflows or activities, so each reads top to bottom as its requirement; a step worth naming is a policy's method, a port or another activity. No `Result` juggling, steering flags, `try?` or force unwraps, which hide a failure the caller must map.
-- Everything crossing a boundary is `Sendable`; no unstructured tasks, and unchecked concurrency only where [concurrency](references/style.md#concurrency) allows.
+- A use case, workflow or activity writes every step inline, so its body reads top to bottom as its requirement; a step worth naming is a policy's method, a port or another activity. A failure propagates as a thrown error to the `catch` that maps it.
+- Everything crossing a boundary is `Sendable`, concurrency is structured, and unchecked concurrency appears only where [concurrency](references/style.md#concurrency) allows.
 
 ## Troubleshooting
 

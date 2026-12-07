@@ -17,7 +17,7 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 ## Add sign-in
 
 ```
-- [ ] Search online for its standard, then an implementation to adopt; invent nothing (the architecture skill's building the established way)
+- [ ] Search online for its standard, then an implementation to adopt (the architecture skill's building the established way)
 - [ ] Sign-in: the account found by its address, its attempt limit checked before the password (credentials.md#attempt-limits), the password checked (credentials.md#passwords), a session and its tokens issued (tokens.md#one-issuer)
 - [ ] Refresh: the presented token rotated in one transaction, a reused one ending its session (sessions.md#refresh-tokens)
 - [ ] Sign-out: the one session the refresh token belongs to ends (sessions.md#refresh-tokens)

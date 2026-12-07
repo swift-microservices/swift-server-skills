@@ -45,7 +45,7 @@ extension InMemoryProvider {
 }
 ```
 
-- Defaults hold mount paths, ports, an upstream's included, the database's name, role names, task queues and policies' standard values. Never a secret, and never a host of another system: those are required, so a missing one fails at startup with the key's name.
+- Defaults hold mount paths, ports, an upstream's included, the database's name, role names, task queues and policies' standard values. A host of another system is a required key, so a missing one fails at startup with the key's name.
 
 ## Readers
 
@@ -74,7 +74,7 @@ A root reads as a list of scopes and readers: each type it configures is built b
 
 ## Available Scripts
 
-None of its own: the **architecture** skill's `scripts/check_boundaries.sh` reports configuration imported outside the executable, and the **delivery** skill's Verify builds and tests.
+The **architecture** skill's `scripts/check_boundaries.sh` reports configuration imported outside the executable, and the **delivery** skill's Verify builds and tests.
 
 ## Limitations
 

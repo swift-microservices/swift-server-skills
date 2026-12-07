@@ -6,7 +6,7 @@ How keys become typed values. The pattern is swift-configuration's own, from its
 
 From Configuring applications:
 
-- The root builds one `ConfigReader` over its providers (`SKILL.md`'s Providers), and configures each component from a reader scoped to that component's keys, so a reader's keys are relative to the scope it's given.
+- The root configures each component from its one `ConfigReader` scoped to that component's keys, so a reader's keys are relative to its scope.
 - Two instances of one component take two scopes over the same reader: `tls` and `temporal.tls` each configure a certificate pair through `TimedCertificateReloader.Configuration(config:)`.
 
 ## A library's reader
@@ -42,10 +42,10 @@ extension LoanPolicy {
 
 What this architecture adds:
 
-- The reader lives in `<project>-core` when every executable needs it ([the shared readers](#the-shared-readers)), and in the executable's `Configuration/` otherwise: a policy's (`LoanPolicy+ConfigReader.swift`), or a provider client's as an extension on the provider target's type (`ResendNoticeSender+ConfigReader.swift`), since a provider target never reads configuration.
-- A reader maps keys to values and nothing else: it takes no `Logger` and no callback. The root sets those on the value the reader returns, as Serve sets `logger` and `onCertificateLoadFailed` on `TimedCertificateReloader.Configuration` (the **executable** skill's composition root).
-- A read with a default also returns the default when the supplied value is malformed. A setting that governs security or a business rule (`LoanPolicy`) uses a throwing read, with its standard value in the defaults, so a bad override fails startup.
-- A secret read from a key, where the **security** skill's secrets allows one, takes `isSecret: true`, which keeps its value out of what the library reports; a secret's file path is no secret.
+- The reader lives in `<project>-core` when every executable needs it ([the shared readers](#the-shared-readers)), and in the executable's `Configuration/` otherwise: a policy's (`LoanPolicy+ConfigReader.swift`), or a provider client's as an extension on the provider target's type (`ResendNoticeSender+ConfigReader.swift`).
+- A reader maps keys to values. The root sets a logger or a callback on the value the reader returns, as Serve's root sets `logger` and `onCertificateLoadFailed` on `TimedCertificateReloader.Configuration` (the **executable** skill's composition root).
+- A setting that governs security or a business rule (`LoanPolicy`) uses a throwing read, with its standard value in the defaults, so a bad override fails startup.
+- A secret read from a key, where the **security** skill's secrets allows one, takes `isSecret: true`; a secret's file path is a plain read.
 
 ## The shared readers
 

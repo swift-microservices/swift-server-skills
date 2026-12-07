@@ -35,9 +35,9 @@ package enum LoanStatus: String, Equatable, Sendable {
 - A model is `Equatable` and `Sendable`, shaped as the **code-style** skill's types and values give it.
 - It's named for what it is in the service's language ([naming](#naming)).
 - A string holds only the domain's free text. A validated value, such as an `EmailAddress`, travels as itself through models, commands and ports. A field earns such a type once two use cases validate it: the input carries the raw value, and each use case makes the type in a `guard`, throwing its case (`invalidEmail`).
-- A rule more than one use case applies lives on a model or a policy, : `LoanPolicy.dueDate(borrowedAt:)`, a failable `EmailAddress(_:)` that normalizes and validates.
+- A rule more than one use case applies lives on a model or a policy: `LoanPolicy.dueDate(borrowedAt:)`, a failable `EmailAddress(_:)` that normalizes and validates.
 - A value operators change is a policy value (`LoanPolicy`, with `maximumActiveLoans` and `loanPeriod`), passed to the use cases that apply it and read from configuration by the executable (the **configuration** skill's readers). A limit the domain fixes, such as an email address's 254 characters, is a static on its model (`EmailAddress.maximumLength`).
-- What the service knows about another service's data is its own model: Loans' `Catalog/Book.swift` holds an id and a title, not Catalog's whole book.
+- What the service knows about another service's data is its own model, holding only what the service uses: Loans' `Catalog/Book.swift` holds an id and a title.
 
 ## Errors
 
@@ -59,10 +59,10 @@ package enum BorrowBookUseCaseError: Error, Equatable {
 }
 ```
 
-- Each error is an enum, `Error, Equatable`, with no associated values unless the caller acts on them, and without messages: a transport writes the message its caller reads (the **grpc** skill's status codes). Its file holds only the enum; what a state means for a caller, such as whether a loan is past its due date, is a method on the model (`loan.isPastDue(at:)`).
-- A case names an outcome in the domain's terms (`bookNotFound`, `loanLimitReached`), .
+- Each error is an enum, `Error, Equatable`, with an associated value only where the caller acts on it; a transport writes the message its caller reads (the **grpc** skill's status codes). Its file holds only the enum; what a state means for a caller, such as whether a loan is past its due date, is a method on the model (`loan.isPastDue(at:)`).
+- A case names an outcome in the domain's terms (`bookNotFound`, `loanLimitReached`).
 - `unknown` is the use case's last case: everything it can't name, logged where it's thrown.
-- A repository whose store refuses something a use case acts on has its `XRepositoryError` beside it, in Core; one that refuses nothing declares none. Its adapter throws only those cases: a constraint's violation mapped by the constraint's name, or no row back from a write where that means a conflict (the **persistence** skill's repositories and statements). A driver's error and a decoding error propagate unchanged, to the use case's final `catch`; no adapter target declares an error of its own.
+- A repository whose store refuses something a use case acts on has its `XRepositoryError` beside it, in Core; one that refuses nothing declares none. Its adapter throws only those cases: a constraint's violation mapped by the constraint's name, or no row back from a write where that means a conflict (the **persistence** skill's repositories and statements). A driver's error and a decoding error propagate unchanged, to the use case's final `catch`.
 - A port adapter likewise translates the remote's statuses a use case or an activity acts on into its port error's cases, and lets every other error propagate unchanged; a cache's read and its delete are the exceptions (the **persistence** skill's Valkey). A refusal no retry can change is one of those cases, which an activity marks non-retryable (the **temporal** skill's activities).
 
 ## Repositories and commands
@@ -97,8 +97,8 @@ package enum LoanRepositoryError: Error, Equatable {
 ```
 
 - A repository is the persistence of one area, in Core's terms ([naming](#naming)). A read of one row returns an optional (`loan(id:)`), of several an array (`activeLoans(userID:)`).
-- A write that takes more than an id takes a command, an update of several fields included (`ExtendLoanCommand`). A write that changes several rows returns them, never only their ids.
-- A scope builds the repository on its transaction's connection (the **persistence** skill's database roles); nothing keeps one past the transaction.
+- A write that takes more than an id takes a command, an update of several fields included (`ExtendLoanCommand`). A write that changes several rows returns the rows.
+- A scope builds the repository on its transaction's connection (the **persistence** skill's database roles).
 
 A read of a list that can grow large returns one page, with its metadata, as Core's page type in `Paging/`: `Page<Item>` by page number, the default, or `KeyedPage<Item>` when the plan pages by key (the **grpc** skill's lists and pages):
 
@@ -126,7 +126,7 @@ package struct KeyedPage<Item: Sendable>: Sendable {
 
 ## Ports
 
-A port is what Core needs from outside the service's database: another service, a provider, or a store outside the transaction. Temporal and swift-events' `EventPublisher` are no ports of the service's: Core uses them directly ([what Core may link](packages.md#what-core-may-link)).
+A port is what Core needs from outside the service's database: another service, a provider, or a store outside the transaction. Core uses Temporal and swift-events' `EventPublisher` directly ([what Core may link](packages.md#what-core-may-link)).
 
 ```swift
 /// What Loans needs from Catalog: a book by id, in Loans' terms.
@@ -148,8 +148,8 @@ package enum CatalogClientError: Error, Equatable {
 
 Ports and their implementations are named as [naming](#naming) gives them.
 
-- A port takes named parameters or values Core already has, never an input type made for it: `sendOverdueNotice(member:book:idempotencyKey:)`. It returns Core models in the consumer's words.
-- A port isn't in a scope: it isn't part of the transaction, so the use case holds it directly.
+- A port takes named parameters or values Core already has: `sendOverdueNotice(member:book:idempotencyKey:)`. It returns Core models in the consumer's words.
+- A use case holds its ports beside its database: they stand outside the transaction.
 
 ## Naming
 
@@ -157,7 +157,7 @@ Names follow the [Swift API Design Guidelines](https://www.swift.org/documentati
 
 | Kind | Name | Example |
 |---|---|---|
-| Domain model | A plain noun in the service's language, clashing with no type every file sees ([naming a service](system.md#naming-a-service)); never `DTO`, `Row`, `Entity`, `Response` or `Detail` | `Loan`, `LoanStatus` |
+| Domain model | A plain noun in the service's language, distinct from the types every file sees ([naming a service](system.md#naming-a-service)) | `Loan`, `LoanStatus` |
 | Another service's data, as this service knows it | A noun in this service's words | `Catalog/Book.swift`, `Identity/Member.swift` |
 | Tunable rules | `<Resource>Policy` | `LoanPolicy` |
 | Repository | `<Resource>Repository`; its implementation the store's name + the protocol's | `LoanRepository`, `PostgresLoanRepository`, `ValkeyResetCodeRepository` |

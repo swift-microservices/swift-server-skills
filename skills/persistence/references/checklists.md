@@ -5,7 +5,7 @@ One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say
 ## Change the schema
 
 ```
-- [ ] A new service: a scope per role it declares (postgres.md#database-roles), and a migration granting each role its privileges, which a monolith's deployment grants instead (postgres.md#migrations)
+- [ ] A new service: a scope per role it declares (postgres.md#database-roles), and each role's privileges, granted by a migration or, in a monolith, by the deployment (postgres.md#migrations)
 - [ ] A migration per change in Migrations/<Area>/, in XPostgres' ordered list, usable by the image before it (postgres.md#migrations)
 - [ ] A tenant table: row-level security and its policies, the internal and worker roles' too (postgres.md#row-level-security)
 - [ ] An index under each column a policy or a list filters on, in the table's migration or build-indexes (postgres.md#migrations)

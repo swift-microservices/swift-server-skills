@@ -15,16 +15,15 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Authorization in layers
 
-Each layer refuses what it can see; the use case decides.
+Each layer refuses what it can see; the use case holds every rule, and the other layers are defense in depth.
 
 | Layer | Checks |
 |---|---|
-| The gateway's tier | A valid token where the route needs a caller; the role where it needs an administrator, and no other role |
+| The gateway's tier | A valid token where the route needs a caller; the administrator role on an administrators' route |
 | The handler | `requireUser()` where the RPC acts for a caller, before converting the request |
 | The use case | The rule: the role, the resource's ownership and state (the **architecture** skill's authorization) |
 | Row-level security | The tenant: a caller's transaction sees only the caller's rows (the **persistence** skill's row-level security) |
 
-- Every layer but the use case is defense in depth. A rule that exists only in the gateway or only in a policy is missing from the domain.
 - A resource the caller may not read gets the answer a missing one gets.
 
 ## Troubleshooting
@@ -44,8 +43,7 @@ None of its own: the **delivery** skill's Verify, with the **architecture** skil
 
 ## Limitations
 
-- An app's sign-in screens, and its SDK's token refresh, are outside this skill.
-- Erasing a person's data across services is a workflow about data, not covered here.
+- An app's sign-in screens, its SDK's token refresh, and erasing a person's data across services are outside this skill.
 
 ## References
 

@@ -10,9 +10,9 @@ The executable builds one `GRPCClient` per upstream service over mTLS, its trans
 
 ## The edge
 
-- Clients reach the gateway over TLS, terminated by the edge in front of it (a CDN or reverse proxy). The gateway listens for plain HTTP on its private interface; it never configures TLS for clients.
-- Limits per client address are the edge proxy's, before a request reaches the gateway; limits per account are the owning service's.
-- CORS is the gateway's, in `CORSMiddleware` first on the router, allowing the headers clients send, `Idempotency-Key` and `If-Match` among them, and exposing the ones they read, such as `ETag`. The API authenticates by bearer token alone, never a cookie, so it allows no credentials.
+- Clients reach the gateway over TLS, terminated by the edge in front of it (a CDN or reverse proxy). The gateway listens for plain HTTP on its private interface.
+- Limits per client address are the edge proxy's; limits per account are the owning service's.
+- CORS is the gateway's, in `CORSMiddleware` first on the router, allowing the headers clients send, `Idempotency-Key` and `If-Match` among them, and exposing the ones they read, such as `ETag`. The API authenticates by bearer token alone, so CORS allows no credentials.
 
 ## The gateway's root
 

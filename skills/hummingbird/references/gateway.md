@@ -16,8 +16,7 @@ The public HTTP API: a Hummingbird application that verifies the caller, chooses
 ## What the gateway is
 
 - The only process clients reach. Every service listens privately, for gRPC over mTLS.
-- It owns the HTTP contract, `openapi.yaml`, and its conversion onto the services' `XService` contracts.
-- It owns no tables, no business rules and no use cases.
+- It owns the HTTP contract, `openapi.yaml`, and its conversion onto the services' `XService` contracts; tables, business rules and use cases are the services'.
 
 ## The package
 
@@ -48,7 +47,7 @@ namingStrategy: idiomatic
 ```
 
 - The routes are Hummingbird's, so request contexts and middleware stay native; the generated `Components.Schemas` types are the request and response bodies.
-- `openapi.yaml` is the contract clients code against: it changes before the routes do, and a handler answers only the statuses its operation documents. Every operation documents `500` and `503` besides its own, through shared `Problem` responses; the statuses any route can answer before its handler runs or from the edge (`413`, `429`, `499`, `501`) are documented once, in the document's description, and an operation whose use case refuses with `resourceExhausted`, such as an attempt limit, documents `429` too:
+- `openapi.yaml` is the contract clients code against: it changes before the routes do, and a handler answers only the statuses its operation documents. Every operation documents `500` and `503` besides its own, through shared `Problem` responses, and `429` when its use case refuses with `resourceExhausted`, such as an attempt limit. The statuses any route can answer before its handler runs or from the edge (`413`, `429`, `499`, `501`) are documented once, in the document's description:
 
 ```yaml
 paths:
@@ -101,8 +100,7 @@ package struct IdentityRequestContext: ChildRequestContext, AuthRequestContext {
     package var coreContext: CoreRequestContextStorage
     package var identity: UserIdentity?
 
-    /// Carries the parent's storage rather than rebuilding it: path parameters are already
-    /// extracted by the time a child context is made.
+    /// Carries the parent's storage, whose path parameters are already extracted.
     package init(context: BasicRequestContext) throws {
         self.coreContext = context.coreContext
         self.identity = nil
@@ -129,15 +127,14 @@ package struct AdministratorRequestContext: ChildRequestContext {
 }
 ```
 
-- A child context's throwing initializer is the check: a handler that takes `AdministratorRequestContext` never re-tests the role.
-- The administrator check happens at the verb, in the context, never by a path prefix.
-- Only administrators have a context of their own. A route for another role, such as a librarian's, is in the caller tier, and the use case behind it refuses the wrong role as `403` (the **architecture** skill's authorization): a context per role would copy the domain's rules into the gateway.
-- A route whose bearer token isn't an access token, such as the refresh token a refresh, sign-out or change of organization presents, stays in the no-caller tier: `BearerAuthenticationMiddleware` refuses any bearer token it can't verify. Sign-in, with Basic credentials or a body, is in the no-caller tier too, since there is no caller yet.
+- A child context's throwing initializer is the check, made at the verb in the controller ([controllers](#controllers)).
+- Administrators alone have a context of their own. A route for another role, such as a librarian's, is in the caller tier, and the use case behind it checks the role (the **architecture** skill's authorization).
+- A route whose bearer token isn't an access token, such as the refresh token a refresh, sign-out or change of organization presents, is in the no-caller tier, as sign-in is.
 
 ## The router
 
 ```swift
-/// The whole HTTP surface, built from the clients it needs and nothing else.
+/// The whole HTTP surface, built from the clients it needs.
 package struct BookshelfAPI: Sendable {
     private let authenticator: any Authenticator<String, UserIdentity>
     private let identityClient: any Bookshelf_Identity_V1_IdentityService.ClientProtocol
@@ -174,7 +171,7 @@ package struct BookshelfAPI: Sendable {
 }
 ```
 
-The router builder takes its clients and the authenticator in its initializer; the executable builds them, which keeps the whole surface buildable over stub clients.
+The router builder takes its clients and the authenticator in its initializer; the executable builds them, which keeps the whole surface buildable over mocks.
 
 ## Controllers
 
@@ -233,13 +230,13 @@ package struct LoanController: Sendable {
 ```
 
 - A controller registers its routes only in `addPublicRoutes(to:)`, `addAuthenticatedRoutes(to:)` and `addAdministratorRoutes(to:)`, each taking its tier's group at the path the router decides.
-- A handler is a `private func` with the signature `(Request, Context) async throws -> Response`: decode the body or parameters, call the client, convert the answer. Nothing else.
+- A handler is a `private func` with the signature `(Request, Context) async throws -> Response`: decode the body or parameters, call the client, convert the answer.
 - A handler makes one upstream call: an answer that needs another service's data is the owning service's to assemble (the **grpc** skill's clients for Core's ports).
 - A route belongs to the controller of the resource it answers with. A role's route in the caller tier sits under the resource's path: a branch's loans, which only its librarians list, are `LoanController`'s `GET loans/branch`, in `addAuthenticatedRoutes(to:)`, with the branch the librarian's token names. Administrators' routes are at `admin/<resource>`, as the router wires them.
 - A create reads its key from the IETF `Idempotency-Key` header with `requireIdempotencyKey()`, an extension on `HTTPFields` in `Schemas/Shared/` that answers `400` for a request without it.
-- A read of a resource that people edit answers its `etag` as the `ETag` header too, and an update reads it from `If-Match` with `requireIfMatch()`, beside `requireIdempotencyKey()`, which answers `428` without it, as RFC 6585 gives a request that must be conditional (the **architecture** skill's transactions).
-- A query value that is present and malformed answers `400`, like a malformed body; only an absent one takes the service's default.
-- The caller's own routes send no user id upstream: the forwarded token names the caller.
+- A read of a resource that people edit answers its `etag` as the `ETag` header too, and an update reads it from `If-Match` with `requireIfMatch()`, beside `requireIdempotencyKey()`, which answers `428` without it (the **architecture** skill's transactions).
+- A query value that is present and malformed answers `400`, like a malformed body; an absent one takes the service's default.
+- On the caller's own routes, the forwarded token alone names the caller.
 - A route's path and method come from the feature's research (the **architecture** skill's building the established way).
 - Status codes follow the method: `201` with `EditedResponse` for a create, `202` for a route that only asks for work to happen later and has nothing yet to return, `204` (`HTTPResponse.Status.noContent`) for a change with nothing to return, a `DELETE` included, `200` otherwise.
 
@@ -270,8 +267,8 @@ extension Bookshelf_Loans_V1_BorrowBookRequest {
 
 - An id passes through as the string it is: a response takes the service's lowercase id unchanged, and a request parses a body's id with `UUID(uuidString:)`, answering `400` for one that isn't a UUID, and sends it lowercased. A path's id is read with `context.parameters.require("id", as: UUID.self)`.
 - A request conversion takes the body unlabeled, then what the path or headers gave, labeled for what it is (`idempotencyKey:`, `loanID:`).
-- A response conversion throws `UpstreamValueError`, in `Schemas/Shared/`, on a malformed upstream value, such as an unspecified enum. It isn't an HTTP error, so `ErrorMiddleware`'s final `catch` logs it and answers `500` with no detail.
-- An upstream's unset `optional` field becomes an absent property, read with its `has…` property, never by testing for an empty string.
+- A response conversion throws `UpstreamValueError`, in `Schemas/Shared/`, on a malformed upstream value, such as an unspecified enum; `ErrorMiddleware`'s final `catch` answers it with `500` ([errors](#errors)).
+- An upstream's unset `optional` field becomes an absent property, read with its `has…` property.
 - A shape several contracts declare, such as `PageInfo`, is one file in `Schemas/Shared/` with an initializer per contract.
 - A body field the client omits reaches the service as the proto default; the service's conversion decides what an empty value means.
 - A paged route reads `pageSize` and `page` from the query and answers the items with `pageInfo`, or, where the plan pages by key, reads `pageToken` and answers `nextPageToken`; it passes each through unchanged, and the service applies the **grpc** skill's lists and pages.
@@ -329,16 +326,16 @@ package struct Problem: HTTPResponseError {
 }
 ```
 
-- Each `catch` throws its `Problem`, and nothing follows the `do`: the router renders a thrown `HTTPResponseError` with its `response(from:context:)`, and CORS adds its headers on the way out.
+- Each `catch` throws its `Problem`, which the router renders with its `response(from:context:)`; CORS adds its headers on the way out.
 - A refusal answers in its own words: an `HTTPError`'s message, which the gateway or Hummingbird wrote, and a `4xx` upstream's message, which the service wrote for clients (the **grpc** skill's status codes).
-- An `HTTPError`'s headers, such as `WWW-Authenticate`, `Allow` or `Retry-After`, go out on its problem: `response(from:context:)` writes them beside the content type.
+- An `HTTPError`'s headers, such as `WWW-Authenticate`, `Allow` or `Retry-After`, go out on its problem, beside the content type.
 - An upstream's server error answers its status alone, since a transport's message can name internal hosts. It's logged with its cause, as is anything that isn't an HTTP or RPC error, which answers `500`.
-- Hummingbird's other `HTTPResponseError`s keep their status, such as `413` for a body over its limit. Router middleware also wraps the not-found responder, so an unmatched path's `404` is a problem too.
-- `RPCError` gets no retroactive `HTTPResponseError` conformance: the middleware is the one place it becomes a status.
+- Hummingbird's other `HTTPResponseError`s keep their status, such as `413` for a body over its limit, and an unmatched path's `404` is a problem too, since the middleware is on the router.
+- The middleware is the one place an `RPCError` becomes a status.
 - A problem's `instance` is the request's id, `urn:bookshelf:request:<context.id>`. It's the `hb.request.id` on every log line the request writes, beside its trace id (the **observability** skill's tracing), so a client that reports a problem names the trace to read.
 - `openapi.yaml` declares the `Problem` schema once and references it from every error response a route documents.
 
-`HTTPResponse.Status.init(_ error: RPCError)` answers `422` for an error whose status details carry the `ErrorInfo` reason `IDEMPOTENCY_KEY_REUSED`, as the IETF `Idempotency-Key` draft answers a key reused with another request (the **grpc** skill's status codes). It reads the details with grpc-swift-protobuf's `unpackGoogleRPCStatus()`, and details it can't decode leave the code's status. A `switch` with a `default` maps every other error by its code:
+`HTTPResponse.Status.init(_ error: RPCError)` answers `422` for an error whose status details carry the `ErrorInfo` reason `IDEMPOTENCY_KEY_REUSED` (the **grpc** skill's status codes). It reads the details with grpc-swift-protobuf's `unpackGoogleRPCStatus()`, and maps by code when they don't decode. A `switch` with a `default` maps every other error by its code:
 
 | `RPCError.Code` | HTTP |
 |---|---|
@@ -356,7 +353,7 @@ package struct Problem: HTTPResponseError {
 
 ## Versions
 
-`/v1` changes only in ways a client built against it ignores: a new route, an optional request field or query parameter, a new response field. Any other change breaks clients, such as a field or route removed or renamed, a type changed, an input newly required or a status given a new meaning, and never lands in place:
+`/v1` changes only in ways a client built against it ignores: a new route, an optional request field or query parameter, a new response field. Any other change breaks clients, such as a field or route removed or renamed, a type changed, an input newly required or a status given a new meaning, and goes to `/v2`:
 
 - A breaking change to a route is that route again under `/v2`, beside `/v1`'s; the routes it leaves alone stay at `/v1` only. `openapi.yaml` documents it with a path-level `servers` entry ending in `/v2`, and names a schema whose shape changed with a `V2` suffix (`LoanResponseV2`), so both versions' types generate side by side.
 - `BookshelfAPI`'s `addV2Routes(to:)` registers it on the router's `v2` group, in its tier. Its handler sits beside `/v1`'s in the resource's controller, and both call the same RPC unless the contract changed too (the **grpc** skill's contracts).

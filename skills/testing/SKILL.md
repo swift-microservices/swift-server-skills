@@ -7,7 +7,7 @@ description: Tests Swift server packages. Use when adding or fixing tests, a tes
 
 ## Purpose
 
-Decides how a Swift server package is tested: its test targets, what each proves and over what, and its mocks. Tests follow the package map. The **code-style** skill's style governs `Sources/`, and its formatting every Swift file; the test code in `Tests/` uses Swift Testing: `@Test`, `#expect`, traits and parameterized cases.
+Decides how a Swift server package is tested: its test targets, what each proves and over what, and its mocks. Tests follow the package map. The **code-style** skill's style governs `Sources/`, and its formatting every Swift file; the test code in `Tests/` uses Swift Testing.
 
 ## Examples
 
@@ -15,10 +15,10 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Test targets
 
-Each target has a test target, except `<Project>Testing`, `<Project>Transport`, `<project>-protos`' targets and an executable with no readers worth testing. It depends on that target, the targets whose types its tests name (`XCore` for an adapter's), and the mocks it needs, never another adapter or the executable. What each target proves, and over what, is in [test-targets.md](references/test-targets.md).
+Each target has a test target, except `<Project>Testing`, `<Project>Transport`, `<project>-protos`' targets and an executable with no readers worth testing. It depends on that target, the targets whose types its tests name (`XCore` for an adapter's), and the mocks it needs. What each target proves, and over what, is in [test-targets.md](references/test-targets.md).
 
-- A test runs only its target's code, over mocks of the rest: a handler's test doesn't build a use case, and a use case's test never reaches Postgres.
-- `XPostgresTests` and `XValkeyTests` fail, rather than skip, when `POSTGRES_HOST` or `VALKEY_HOST` is unset. Each names a server the test run starts, never a shared or production one, since the harness creates its roles, migrates it and writes as every role. No check is turned off to make CI pass.
+- A test runs only its target's code, over mocks of the rest: a handler's test over a mock use case, a use case's over mock repositories.
+- `XPostgresTests` and `XValkeyTests` fail when `POSTGRES_HOST` or `VALKEY_HOST` is unset. Each names a server the test run starts, since the harness creates its roles, migrates it and writes as every role. Every test runs in CI.
 
 A test target holds `Mocks/`, `Support/` for a harness or fixtures several suites share, then a file per tested type:
 
@@ -30,9 +30,9 @@ Tests/
 
 ## Mocks
 
-- A mock is named `Mock` + the protocol's name, without `Protocol` (`MockCatalogClient`, `MockBorrowBookUseCase`, `MockDatabase`), and conforms to the protocol it stands in for.
-- It's hand-written: it returns, or throws, what its initializer was given. One that records its calls is a `final class` keeping them in a `Mutex`, so it stays `Sendable` without `@unchecked`.
-- A mock every service would write alike comes from a shared package's testing product. `<Project>Testing` holds `MockDatabase<Scope>`, which runs a transaction's closure on the scope a test gives it, and `MockAuthenticator`, which maps tokens to identities. A library whose protocols services depend on may ship such a product too.
+- A mock is named `Mock` + the protocol's name (`MockCatalogClient`, `MockBorrowBookUseCase`, `MockDatabase`).
+- It's hand-written: it returns, or throws, what its initializer was given. One that records its calls is a `final class` keeping them in a `Mutex`, so it stays `Sendable`.
+- A mock every service would write alike comes from a shared package's testing product. `<Project>Testing` holds `MockDatabase<Scope>`, which runs a transaction's closure on the scope a test gives it, and `MockAuthenticator`, which maps tokens to identities.
 
 ## Troubleshooting
 

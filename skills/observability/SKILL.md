@@ -17,9 +17,9 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 swift-otel is the backend of swift-log, swift-metrics and swift-distributed-tracing in every long-running process, so its logs, metrics and traces leave together over OTLP.
 
-- The root's Observability section, first after configuration, starts from `OTel.Configuration.default`, sets `serviceName` to the root's logger label and each signal's `otlpExporter.protocol` to `.grpc`, the one exporter the build links, and calls `OTel.bootstrap(configuration:)` once. That call bootstraps all three systems and returns the one `Service` that exports them, which joins the `ServiceGroup` first. The root creates its `logger` after it. swift-otel's [examples](https://github.com/swift-otel/swift-otel/tree/main/Examples) show the same beside a server.
-- swift-otel reads the OpenTelemetry environment variables itself, since the specification names them: the deployment sets `OTEL_EXPORTER_OTLP_ENDPOINT`, and `OTEL_SWIFT_LOG_LEVEL` where the level isn't `info`.
-- A short-lived command runs no `ServiceGroup` to export from: it bootstraps swift-log's `StreamLogHandler` at `logLevel`, which defaults to `info`, and its lines stay on the process's output, with no metrics or traces.
+- The root's Observability section, first after configuration, starts from `OTel.Configuration.default`, sets `serviceName` to the root's logger label and each signal's `otlpExporter.protocol` to `.grpc`, the one exporter the build links, and calls `OTel.bootstrap(configuration:)` once, whose returned `Service` joins the `ServiceGroup` first. The root creates its `logger` after it.
+- The deployment sets the OpenTelemetry environment variables swift-otel reads: `OTEL_EXPORTER_OTLP_ENDPOINT`, and `OTEL_SWIFT_LOG_LEVEL` where the level isn't `info`.
+- A short-lived command, with no `ServiceGroup` to export from, logs to the process's output: it bootstraps swift-log's `StreamLogHandler` at `logLevel`, which defaults to `info`.
 
 ## Logging
 
@@ -32,7 +32,7 @@ swift-otel is the backend of swift-log, swift-metrics and swift-distributed-trac
 
 ## Metrics and tracing
 
-- Each hop continues its caller's trace: `ClientOTelTracingInterceptor` first in every `GRPCClient`, `ServerOTelTracingInterceptor` first on every server, Hummingbird's `TracingMiddleware` and `MetricsMiddleware` on the gateway's router, and the SDK's tracing interceptors, which Temporal's configuration readers install and a root never replaces. An event carries no trace: the relay and each consumer start their own spans.
+- Each hop continues its caller's trace: `ClientOTelTracingInterceptor` first in every `GRPCClient`, `ServerOTelTracingInterceptor` first on every server, Hummingbird's `TracingMiddleware` and `MetricsMiddleware` on the gateway's router, and the tracing interceptors Temporal's configuration readers install, which the root keeps. The relay and each event consumer start traces of their own.
 - A service's request rate, errors and duration come from the spans its tracing interceptors export.
 - The interceptors keep `includeRequestMetadata` and `includeResponseMetadata` off.
 
@@ -41,7 +41,7 @@ swift-otel is the backend of swift-log, swift-metrics and swift-distributed-trac
 The gateway answers the platform's probes, so the deployment sends traffic only to a process that's up:
 
 - It answers `GET /health` with `200 OK`, outside `/v1` and every tier, on a route registered before the router's middleware (the **hummingbird** skill's gateway's root). A modular monolith's serve answers it the same way.
-- Health reports the process, never its dependencies: a status that followed Postgres or an upstream would mark every replica unhealthy when one dependency fails, and the platform would restart them all at once.
+- Health reports the process alone, so a failing dependency, such as Postgres or an upstream, leaves every replica running.
 
 ## Troubleshooting
 

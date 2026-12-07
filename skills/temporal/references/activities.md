@@ -12,7 +12,7 @@ The steps a workflow runs on the worker: an activity container and what it holds
 
 ## An activity container
 
-An activity container is an inbound adapter that lives in Core, the worker's counterpart to a gRPC service: it holds use cases and ports, and maps their errors. There is one container per workflow, named after it. An activity several workflows share gets its own small container, named for its step, in `Workflows/`.
+An activity container is an inbound adapter in Core, the worker's counterpart to a gRPC service. Each workflow has one, and an activity several workflows share gets a small container of its own in `Workflows/`.
 
 ```swift
 package import Temporal
@@ -71,15 +71,15 @@ package struct LoanActivities {
 }
 ```
 
-- A container holds only use case protocols (`any MarkLoanOverdueUseCaseProtocol`) and port protocols (`any CatalogClient`).
-- An activity runs a system use case (the **architecture** skill's system use cases) when the step reads or writes this service's data, on the worker's database, and calls a port when the step is one effect another system owns; a use case that would only forward to the port adds nothing.
-- It makes no business decision: the use case decides, and the activity reports what it decided, never discarding what the use case returned, since the workflow's next step depends on that answer.
-- Activities are registered by name, the method's name capitalized (`MarkOverdue`). Every activity is a regular one: a local activity skips the task queue and loses its durability between steps, which no step here needs.
+- A container holds only use case protocols (`any MarkLoanOverdueUseCaseProtocol`) and port protocols (`any CatalogClient`), and maps their errors.
+- An activity runs a system use case (the **architecture** skill's system use cases) when the step reads or writes this service's data, on the worker's database, and calls a port directly when the step is one effect another system owns.
+- The use case decides, and the activity returns what it decided, since the workflow's next step depends on that answer.
+- Activities are registered by name, the method's name capitalized (`MarkOverdue`), and every one is a regular activity, run through the task queue.
 
 ## Inputs and outputs
 
-- An activity's input is a small struct nested in the container, named for the activity (`MarkOverdueInput`), holding ids and values, never commands; the activity builds what the use case or port takes.
-- It returns a primitive or a small nested output holding only what the workflow reads (`MarkOverdueOutput`), never a domain model, which isn't `Codable`.
+- An activity's input is a small struct nested in the container (`MarkOverdueInput`), holding ids and values; the activity builds what the use case or port takes.
+- It returns a primitive or a small nested output holding only what the workflow reads (`MarkOverdueOutput`).
 - It reads what a step needs on every attempt, so the workflow's history holds no copy:
 
 ```swift
@@ -96,15 +96,12 @@ package func sendOverdueNotice(input: SendOverdueNoticeInput) async throws {
 
 ## Errors and retries
 
-An activity maps its use case's error as a handler does (the **code-style** skill's errors), and a port's in a `catch` that names its type: one `do`, and a `switch` over every case with no `default`. What a case becomes decides whether Temporal tries again:
+An activity maps its use case's error as a handler does (the **code-style** skill's errors), and a port's in a `catch` that names its type. Whether a retry can change a case decides what it becomes, and so whether Temporal tries again:
 
 | The step failed because | Temporal | The activity throws |
 |---|---|---|
 | A network error, a timeout, a rate limit, or a provider or service briefly unavailable | Retries, with backoff | The error, unchanged |
 | The input is invalid, a rule refuses it, a remote refuses it as a case of the port's error, the resource is missing, or credentials are refused | Stops | `ApplicationError(message:type:isNonRetryable: true)`, its `type` naming the case |
-
-- A case no retry can change is non-retryable, or the run retries it until its options give up. A case a retry can change is never non-retryable, or a brief outage fails the run.
-- An activity never catches an error to return a fallback the use case didn't decide.
 
 ## Activity options
 
@@ -139,11 +136,11 @@ extension ActivityOptions {
 ```
 
 - A write to the service's own data retries until it lands. Only an effect that loses its worth when late, such as a notice, and a step a caller waits on inside an update, take `maximumAttempts`.
-- An activity that runs longer than a few seconds takes a `heartbeatTimeout`, and heartbeats within it ([heartbeats and cancellation](#heartbeats-and-cancellation)).
+- An activity that heartbeats takes a `heartbeatTimeout` ([heartbeats and cancellation](#heartbeats-and-cancellation)).
 
 ## Heartbeats and cancellation
 
-An activity learns it was cancelled only through its heartbeats, so one that runs longer than a few seconds heartbeats as it goes, and records where it got to, which the next attempt resumes from. `sendDueReminders` reminds members of the loans due tomorrow, a page at a time:
+An activity that runs longer than a few seconds heartbeats as it goes, with where it got to as the heartbeat's details, which the next attempt resumes from. `sendDueReminders` reminds members of the loans due tomorrow, a page at a time:
 
 ```swift
 /// Reminds the members of every loan due on the day, a page at a time, resuming after the last
@@ -161,12 +158,12 @@ package func sendDueReminders(input: SendDueRemindersInput) async throws {
 }
 ```
 
-- A cancelled activity's heartbeat cancels its task, and `Task.checkCancellation()` ends the activity between pages, so a cancelled run doesn't wait for the pass to finish.
-- The heartbeat's details hold a key, never a page of data: they're a payload like any other.
+- `Task.checkCancellation()` before each page ends an activity whose heartbeat found it cancelled.
+- The heartbeat's details hold a key, since they're a payload like any other.
 
 ## Running twice
 
 An activity can run more than once, after a timeout or a worker's restart, so each one is safe to run twice:
 
 - Writes are conditional or keyed, so a second run finds the work done and reports it.
-- External effects carry an idempotency key derived from the workflow's subject (`loans-overdue-notice-<loan id>`). When one subject gets the effect more than once, such as a member's successive reset codes, the key adds the effect's own stored id: never a value made at send time, which a retry wouldn't repeat, and never a secret or part of one.
+- External effects carry an idempotency key derived from the workflow's subject (`loans-overdue-notice-<loan id>`). When one subject gets the effect more than once, such as a member's successive reset codes, the key adds the effect's own stored id: a value every retry repeats, safe to send and log.
