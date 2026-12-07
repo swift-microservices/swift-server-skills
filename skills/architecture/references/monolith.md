@@ -37,6 +37,7 @@ A module is a service that shares its package and its processes with the others:
 | Executable, `X` | One executable, `<Project>`, whose commands each run every module (the **executable** skill's monolith's roots) |
 | Calls over mTLS to another's `XInternalService` | In-process gRPC, or direct calls ([how modules talk](#how-modules-talk)) |
 | Postgres instance | Its database or its schema on the backend's instance ([data placement](#data-placement)) |
+| Temporal namespace | The backend's one, with a task queue of its own (the **temporal** skill's namespaces and task queues) |
 | Events' driver | In process, or a broker (the **events** skill's driver) |
 | Configuration keys | The same keys under a scope named for it, `loans.postgres.host` (the **configuration** skill's keys) |
 | Certificate and identity | The process's own, presented where it connects out (the **security** skill's trust model) |

@@ -158,7 +158,7 @@ The plan stays current: each Build order line is ticked once its checklist is do
 ## Operations
 - The platform each environment deploys to, its servers' CPU architectures, the image registry and the CI host: the user's answers, with no default (the **delivery** skill)
 - Each service's Postgres instance: how its roles log in, its TLS mode and the rest of its setup: the user's answers (the **persistence** skill's Postgres logins)
-- How each process connects to Temporal, the namespace's retention, and whether a service needs a namespace of its own: the user's answers (the **temporal** skill's connecting, and its namespaces and task queues)
+- How each process connects to Temporal, the namespace's retention, and, in microservices, whether a service needs a namespace of its own: the user's answers (the **temporal** skill's connecting, and its namespaces and task queues)
 - Backups and point-in-time recovery of Postgres and Temporal's store, and whether Temporal's authorizer confines each identity to its namespace: the user's answers
 - Each environment's certificate authority, a developer's machine included, and how a developer runs Postgres, Valkey and Temporal: the user's answers
 - The events' driver, Kafka or Valkey: the user's answer, with no default; each topic's retention, and on Kafka its partitions (the **events** skill's transport)
