@@ -4,7 +4,7 @@ NVIDIA's embedding endpoint screens each input and refuses some harmless text
 with HTTP 422, such as any text containing `metadata:`, which every skill's
 frontmatter does. This runner changes only the text sent for embedding:
 
-- `metadata:` is sent as `metadata`.
+- `metadata:`, alone or ending a word such as `mergingMetadata:`, is sent without its colon.
 - A chunk the screen still refuses is embedded line by line, then sentence by
   sentence, and its vector is the normalized mean of the pieces. The runner
   prints each such chunk and each piece it leaves out to stderr.
@@ -37,7 +37,7 @@ class _Response:
 
 
 def _embed(client, request: dict, texts: list[str]) -> list[list[float]]:
-    texts = [re.sub(r"(?i)\bmetadata:", "metadata", text) for text in texts]
+    texts = [re.sub(r"(?i)metadata:", "metadata", text) for text in texts]
     response = _create(client, **{**request, "input": texts})
     return [item.embedding for item in sorted(response.data, key=lambda item: item.index)]
 
