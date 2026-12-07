@@ -26,23 +26,18 @@ Draw a boundary by data and change:
 
 Then check what the split costs. Across a boundary cross only ids and the few fields the consumer needs, through internal RPCs; a step that must also happen on the other side runs as a workflow. Keep the parts in one service when splitting them would need a shared table, a distributed transaction, or a call to the other side on every request.
 
-Avoid:
-- A service per entity or table (`Books`, `Copies`, `Members`): every operation crosses the network.
-- A shared service that owns other services' tables, or a "common" service of leftovers.
-- Splitting before the second capability exists. A capability starts as an area inside its service's Core (`LoansCore/Loans/`) and moves out when its data, rules and pace of change stand apart.
-
-Moving an area into its own service takes these steps, in order:
+A capability starts as an area inside its service's Core (`LoansCore/Loans/`) and moves into a service of its own when its data, rules and pace of change stand apart, in these steps:
 1. Release its contract.
 2. Give it its own package, database, roles and executable.
 3. Give the remaining use cases a model in a folder named for the new service, a port and a gRPC client in place of its repository.
 
-A step that was atomic across the two becomes a workflow. Moving or dropping data, or deleting a migration, is never inferred: finish the non-destructive work and ask the user.
+A step that was atomic across the two becomes a workflow. Moving or dropping data, or deleting a migration, is the user's decision: finish the non-destructive work, then ask.
 
 ## Naming a service
 
 - A noun for the capability: `Identity`, `Catalog`, `Loans`. [Naming](conventions.md#naming) gives its package, repository and targets.
-- Target names are unique across the whole package graph. A service named `Authentication` collides twice, its executable with swift-authentication's `Authentication` and its gRPC target with `AuthenticationGRPC`. Check a name's targets against every product in the graph (`Logging`, `Configuration`, `Metrics`, `Tracing`, `Crypto`, `Temporal`, `Valkey`) and pick another name rather than an exception to the target scheme.
-- A model's name clashes the same way with a type every file sees: Swift Testing's `Test`, `Suite` and `Tag` in test files, the standard library's `Task` and `Result` everywhere. The model takes a fuller noun, and its repository, use cases and folders follow it.
+- Target names are unique across the whole package graph: check a name's targets against every product in it (`Logging`, `Configuration`, `Metrics`, `Tracing`, `Crypto`, `Temporal`, `Valkey`). `Authentication` collides twice, its executable with swift-authentication's `Authentication` and its gRPC target with `AuthenticationGRPC`.
+- A model's name is unique the same way against a type every file sees: Swift Testing's `Test`, `Suite` and `Tag` in test files, the standard library's `Task` and `Result` everywhere. The model takes a fuller noun, and its repository, use cases and folders follow it.
 
 ## Contracts
 
@@ -53,10 +48,10 @@ Each service publishes one proto package, `<project>.<x>.v1`, with one `XService
 | `XService` | People, through the gateway | Per RPC: anyone, the caller's own (the token names the user), a role, or administrators |
 | `XInternalService` | Other services and workers | The peer's mTLS certificate alone; requests name the user they act on |
 
-- Inside `XService`, RPCs are grouped by audience. Anyone's RPCs carry their own proof when they need one (a password, a refresh token). The caller's own RPCs name no user: the service takes the account from the token. Administrators' RPCs name the users they act on.
-- A service with no process calling in has no internal service. An RPC that would answer anyone's question about someone else (an account by email) is internal only.
+- Inside `XService`, RPCs are grouped by audience. Anyone's RPCs carry their own proof when they need one (a password, a refresh token). The caller's own RPCs take the account from the token. Administrators' RPCs name the users they act on.
+- A service has an internal service only when another process calls in. An RPC that would answer anyone's question about someone else (an account by email) is internal only.
 - Proto services and RPCs are named as the **grpc** skill's naming gives them.
-- Each contract owns its messages; no message is shared between contracts.
+- Each contract owns its messages.
 - A create that a client may retry carries an `idempotency_key`; the owner deduplicates on it. A request that opens a record is a create whatever its verb: `BorrowBook` opens a loan.
 
 Message rules and the package layout: the **grpc** skill's contracts in the protos package.
@@ -68,17 +63,16 @@ Message rules and the package layout: the **grpc** skill's contracts in the prot
 | An answer now from the owner of the data | Unary gRPC to its `XInternalService`, over mTLS, as the calling process |
 | A person's request | The gateway, which forwards the caller's token to the owning service's `XService` (the **hummingbird** skill's gateway) |
 | Work that must happen eventually, waits for time or a signal, retries, or touches several services | A Temporal workflow in Core, started by a use case (the **temporal** skill's workflows) |
-| A fact about a service's data that other services react to, each on its own | An event on a topic, recorded in the transaction that makes the change (the **events** skill's events) |
+| A fact about a service's data that other services react to, each on its own | An event on a topic, recorded in the transaction that makes the change (the **events** skill's publishing and consuming) |
 
 - The **events** skill's choosing a mechanism decides between a call, a workflow and an event.
-- Calls between services form no cycle. Break one by moving ownership, extracting a third capability, or making one direction a workflow or an event.
+- Calls between services are acyclic: where calls would form a cycle, move ownership, extract a third capability, or make one direction a workflow or an event.
 - What each hop proves, and where a user's token may travel: the **security** skill's trust model.
 
 ## Data placement
 
 - Which instance holds a service's data is the architecture's: [microservices](microservices.md#data-placement), [a modular monolith](monolith.md#data-placement).
-- Its processes connect as the owner for migrations, then a role per audience, `<x>_service`, `<x>_internal` and `<x>_worker`, each with its own policy and none with `BYPASSRLS` (the **persistence** skill's database roles). A service with no tenant table has one role; a plan that joins `<x>_internal` and `<x>_worker` records it under Decisions ([the plan](#the-plan)).
-- How the roles log in, the TLS mode and the rest of the instance's setup are the user's answers (the **persistence** skill's Postgres logins).
+- Its processes connect as the owner for migrations, then a role per audience, `<x>_service`, `<x>_internal` and `<x>_worker`, each with its own policy (the **persistence** skill's database roles). A service with no tenant table has one role; a plan that joins `<x>_internal` and `<x>_worker` records it under Decisions ([the plan](#the-plan)).
 - A table whose rows belong to a user, or to an organization its callers act for, is a tenant table under row-level security (the **persistence** skill).
 - Short-lived values with an expiry live in Valkey (the **persistence** skill).
 
@@ -86,17 +80,15 @@ Message rules and the package layout: the **grpc** skill's contracts in the prot
 
 Besides the swift-microservices libraries ([stack](stack.md)), every service and the gateway share the project's own code: two packages in microservices ([the packages](microservices.md#the-packages)), and the same targets in a modular monolith's one package.
 
-**`<project>-core`** holds what every service would otherwise write identically:
+**`<project>-core`** holds only what every service would otherwise write identically:
 
 | Product | Holds |
 |---|---|
 | `<Project>Authentication` | `UserIdentity` (the token's claims), `UserRole`, `OperationContext.user`, `JWTIssuer(privateKey:)` and `JWTAuthenticator(publicKeys:)` |
 | `<Project>Persistence` | `PostgresSettings.user(_:)`, `UserSettingsInterceptor`, `PostgresClient.Configuration(config:role:)`, shaped by the plan's answer on how roles log in |
-| `<Project>Transport` | The configuration readers every executable shares: mTLS transport security, the certificate reloader's configuration, HTTP/2 transport tuning, `ServiceConfig`, the token authenticator |
+| `<Project>Transport` | The configuration readers every executable shares: mTLS transport security, the certificate reloader's configuration, the token authenticator |
 | `<Project>Events` | `OutboxRelay`, and on Kafka the Kafka readers, for a service with events (the **events** skill) |
 | `<Project>Testing` | The mocks every service would write alike: `MockDatabase<Scope>`, `MockAuthenticator` (the **testing** skill's mocks) |
-
-It holds none of these: a service's models, repositories, scopes or migrations; contracts; deployment defaults such as mount paths, ports and role names, which stay in each executable's `InMemoryProvider` defaults; generic abstractions, which belong to the swift-microservices libraries; a process identity or service token, since certificates prove processes.
 
 **`<project>-protos`** holds one target per contract (`IdentityProtos`, `CatalogProtos`, `LoansProtos`), generated at build time, so a consumer links only the contracts it calls.
 
@@ -104,7 +96,7 @@ Both packages: [the project's core package](packages.md#the-projects-core-packag
 
 ## Building the established way
 
-No task's solution is invented. Before designing a feature, a scheme or a format, such as authentication, tokens, payments, idempotency or rate limits, or a choice this skill leaves open, the agent searches online for how it's already solved, in this order:
+Every solution starts from an established one. Before designing a feature, a scheme or a format, such as authentication, tokens, payments, idempotency or rate limits, or a choice this skill leaves open, the agent searches online for how it's already solved, in this order:
 1. The established standard: an RFC, OWASP's guidance, or the provider's or library's documentation, such as RFC 9457 for problem details, RFC 8725 for JWTs, OWASP's password storage, the IETF `Idempotency-Key` header, RFC 3339 for dates on the wire and Google's AIPs for a contract's standard methods and fields. Where none covers it, the pattern established production systems share, such as Stripe's idempotency keys, the transactional outbox or a token bucket for rate limits.
 2. A maintained Swift library that implements it, or a code snippet to copy.
 3. Failing that, a solution or a library in another language, such as Go, Rust or Java, to port.
@@ -116,12 +108,12 @@ Then:
 - Only where nothing found can be brought into line is it written from scratch: in native Swift, to the standard, in this skill's shapes and the **code-style** skill's style.
 - An operation this skill's shapes fully determine, such as a list or a state change, is already established and needs no search.
 - A gateway route's path and method come from the same search, as the standard or the established APIs it found shape them.
-- A package goes in an adapter target, or in Core when the project commits to it as a framework ([what Core may link](packages.md#what-core-may-link)), and never replaces a library [the stack](stack.md) names.
+- An adopted package serves a concern [the stack](stack.md) leaves open, in an adapter target, or in Core when the project commits to it as a framework ([what Core may link](packages.md#what-core-may-link)).
 - Ported code lands in the shape it belongs in, a Core value, a use case or an adapter, and leaves its source's architecture behind.
 
 ## The plan
 
-Planning a backend, or a change that adds or splits a service, produces this document before any code is written. It's the `README.md` of its own repository, `<project>-plan`, since every package is a repository of its own and none holds the whole system; a modular monolith's is `PLAN.md` in its one repository ([the plan](monolith.md#the-plan)). Work in a package reads it from the checkout beside that package's, or asks the user where it is.
+Planning a backend, or a change that adds or splits a service, produces this document before any code is written. It's the `README.md` of its own repository, `<project>-plan` ([the packages](microservices.md#the-packages)); a modular monolith's is `PLAN.md` in its one repository ([the plan](monolith.md#the-plan)). Work in a package reads it from the checkout beside that package's, or asks the user where it is.
 
 Each requirement lands in a shape the skills name: a step between processes is a call, a workflow or an event (the **events** skill's choosing a mechanism); a failure is an error case, a workflow's retry or the outbox; volume is a page, an index, a pool or a topic's partitions.
 
@@ -160,12 +152,13 @@ The plan stays current: each Build order line is ticked once its checklist is do
 
 ## Decisions
 - Microservices or a modular monolith, with the reason for the recommendation and the user's answer ([choosing the architecture](monolith.md#choosing-the-architecture))
+- How lists page: by page number, the default, or by key (the **grpc** skill's lists and pages)
 - Each boundary and why it holds; each departure from a default or exception to a rule, and each open choice's pick, with its reason and the sources the search found ([building the established way](#building-the-established-way))
 
 ## Operations
 - The platform each environment deploys to, its servers' CPU architectures, the image registry and the CI host: the user's answers, with no default (the **delivery** skill)
 - Each service's Postgres instance: how its roles log in, its TLS mode and the rest of its setup: the user's answers (the **persistence** skill's Postgres logins)
-- How each process connects to Temporal, each service's namespace and its retention: the user's answers (the **temporal** skill's connecting, and its namespaces and task queues)
+- How each process connects to Temporal, the namespace's retention, and, in microservices, whether a service needs a namespace of its own: the user's answers (the **temporal** skill's connecting, and its namespaces and task queues)
 - Backups and point-in-time recovery of Postgres and Temporal's store, and whether Temporal's authorizer confines each identity to its namespace: the user's answers
 - Each environment's certificate authority, a developer's machine included, and how a developer runs Postgres, Valkey and Temporal: the user's answers
 - The events' driver, Kafka or Valkey: the user's answer, with no default; each topic's retention, and on Kafka its partitions (the **events** skill's transport)

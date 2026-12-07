@@ -24,11 +24,11 @@ Worker ── TLS ──► the events' driver, Kafka or Valkey
 | `bookshelf-core` | The shared targets as products ([the project's core package](packages.md#the-projects-core-package)) |
 | `bookshelf-protos` | A target per contract ([the contracts package](packages.md#the-contracts-package)) |
 
-- Every package is a repository of its own, so none holds the whole system, and the plan has a repository of its own too ([the plan](system.md#the-plan)).
-- `<project>-core` and `<project>-protos` release with semantic versions, apart from each other, so contracts change without a release of `<project>-core`. Services depend on a release, never a branch or `.package(path:)`. A change to either is released and tagged first; each service and the gateway then raise their requirement.
+- Every package is a repository of its own, so the plan, which spans them, has a repository of its own too ([the plan](system.md#the-plan)).
+- `<project>-core` and `<project>-protos` release with semantic versions, apart from each other, so contracts change without a release of `<project>-core`. Services depend on a release. A change to either is released and tagged first; each service and the gateway then raise their requirement.
 - Before the shared packages have a remote, each is a local repository with its releases tagged, and a dependent names it by its `file://` URL and the same `from:`, which resolves as a release does; the URL becomes the remote's in one change once it exists.
 
 ## Data placement
 
-- A service that stores data has its own Postgres instance, holding its database (`bookshelf_loans`). A service that stores nothing has none, and one whose state is all short-lived has Valkey alone.
-- A plan may instead put every service's database on one instance per environment, recorded under Decisions. Databases, roles and policies stay as they are, since each role's name carries its service's name (the **persistence** skill's naming); each database admits only its own roles (the **persistence** skill's Postgres logins), and every service's pools together stay within that instance's connections.
+- A service that stores data has its own Postgres instance, holding its database (`bookshelf_loans`); one whose state is all short-lived has Valkey alone.
+- A plan may put every service's database on one instance per environment, recorded under Decisions. Databases, roles and policies stay as they are, since each role's name carries its service's name (the **persistence** skill's naming); each database admits only its own roles (the **persistence** skill's Postgres logins), and every service's pools share the instance's connections (the **persistence** skill's connections).

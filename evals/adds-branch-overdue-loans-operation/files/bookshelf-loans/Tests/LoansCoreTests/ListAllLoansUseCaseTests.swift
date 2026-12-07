@@ -1,7 +1,6 @@
 import BookshelfAuthentication
 import BookshelfTesting
 import LoansCore
-import Logging
 import Testing
 
 #if canImport(FoundationEssentials)
@@ -11,7 +10,6 @@ import Foundation
 #endif
 
 struct ListAllLoansUseCaseTests {
-    private let logger = Logger(label: "test")
     private let loan = Loan(
         id: UUID(),
         userID: UUID(),
@@ -37,7 +35,7 @@ struct ListAllLoansUseCaseTests {
         let loanRepository = MockLoanRepository(existingLoans: [loan])
         let scope = MockLoansScope(loanRepository: loanRepository)
         let database = MockDatabase(scope: scope)
-        let listAllLoans = ListAllLoansUseCase(database: database, logger: logger)
+        let listAllLoans = ListAllLoansUseCase(database: database)
         let administrator = subject(role: .admin)
         let input = ListAllLoansUseCaseInput(pageToken: nil, pageSize: 20)
 
@@ -52,7 +50,7 @@ struct ListAllLoansUseCaseTests {
         let loanRepository = MockLoanRepository(existingLoans: [loan])
         let scope = MockLoansScope(loanRepository: loanRepository)
         let database = MockDatabase(scope: scope)
-        let listAllLoans = ListAllLoansUseCase(database: database, logger: logger)
+        let listAllLoans = ListAllLoansUseCase(database: database)
         let caller = subject(role: role)
         let input = ListAllLoansUseCaseInput(pageToken: nil, pageSize: 20)
 
@@ -66,7 +64,7 @@ struct ListAllLoansUseCaseTests {
         let loanRepository = MockLoanRepository(error: TestFailure())
         let scope = MockLoansScope(loanRepository: loanRepository)
         let database = MockDatabase(scope: scope)
-        let listAllLoans = ListAllLoansUseCase(database: database, logger: logger)
+        let listAllLoans = ListAllLoansUseCase(database: database)
         let administrator = subject(role: .admin)
         let input = ListAllLoansUseCaseInput(pageToken: nil, pageSize: 20)
 

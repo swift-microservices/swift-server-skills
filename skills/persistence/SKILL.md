@@ -1,13 +1,13 @@
 ---
 name: persistence
-description: Keeps Swift service data in Postgres and Valkey. Use when adding a table, a multi-tenant table and its row-level security policy, a database role, a migration, a Postgres repository or statement, a paged query, a Valkey repository for short-lived values, or tuning pools and timeouts. Builds on PostgresNIO, swift-persistence, postgres-migrations and valkey-swift, with a role per audience and the tenant bound per transaction. Not for SwiftData or Core Data in apps. Applies even when the user only says database, SQL or cache for a Swift service.
+description: Keeps Swift service data in Postgres and Valkey. Use when adding a table, a multi-tenant table and its row-level security policy, a database role, a migration, a Postgres repository or statement, a paged query, a Valkey repository for short-lived values, or sizing pools. Builds on PostgresNIO, swift-persistence, postgres-migrations and valkey-swift, with a role per audience and the tenant bound per transaction. Not for SwiftData or Core Data in apps. Applies even when the user only says database, SQL or cache for a Swift service.
 ---
 
 # Persistence
 
 ## Purpose
 
-Decides how a service keeps its data in Postgres: the Postgres target, database roles, how they log in, connections and timeouts, row-level security and binding the tenant, organization tenants, repositories and statements, paged statements and migrations, and the short-lived values a service keeps in Valkey. Where a database lives and which service owns it are the **architecture** skill's.
+Decides how a service keeps its data in Postgres: the Postgres target, database roles, how they log in, connections, row-level security and binding the tenant, organization tenants, repositories and statements, paged statements and migrations, and the short-lived values a service keeps in Valkey. Where a database lives and which service owns it are the **architecture** skill's.
 
 ## Examples
 
@@ -21,7 +21,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 | Statement | What it does + `Statement` | `CreateLoanStatement`, `ActiveLoansByUserIDStatement` |
 | Migration | What it changes; the ordered list `<Service>Migrations` | `CreateLoansTable`, `CreateLoansRLSPolicy`, `GrantServiceRolePrivileges` |
 | Database, roles, policies | `<project>_<x>`; `<x>_owner`, `<x>_service`, `<x>_internal`, `<x>_worker`; `tenant_isolation`, `organization_isolation`, `everyone_read`, `<role>_all` | `bookshelf_loans`, `loans_service`, `internal_all` |
-| Columns | The snake_case of the Swift property; a stored date is a noun, never `…At` | `creation_date` for `creationDate`, `due_date`; not `created_at` |
+| Columns | The snake_case of the Swift property; a stored date is a noun | `creation_date` for `creationDate`, `due_date` |
 | Indexes unique while active | `<table>_active_<columns>_key` | `loans_active_user_id_book_id_key` |
 | Tenant settings | `app.caller_user_id`; `app.caller_organization_id` for an organization tenant | |
 | Valkey keys, ACL user | `<x>:<purpose>:<id>`; `<x>` | `identity:reset-code:<user id>`; `identity` |
@@ -52,11 +52,11 @@ Read a reference only when the task reaches its row or a checklist names it.
 | [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
 | [postgres.md](references/postgres.md) | A scope, statement, migration, index, policy or tenant table |
 | [valkey.md](references/valkey.md) | A repository for short-lived values in Valkey |
-| [transport.md](references/transport.md) | How a role logs in, pools and timeouts, Valkey's client, TLS and user |
+| [transport.md](references/transport.md) | How a role logs in, pools, Valkey's client, TLS and user |
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **architecture** skill's Add a service and Add an operation run Change the schema, as does a change to the data alone. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **architecture** skill's Add a service and Add an operation run Change the schema, as does a change to the data alone. The `.md` files a checklist names are in `references/`.
 
 | Checklist | When |
 |---|---|

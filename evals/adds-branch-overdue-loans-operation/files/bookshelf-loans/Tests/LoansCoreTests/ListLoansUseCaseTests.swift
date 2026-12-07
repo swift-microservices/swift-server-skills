@@ -1,7 +1,6 @@
 import BookshelfAuthentication
 import BookshelfTesting
 import LoansCore
-import Logging
 import Testing
 
 #if canImport(FoundationEssentials)
@@ -11,7 +10,6 @@ import Foundation
 #endif
 
 struct ListLoansUseCaseTests {
-    private let logger = Logger(label: "test")
     private let subject = UserIdentity(
         userID: UUID(),
         role: .user,
@@ -34,7 +32,7 @@ struct ListLoansUseCaseTests {
         let loanRepository = MockLoanRepository(existingLoans: [loan])
         let scope = MockLoansScope(loanRepository: loanRepository)
         let database = MockDatabase(scope: scope)
-        let listLoans = ListLoansUseCase(database: database, logger: logger)
+        let listLoans = ListLoansUseCase(database: database)
         let input = ListLoansUseCaseInput(page: 1, pageSize: 20)
 
         let page = try await listLoans(subject: subject, input: input)
@@ -48,7 +46,7 @@ struct ListLoansUseCaseTests {
         let loanRepository = MockLoanRepository(error: TestFailure())
         let scope = MockLoansScope(loanRepository: loanRepository)
         let database = MockDatabase(scope: scope)
-        let listLoans = ListLoansUseCase(database: database, logger: logger)
+        let listLoans = ListLoansUseCase(database: database)
         let input = ListLoansUseCaseInput(page: 1, pageSize: 20)
 
         await #expect(throws: ListLoansUseCaseError.unknown) {

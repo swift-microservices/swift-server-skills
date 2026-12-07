@@ -15,7 +15,7 @@ The access token every service verifies: who issues it, its payload, how each pr
 One issuer signs every access token: Identity, with the Ed25519 private key in the file at `jwt.privateKeyPath`. Every process, Identity included, verifies with `JWTAuthenticator<UserIdentity>` against the public keys in the file at `jwt.publicKeyPath` ([signing keys](#signing-keys)).
 
 - Identity's use cases issue access tokens through `any CredentialIssuer<UserIdentity, String>`, swift-authentication's protocol, which IdentityCore links as a framework it commits to (the **architecture** skill's what Core may link); the executable passes the `JWTIssuer` it builds from the private key ([signing keys](#signing-keys)).
-- No service asks Identity about a token it can verify: a revoked session or a changed role reaches every service once the token expires, within `SessionPolicy.accessTokenLifetime` ([sessions](sessions.md#the-session-policy)).
+- A revoked session or a changed role reaches every service once its tokens expire, within `SessionPolicy.accessTokenLifetime` ([sessions](sessions.md#the-session-policy)).
 
 ## The payload
 
@@ -63,12 +63,13 @@ public struct UserRole: RawRepresentable, Hashable, Codable, ExpressibleByString
 }
 ```
 
-- The token carries identity only: `sub`, `role`, `iss`, `iat`, `exp`, `aud` where an audience is used, and `org` where callers act for an organization (the **persistence** skill's organization tenants). It carries no permissions, entitlements, business state or personal data; a use case reads those from the service that owns them.
-- The subject is the user's id and nothing else: a token whose `sub` isn't a UUID fails to decode, so no handler sees an identity without a user. `verify(using:)` checks every claim the system relies on: the expiry, and the issuer and audience where more than one exists.
+- The token carries identity only: `sub`, `role`, `iss`, `iat`, `exp`, `aud` where an audience is used, and `org` where callers act for an organization (the **persistence** skill's organization tenants). A use case reads anything else, such as entitlements or business state, from the service that owns it.
+- The subject is the user's id, a UUID, so every identity a handler sees names a user. `verify(using:)` checks every claim the system relies on: the expiry, and the issuer and audience where more than one exists.
+- Identity stores this same `UserRole` as its raw value, and no service declares a role type of its own.
 
 ## Verifying and binding the caller
 
-- Each service's `BearerAuthenticationInterceptor` verifies again the token the gateway verified to pick a tier and forwards (the **hummingbird** skill's upstream clients). A token never travels on an internal RPC, into a workflow's input, or into a log.
+- Each service's `BearerAuthenticationInterceptor` verifies again the token the gateway verified to pick a tier and forwards (the **hummingbird** skill's upstream clients). Past the gateway, a token travels only to the service the gateway calls.
 
 `<Project>Authentication` spells the lookup of the bound principal once, for handlers and interceptors:
 
@@ -105,13 +106,13 @@ extension JWTAuthenticator {
 }
 ```
 
-- A key's `kid` is its RFC 7638 thumbprint, so the issuer and every verifier derive it from the key itself. A token that names no `kid`, or one no verifier's file holds, fails as `unauthenticated`.
+- A key's `kid` is its RFC 7638 thumbprint, so the issuer and every verifier derive it from the key itself.
 - The file at `jwt.publicKeyPath` holds one PEM public key, or two during a rotation; `<Project>Transport`'s reader, `JWTAuthenticator(config:)`, loads every key in it. Identity's executable reads `jwt.privateKeyPath` in its own `Configuration/` (the **security** skill's secrets).
 - A process reads its key files once, at startup: a changed key reaches it with its next deploy.
 
 ## Rotating a key
 
-A key changes by this runbook, in this order, so no verifier meets a token it can't check:
+A key changes in this order, so every verifier holds the key of each token it meets:
 
 1. Add the new public key to every verifier's file beside the old one, and deploy every process that verifies tokens.
 2. Point Identity's `jwt.privateKeyPath` at the new private key, and deploy Identity: its tokens now name the new `kid`.
@@ -119,8 +120,8 @@ A key changes by this runbook, in this order, so no verifier meets a token it ca
 
 ## The JWK Set
 
-The gateway serves the public keys only when the plan's answer says APIs outside the system verify the tokens, at `GET /.well-known/jwks.json`, where RFC 8615 places well-known resources. A system whose own processes are the only verifiers serves none, since every verifier reads the key file.
+The gateway serves the public keys at `GET /.well-known/jwks.json` only when the plan's answer says APIs outside the system verify the tokens.
 
-- `SigningKeyController`, in the no-caller tier, holds the keys the gateway's own `jwt.publicKeyPath` file holds, and answers them as `JWKSetResponse`, an RFC 7517 JWK Set: per key, `kty` `OKP`, `crv` `Ed25519`, `alg` `EdDSA`, `use` `sig`, the `kid` and the key as `x`. It calls no service.
+- `SigningKeyController`, in the no-caller tier, holds the keys the gateway's own `jwt.publicKeyPath` file holds, and answers them as `JWKSetResponse`, an RFC 7517 JWK Set: per key, `kty` `OKP`, `crv` `Ed25519`, `alg` `EdDSA`, `use` `sig`, the `kid` and the key as `x`.
 - `BookshelfAPI`'s `addWellKnownRoutes(to:)` registers it on the router's `.well-known` group beside `v1`, and `openapi.yaml` documents the path with a path-level `servers` entry at the origin, since it's outside `/v1` (the **hummingbird** skill's router).
 - During a rotation the set holds both keys, as the file does, so an outside verifier that caches it still finds the new `kid`.

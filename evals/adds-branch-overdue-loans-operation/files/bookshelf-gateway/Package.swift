@@ -7,7 +7,6 @@ let swiftSettings: [SwiftSetting] = [
     .enableUpcomingFeature("MemberImportVisibility"),
     .enableUpcomingFeature("InternalImportsByDefault"),
     .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
-    .strictMemorySafety(),
 ]
 
 let package = Package(
@@ -24,7 +23,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.6.2"),
         .package(url: "https://github.com/apple/swift-configuration.git", from: "1.5.0", traits: []),
         .package(url: "https://github.com/apple/swift-http-types.git", from: "1.5.1"),
-        .package(url: "https://github.com/apple/swift-log.git", from: "1.8.0"),
+        .package(url: "https://github.com/apple/swift-log.git", from: "1.14.0"),
         .package(url: "https://github.com/apple/swift-nio-extras.git", from: "1.31.0"),
         .package(url: "https://github.com/apple/swift-openapi-generator.git", from: "1.14.3"),
         .package(url: "https://github.com/apple/swift-openapi-runtime.git", from: "1.9.0", traits: []),
@@ -34,7 +33,7 @@ let package = Package(
         .package(url: "https://github.com/grpc/grpc-swift-nio-transport.git", from: "2.4.0"),
         .package(
             url: "https://github.com/hummingbird-project/hummingbird.git",
-            from: "2.18.0",
+            from: "2.25.1",
             traits: ["ConfigurationSupport"]
         ),
         .package(url: "https://github.com/hummingbird-project/hummingbird-auth.git", from: "2.1.0"),

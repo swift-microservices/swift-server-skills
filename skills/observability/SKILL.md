@@ -1,13 +1,13 @@
 ---
 name: observability
-description: Makes Swift server processes observable. Use when setting up logging, a log level or label, what a log line may hold, metrics, distributed tracing across gRPC, HTTP and Temporal, OpenTelemetry export, or a health check for the platform's probes. Builds on swift-otel as the backend of swift-log, swift-metrics and swift-distributed-tracing, exporting over OTLP, and on grpc-swift-extras' health service. Not for app analytics or crash reporting. Applies even when the user only says logs, traces or health check.
+description: Makes Swift server processes observable. Use when setting up logging, a log level or label, what a log line may hold, metrics, distributed tracing across gRPC, HTTP and Temporal, OpenTelemetry export, or a health check for the platform's probes. Builds on swift-otel as the backend of swift-log, swift-metrics and swift-distributed-tracing, exporting over OTLP. Not for app analytics or crash reporting. Applies even when the user only says logs, traces or health check.
 ---
 
 # Observability
 
 ## Purpose
 
-Decides what a process reports about itself: the backend its logs, metrics and traces leave through, what a log line may hold, how each hop continues its caller's trace, and the health its probes read. How a use case logs its outcomes is the **architecture** skill's; where that section sits in each root is the **executable** skill's.
+Decides what a process reports about itself: the backend its logs, metrics and traces leave through, how code below a root reaches its logger, what a log line may hold, how each hop continues its caller's trace, and the health check the platform probes. How a use case logs its outcomes is the **architecture** skill's; where that section sits in each root is the **executable** skill's.
 
 ## Examples
 
@@ -17,33 +17,31 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 swift-otel is the backend of swift-log, swift-metrics and swift-distributed-tracing in every long-running process, so its logs, metrics and traces leave together over OTLP.
 
-- The root's Observability section, first after configuration, starts from `OTel.Configuration.default`, sets `serviceName` to the root's logger label, and calls `OTel.bootstrap(configuration:)` once. That call bootstraps all three systems and returns the one `Service` that exports them, which joins the `ServiceGroup` first. The root creates its `logger` after it. swift-otel's [examples](https://github.com/swift-otel/swift-otel/tree/main/Examples) show the same beside a server.
-- swift-otel reads the OpenTelemetry environment variables itself, since the specification names them: the deployment sets `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`, and `OTEL_SWIFT_LOG_LEVEL` where the level isn't `info`.
-- A short-lived command runs no `ServiceGroup` to export from: it bootstraps swift-log's `StreamLogHandler` at `logLevel`, which defaults to `info`, and its lines stay on the process's output, with no metrics or traces.
+- The root's Observability section, first after configuration, starts from `OTel.Configuration.default`, sets `serviceName` to the root's logger label and each signal's `otlpExporter.protocol` to `.grpc`, the one exporter the build links, and calls `OTel.bootstrap(configuration:)` once, whose returned `Service` joins the `ServiceGroup` first. The root creates its `logger` after it.
+- The deployment sets the OpenTelemetry environment variables swift-otel reads: `OTEL_EXPORTER_OTLP_ENDPOINT`, and `OTEL_SWIFT_LOG_LEVEL` where the level isn't `info`.
+- A short-lived command, with no `ServiceGroup` to export from, logs to the process's output: it bootstraps swift-log's `StreamLogHandler` at `logLevel`, which defaults to `info`.
 
 ## Logging
 
 - Each record carries its trace and span ids, so a line is found from its request's trace.
 - The label is `<project>-<x>` for a serve process, `<project>-<x>-worker` for its worker and `<project>-gateway` for the gateway (`bookshelf-loans-worker`). A modular monolith's are `<project>` and `<project>-worker`.
-- The root's `logger` is passed to every client, database, use case and server that takes one, and bound around the group's run with `withLogger(logger)` for the libraries that log through `Logger.current`, such as swift-temporal-sdk. Nothing creates a logger of its own.
+- Each root builds and runs everything after its `logger` inside `withLogger(logger) { _ in … }`, since several libraries read `Logger.current` as they're built, and passes `logger` to each library initializer that takes one. Everything below reads `Logger.current` and declares no `logger:` parameter of its own; a library call that takes a logger gets `Logger.current`.
+- A boundary whose work is about one subject, such as an event handler's loan, adds that id once with `withLogger(mergingMetadata:)` around its use case call (the **events** skill's consumers).
 - Metadata keys are lowerCamelCase: `loanID`, `userID`, `error`.
 - Never logged: tokens, passwords, secrets and their digests, email addresses, names, request bodies.
 
 ## Metrics and tracing
 
-- Each hop continues its caller's trace: `ClientOTelTracingInterceptor` first in every `GRPCClient`, `ServerOTelTracingInterceptor` first on every server, Hummingbird's `TracingMiddleware` and `MetricsMiddleware` on the gateway's router, and the SDK's tracing interceptors, which Temporal's configuration readers install and a root never replaces. An event carries no trace: the relay and each consumer start their own spans.
+- Each hop continues its caller's trace: `ClientOTelTracingInterceptor` first in every `GRPCClient`, `ServerOTelTracingInterceptor` first on every server, Hummingbird's `TracingMiddleware` and `MetricsMiddleware` on the gateway's router, and the tracing interceptors Temporal's configuration readers install, which the root keeps. The relay and each event consumer start traces of their own.
 - A service's request rate, errors and duration come from the spans its tracing interceptors export.
-- The interceptors keep `includeRequestMetadata` and `includeResponseMetadata` off, since request metadata holds the bearer token, and the deployment's probes record no spans.
+- The interceptors keep `includeRequestMetadata` and `includeResponseMetadata` off.
 
 ## Health
 
-Each serve process reports its health over gRPC, and the gateway over HTTP, so the deployment sends traffic only to a process that's up:
+The gateway answers the platform's probes, so the deployment sends traffic only to a process that's up:
 
-- Serve registers grpc-swift-extras' `HealthService` (`grpc.health.v1`) beside its services and marks the server serving as it builds it (the **executable** skill's composition root). No interceptor applies to its descriptor, so a probe needs no token.
-- The gateway answers `GET /health` with `200 OK`, outside `/v1` and every tier, on a route registered before the router's middleware, which applies only to the routes added after it (the **hummingbird** skill's gateway's root).
-- Health reports the process, never its dependencies: a status that followed Postgres or an upstream would mark every replica unhealthy when one dependency fails, and the platform would restart them all at once.
-- A modular monolith's serve answers `GET /health` as the gateway does, and nothing probes its in-process gRPC server.
-- The worker serves nothing and has no health check; Temporal shows whether it polls, and the events' driver whether a consumer keeps up (the **events** skill's transport).
+- It answers `GET /health` with `200 OK`, outside `/v1` and every tier, on a route registered before the router's middleware (the **hummingbird** skill's gateway's root). A modular monolith's serve answers it the same way.
+- Health reports the process alone, so a failing dependency, such as Postgres or an upstream, leaves every replica running.
 
 ## Troubleshooting
 
@@ -74,7 +72,7 @@ Read a reference only when the task reaches its row.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **executable** skill's Add the executable runs Instrument a process, and the **delivery** skill's Prepare for production names this skill.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **executable** skill's Add the executable runs Instrument a process, and the **delivery** skill's Prepare for production names this skill.
 
 | Checklist | When |
 |---|---|

@@ -36,8 +36,6 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-        "504":
-          $ref: "#/components/responses/GatewayTimeout"
 
   /admin/loans:
     get:
@@ -65,8 +63,6 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-        "504":
-          $ref: "#/components/responses/GatewayTimeout"
 
 components:
   securitySchemes:
@@ -225,12 +221,6 @@ components:
             $ref: "#/components/schemas/Problem"
     ServiceUnavailable:
       description: A service the request needs is unavailable.
-      content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/Problem"
-    GatewayTimeout:
-      description: A service the request needs didn't answer in time.
       content:
         application/problem+json:
           schema:

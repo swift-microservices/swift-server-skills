@@ -37,12 +37,11 @@ extension TimedCertificateReloader.Configuration {
 }
 ```
 
-- The server requires a client certificate signed by the trust roots and doesn't match it against a hostname; the client verifies the server's chain and hostname in full. The client's reader, on `HTTP2ClientTransport.Posix.TransportSecurity`, differs in one line: `$0.serverCertificateVerification = .fullVerification`.
-- `TimedCertificateReloader` from swift-nio-extras is the `CertificateReloader` that `.mTLS(certificateReloader:)` takes. The root sets the configuration's `logger` and its `onCertificateLoadFailed`, which logs a warning (the **configuration** skill). `makeReloaderValidatingSources(configuration:)` loads the pair before any transport is built, so missing, malformed or mismatched files fail startup.
-- The reloader runs in the `ServiceGroup` as it is (the **executable** skill's ServiceGroup), re-reading the files every interval. New handshakes use the new pair, and servers bound connection age so every connection handshakes again (the **grpc** skill's transports); a failed reload keeps the last good pair and logs a warning.
+- The server checks a client's chain against the trust roots, and the client checks the server's chain and hostname. The client's reader, on `HTTP2ClientTransport.Posix.TransportSecurity`, differs in one line: `$0.serverCertificateVerification = .fullVerification`.
+- The root sets the reloader configuration's `logger` and an `onCertificateLoadFailed` that logs a warning (the **configuration** skill), builds the reloader with `makeReloaderValidatingSources(configuration:)`, so missing, malformed or mismatched files fail startup, and runs it in the `ServiceGroup` (the **executable** skill's ServiceGroup).
 - One reloader per certificate pair: the process's pair under `tls` for gRPC, and any pair the plan's answers give Temporal or Postgres under that connection's scope (`temporal.tls`).
-- A process only reads its pair's files. A new trust root joins every trust bundle beside the old one, with a restart of each process, before any pair it signs is mounted, and the old root leaves once no mounted pair chains to it.
-- A local run uses the same mTLS, with a development authority and pairs whose DNS names hold the production identities (`loans`, `loans-worker`). No process has a plaintext or no-verification mode, so nothing that only works locally ships.
+- A new trust root joins every trust bundle beside the old one, and each process restarts to read it, before any pair it signs is mounted; the old root leaves once no mounted pair chains to it.
+- A local run uses the same mTLS, with a development authority and pairs whose DNS names hold the production identities.
 
 ## Between services
 
@@ -53,6 +52,6 @@ In microservices every gRPC connection between processes is mutual TLS against t
 | The gateway to a service's `XService`, with the caller's token | Both processes by certificate; the user by the token, verified again by the service |
 | A service or worker to another's `XInternalService` | Both processes by certificate; the request names the user it acts for |
 
-- Between processes the certificate is the whole admission: every process the environment's authority signed may call any `XInternalService` RPC, and nothing lists an RPC's callers.
-- Internal RPCs take business input and enforce the resource's rules, never trusting the caller to have checked.
+- Between processes the certificate is the whole admission: every process the environment's authority signed may call any `XInternalService` RPC.
+- An internal RPC takes business input and enforces the resource's rules itself.
 - The gateway calls only `XService`: it faces the internet, and an internal RPC takes the user it acts for in its input, past tokens and row-level security.

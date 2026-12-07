@@ -23,17 +23,15 @@ Where a service runs is the plan's platform (the **architecture** skill's plan).
 |---|---|
 | Dokploy | [dokploy.md](references/dokploy.md) |
 
-A platform without a reference here deploys by the contract alone, and the response tells the user that the skill has no reference for it.
-
 ## Package kinds
 
 | Kind | Packages | Ships as |
 |---|---|---|
 | Public library | The swift-microservices libraries, any open-source package | Semantic versions, for anyone |
 | System library | `<project>-core`, `<project>-protos` | Semantic versions, for the project's services and gateway |
-| Service | Each service, the gateway, and a modular monolith's one package | An image per commit on `main`, deployed to staging, then promoted to production by hand; no versions, and no long-lived branch but `main` |
+| Service | Each service, the gateway, and a modular monolith's one package | An image per commit on `main`, its only long-lived branch, deployed to staging, then promoted to production by hand |
 
-A service's image is `<registry>/<owner>/<project>-<x>`, lowercase, so it ends in its repository's exact name, where `<registry>` is the host of the plan's image registry: `ghcr.io/bookshelf/bookshelf-loans`. A modular monolith's is `<registry>/<owner>/<project>`.
+A service's image is `<registry>/<owner>/<project>-<x>` in lowercase, ending in its repository's name, where `<registry>` is the plan's image registry's host: `ghcr.io/bookshelf/bookshelf-loans`. A modular monolith's is `<registry>/<owner>/<project>`.
 
 ## The gate
 
@@ -41,49 +39,49 @@ Every CI host holds each change to the same gate: these flags on `swift build` a
 
 | Flag | Packages | Holds every change to |
 |---|---|---|
-| `-Xswiftc -warnings-as-errors` | Every kind, except on nightly toolchains | No warnings |
-| `--explicit-target-dependency-import-check error` | Every kind | Importing nothing outside the target's dependency closure |
+| `-Xswiftc -warnings-as-errors` | Every kind, on released toolchains | No warnings |
+| `--explicit-target-dependency-import-check error` | Every kind | Importing only from the target's dependency closure |
 | `-Xswiftc -require-explicit-sendable` | Libraries | Every `public` type stating whether it's `Sendable` |
 | `--disable-automatic-resolution` | Services | Building at the committed `Package.resolved`, which a change to `Package.swift` updates in the same commit |
 
 The tests run on Ubuntu noble, on these toolchains and architectures:
 
-| | Library | Service |
+| | Public library | System library and service |
 |---|---|---|
-| Swift | Each supported release from the package's `swift-tools-version` up, `nightly-release` and `nightly-main` | The package's `swift-tools-version` |
-| Architectures | `x86_64` and `aarch64`; a system library the plan's | The plan's |
-| Also builds with | The Static Linux SDK | Nothing else |
+| Swift | Each supported release from the package's `swift-tools-version` up, `nightly-release` and `nightly-main` | The services' `swift-tools-version` |
+| Architectures | `x86_64` and `aarch64` | The plan's |
+| Also builds with | The Static Linux SDK | — |
 
-- A library builds wherever its users do, on toolchains and machines it doesn't choose, so its tests cover them, such as aarch64's weaker memory ordering, which surfaces a race x86_64 hides. A service ships one binary to servers it knows, so it tests exactly what it ships. Soundness and Foundation linking run on the package's `swift-tools-version` for both.
+- A public library builds wherever its users do, so its tests cover their toolchains and architectures. A service tests exactly the binary it ships, and a system library what the services build. Soundness and Foundation linking run on the package's `swift-tools-version` for every kind.
 - A service's `Containerfile` builds on its `swift-tools-version` too, so moving a service to a newer Swift changes its tools version and its `Containerfile`'s `FROM` in one pull request.
-- The plan's architectures are the ones the platform's servers run. A service passes them as `linux_host_archs` (`'["aarch64"]'`, `'["x86_64"]'` or both), which `service.yml` requires, and its image builds for the same ones; with several, the commit's image is an index from which each server pulls its own. A system library passes the same `linux_host_archs`, since only the project's services build it; a public library passes none.
-- A library's pull request carries exactly one semver label, and its release tags the next version without a `v`; a tag never moves, and a bad release is fixed forward.
-- The gateway's CI fails a pull request whose `openapi.yaml` breaks a client of its base's (the **hummingbird** skill's versions); removing a route the base marks `deprecated: true` passes, as its sunset's pull request does.
+- The plan's architectures are the ones the platform's servers run. A service passes them as `linux_host_archs` (`'["aarch64"]'`), and its image builds for the same ones. A system library passes the same `linux_host_archs`, the services' toolchain as `linux_swift_versions` and `linux_static_sdk_build_enabled: false`; a public library keeps their defaults.
+- A library's pull request carries exactly one semver label, and its release tags the next version, such as `1.4.0`; a bad release is fixed forward.
+- The gateway's CI fails a pull request whose `openapi.yaml` breaks a client of its base's (the **hummingbird** skill's versions), and passes one that removes a route its base marks `deprecated: true`.
 
 ## Tests
 
-- `XPostgresTests` need a real Postgres: the CI workflows pass `postgres_image: postgres:<major>-alpine`, the major the services run, 18 or later, and the tests reach it through `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`, which are unset without it. `XValkeyTests` need a real Valkey: a service with XValkey passes `valkey_image: valkey/valkey:<major>-alpine` too, the major its Valkey runs, 9 or later, and the tests reach it through `VALKEY_HOST` and `VALKEY_PORT`, unset without it.
+- `XPostgresTests` need a real Postgres: the CI workflows pass `postgres_image: postgres:<major>-alpine`, the major the services run, 18 or later, and the tests reach it through `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. `XValkeyTests` need a real Valkey: a service with XValkey passes `valkey_image: valkey/valkey:<major>-alpine` too, the major its Valkey runs, 9 or later, and the tests reach it through `VALKEY_HOST` and `VALKEY_PORT`.
 
 ## Foundation linking
 
 Both CI pipelines build every product, library and executable, and fail when one links full Foundation or ICU (the **architecture** skill's traits and Foundation).
 
-- `foundation_linking_check_excluded_products` names a product that links full Foundation only through a dependency: `BookshelfPersistence` over PostgresNIO, or a service's executable while a package it depends on does (the **architecture** skill's full Foundation). The check skips it and says so.
+- `foundation_linking_check_excluded_products` lists each product that links full Foundation only through a dependency: `BookshelfPersistence` over PostgresNIO, or a service's executable while a package it depends on does (the **architecture** skill's full Foundation).
 - A product leaves the list in the pull request that raises the dependency to a release that stops linking full Foundation.
 
 ## The deployment contract
 
-What every platform's deploy does, whatever runs it:
+What every platform's deploy does:
 
 - CI publishes each commit's image once, by its commit, and every environment deploys it by its digest.
 - Before a service first deploys to an environment, the deployment creates its Postgres database, the database's owner and the service's roles, and its Valkey ACL user (the **persistence** skill's Postgres logins and Valkey).
-- Each command runs as its own process (the **executable** skill's commands): `loans migrate` at one replica, alone holding the owner's login (the **persistence** skill's Postgres logins), then `loans serve` and `loans worker run`.
+- Each command runs as its own process (the **executable** skill's commands): `loans migrate` at one replica, with the owner's login (the **persistence** skill's Postgres logins), then `loans serve` and `loans worker run`.
 - A modular monolith deploys as one service (the **architecture** skill's monolith's processes), and the deployment creates every module's database or schema, owner, roles and Valkey user first.
-- `migrate` runs to completion: serve and the worker deploy only once migrate's container of the new image exits 0, and a failed migration stops the deploy with serve and the worker on the previous image (the **persistence** skill's migrations). Nothing restarts a migrate that exited.
+- `migrate` runs once, to completion: serve and the worker deploy after migrate's container of the new image exits 0, and a failed migration stops the deploy with serve and the worker on the previous image (the **persistence** skill's migrations).
 - Each other process waits for the one before it to run, and to pass its health check where it has one (the **observability** skill's health).
-- Staging deploys each push to `main`; production deploys by hand, promoting the image staging ran for a commit, so it runs only what staging ran.
-- A rollback redeploys the previous image by its digest on the current schema; it never reverts a migration (the **persistence** skill's migrations).
-- Deployments to one environment run one at a time and are never cancelled midway; who may approve production is the user's answer.
+- Staging deploys each push to `main`; production deploys by hand, promoting the image staging ran for a commit.
+- A rollback redeploys the previous image by its digest on the current schema (the **persistence** skill's migrations).
+- Deployments to one environment run one at a time, each to its end; who may approve production is the user's answer.
 - The stop timeout exceeds the worker's shutdown period (the **temporal** skill's worker).
 - Each client's host is the one the **grpc** skill's transports require; the platform's reference names it.
 - Certificates, keys and secrets are files mounted read-only at configured paths (the **security** skill's mutual TLS and secrets).
@@ -93,7 +91,7 @@ What every platform's deploy does, whatever runs it:
 
 - CI's `XPostgresTests` and `XValkeyTests` find no database unless the CI workflow passes `postgres_image` and `valkey_image`, which set `POSTGRES_*` and `VALKEY_*` ([tests](#tests)).
 - A stop timeout shorter than the worker's shutdown period cuts in-flight activities off, and they repeat their effects ([the deployment contract](#the-deployment-contract)).
-- On Dokploy, the deploy reads an application's containers only on the server it deploys from, so an application spread across Swarm nodes keeps a replica there ([applications](references/dokploy.md#applications)).
+- On Dokploy, a deploy fails waiting for an application with no replica on the server it deploys from ([applications](references/dokploy.md#applications)).
 
 ## Prerequisites
 
@@ -111,8 +109,8 @@ It's in this skill's `scripts/`, runs from the package's root and exits non-zero
 
 ## Limitations
 
-- Setting up the platform and its servers, the edge proxy and certificate issuance are outside this skill, as the **architecture** skill's out of scope lists.
-- Dokploy is the only platform with a reference; another deploys by [the deployment contract](#the-deployment-contract) alone.
+- Setting up the platform and its servers, the edge proxy and certificate issuance are outside this skill (the **architecture** skill's out of scope).
+- Dokploy is the only platform with a reference; another deploys by [the deployment contract](#the-deployment-contract) alone, and the response tells the user so.
 
 ## References
 
@@ -125,7 +123,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with Verify's lines in place of its final `Verify` item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture** and **code-style** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with Verify's lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture** and **code-style** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The `.md` files a checklist names are in `references/`.
 
 | Checklist | When |
 |---|---|

@@ -2,8 +2,6 @@
 
 The Postgres adapter, database roles and row-level security, and migrations.
 
-This file gives the shapes: the roles, how the caller is bound, scopes, repositories, statements, pages and where migrations live.
-
 ## Contents
 - The Postgres target
 - Database roles
@@ -16,7 +14,7 @@ This file gives the shapes: the roles, how the caller is bound, scopes, reposito
 
 ## The Postgres target
 
-XPostgres implements Core's repositories over swift-persistence-postgres and PostgresNIO. Folders are as the **architecture** skill's folders give them. Scopes, `Extensions/` and migrations are `package`; repositories and statements are internal, since only scopes build them.
+XPostgres implements Core's repositories over swift-persistence-postgres and PostgresNIO. Folders are as the **architecture** skill's folders give them. Scopes and migrations are `package`; repositories and statements are internal, since only scopes build them.
 
 ## Database roles
 
@@ -26,16 +24,16 @@ Each service's database has an owner and a role per purpose (the **architecture*
 |---|---|---|---|
 | Owner | `migrate` and `build-indexes`, for migrations and indexes only ([Postgres logins](transport.md#postgres-logins)) | Everything; bypasses row-level security | none |
 | `<x>_service` | `serve`, for anyone's and the caller's own RPCs | Tenant tables narrowed to the bound caller; untenanted tables whole | `Postgres<X>Scope` |
-| `<x>_internal` | `serve`, for administrators' and internal RPCs, anyone's that reach tenant rows with no caller bound, and a caller's that must reach rows outside the caller's tenant, such as adding someone who isn't a member yet | Every row, through its own policy | `Postgres<X>InternalScope` |
+| `<x>_internal` | `serve`, for administrators' and internal RPCs, anyone's that reach tenant rows with no caller bound, and a caller's that must reach rows outside the caller's tenant, such as adding someone who isn't a member yet; an operator's short-lived commands | Every row, through its own policy | `Postgres<X>InternalScope` |
 | `<x>_worker` | `worker run`, for system use cases (the **architecture** skill's) | Every row, through its own policy | `Postgres<X>WorkerScope` |
 
-`internal` in a role's name says no single tenant is bound: the use case confines the work, where a policy can't. It isn't the `Internal` of `XInternalService`, which says who calls; an administrators' RPC runs on the internal role too.
+`internal` in a role's name says no single tenant is bound, so the use case confines the work: it names what the role sees, where the `Internal` of `XInternalService` names who calls.
 
-A service declares only the roles it uses (the **architecture** skill's data placement): Catalog has no tenant table and runs everything as `catalog_service`; its worker connects as that role too, so that role's scope also adopts the scope protocols of its system use cases. A use case runs on its role's `PostgresDatabase`: the tenant database (`<x>_service`), the internal database or the worker's database.
+A service declares only the roles it uses: Catalog has no tenant table and runs everything as `catalog_service`, its worker included, so that role's scope also adopts its system use cases' scope protocols. A use case runs on its role's `PostgresDatabase`: the tenant database (`<x>_service`), the internal database or the worker's database.
 
-Row-level security holds while the role a caller's transaction runs as isn't a superuser, has no `BYPASSRLS` and doesn't own the table, and the caller is bound per transaction ([binding the tenant](#binding-the-tenant)). [Postgres logins](transport.md#postgres-logins) says who creates the roles and names the commands that log in as the owner.
+Row-level security holds while the role a transaction runs as is neither a superuser nor the table's owner and lacks `BYPASSRLS`, and the caller is bound per transaction ([binding the tenant](#binding-the-tenant)). [Postgres logins](transport.md#postgres-logins) says who creates the roles.
 
-The internal and worker roles see every row, so a query on them that acts for one user, a system use case's read for one user included, names that user in its own `WHERE`, and a write there names the tenant the same way, in its `WHERE` or its values. A read by id that relies on the tenant policy confines nothing there.
+The internal and worker roles see every row, so a query on them that acts for one user, a system use case's included, names that user in its `WHERE`, and a write names the tenant in its `WHERE` or its values.
 
 ```swift
 package import LoansCore
@@ -50,13 +48,13 @@ package struct PostgresLoansScope:
     package let loanRepository: any LoanRepository
 
     package init(connection: PostgresConnection, logger: Logger) {
-        self.loanRepository = PostgresLoanRepository(connection: connection, logger: logger)
+        self.loanRepository = PostgresLoanRepository(connection: connection)
     }
 }
 ```
 
-- A scope adopts exactly the scope protocols of the use cases that may run as its role. `PostgresLoansInternalScope` adopts `ListAllLoansUseCaseScope`; `PostgresLoansWorkerScope` adopts `MarkLoanOverdueUseCaseScope`. Composing `ListAllLoansUseCase` on the tenant database then fails to compile, so which role a use case runs as is checked by the compiler.
-- Several scopes hold the same repository types; each is built on its own role's connection.
+- A scope adopts exactly the scope protocols of the use cases that may run as its role. `PostgresLoansInternalScope` adopts `ListAllLoansUseCaseScope`; `PostgresLoansWorkerScope` adopts `MarkLoanOverdueUseCaseScope`. So the compiler checks which role each use case runs as.
+- Several scopes hold the same repository types; each is built over its own role's connection alone.
 
 ## Row-level security
 
@@ -72,10 +70,10 @@ CREATE POLICY internal_all ON loans TO "loans_internal" USING (true);
 CREATE POLICY worker_all ON loans TO "loans_worker" USING (true);
 ```
 
-- `CreateLoansRLSPolicy(internalRole:workerRole:)` takes the role names from configuration, as `GrantServiceRolePrivileges(role:)` does ([migrations](#migrations)), and quotes each as an identifier.
-- The tenant policy is a predicate on the tenant and nothing else. Whether a caller is an administrator is decided in the use case, which runs on the internal role; a policy that reads a role is authorization in SQL, where the domain's rules can't see it.
-- `NULLIF(…, '')` is required: once a pooled connection has carried the setting, reading it in a later transaction yields `''` rather than `NULL`, and `''::uuid` is an error rather than a non-match.
-- Nothing bound means nothing visible: with no caller set, the tenant policy matches no row.
+- `CreateLoansRLSPolicy(internalRole:workerRole:)` takes the role names as `GrantServiceRolePrivileges(role:)` does ([migrations](#migrations)).
+- The tenant policy is a predicate on the tenant alone; the use case checks the caller's role, such as administrator.
+- `NULLIF(…, '')` is required: a pooled connection that has carried the setting reads `''` in a later transaction, and `''::uuid` is an error.
+- With no caller bound, the tenant policy matches no row.
 - Untenanted tables carry no policy: public data (`books`) and rows found by a secret on anonymous paths, where no caller is bound yet (refresh tokens by digest).
 
 ## Binding the tenant
@@ -83,9 +81,8 @@ CREATE POLICY worker_all ON loans TO "loans_worker" USING (true);
 The swift-microservices libraries and `<project>-core` carry the caller from the token to the transaction:
 
 1. `BearerAuthenticationInterceptor` binds the token's `Principal<UserIdentity, String>` in `OperationContext`.
-2. `UserSettingsInterceptor` from `<Project>Persistence`, applied after it to the same descriptors, binds `OperationContext.postgresSettings = .user(identity)`, which is `["app.caller_user_id": "<lowercased user id>"]`; with no user bound it binds nothing.
-3. `PostgresDatabase.withTransaction` reads the settings from `OperationContext` as each transaction begins, applies them over its constant settings with `set_config(name, value, true)`, and only then builds the scope.
-4. The setting is transaction-local: it ends with the transaction, by commit or rollback, so a pooled connection never carries one caller's setting into the next caller's transaction.
+2. `UserSettingsInterceptor` from `<Project>Persistence`, which a service with tenant tables applies after it to the same descriptors, binds `OperationContext.postgresSettings = .user(identity)`, which is `["app.caller_user_id": "<lowercased user id>"]`, when a user is bound.
+3. `PostgresDatabase.withTransaction` applies the settings transaction-local as each transaction begins, before it builds the scope, so each ends with its transaction.
 
 ```swift
 public struct UserSettingsInterceptor: ServerInterceptor {
@@ -105,7 +102,7 @@ public struct UserSettingsInterceptor: ServerInterceptor {
 }
 ```
 
-A service without tenant tables applies no `UserSettingsInterceptor`. In a modular monolith with direct calls (the **architecture** skill's how modules talk) no interceptor runs, so `<Project>Persistence` holds `UserSettingsMiddleware` in the interceptor's place, a Hummingbird middleware that binds the same settings after `BearerAuthenticationMiddleware`, which binds the same principal.
+In a modular monolith with direct calls (the **architecture** skill's how modules talk), `<Project>Persistence`'s `UserSettingsMiddleware` binds the same settings as a Hummingbird middleware after `BearerAuthenticationMiddleware`, which binds the same principal.
 
 ## Organization tenants
 
@@ -116,24 +113,23 @@ CREATE POLICY organization_isolation ON loans FOR SELECT
     USING (branch_id = (SELECT NULLIF(current_setting('app.caller_organization_id', true), '')::uuid));
 ```
 
-- The token names the organization its session acts for in `org`, an optional `organizationID` on `UserIdentity`; a session that acts for none carries none (the **authentication** skill's payload). Acting for another organization takes a new token from Identity, proved by the refresh token.
-- `PostgresSettings.user(_:)` binds `app.caller_organization_id` beside `app.caller_user_id`, only when the identity names an organization.
+- The token's optional `org`, `organizationID` on `UserIdentity`, names the organization its session acts for (the **authentication** skill's payload).
+- `PostgresSettings.user(_:)` binds `app.caller_organization_id` beside `app.caller_user_id` when the identity names an organization.
 - The table's policy is `organization_isolation`, the tenant policy's predicate over the column that names the organization (`branch_id`). A table that users and organizations both own rows of, as `loans` is a member's and a branch's, carries both policies.
-- A policy may reach its tenant through the table that links them, with the state that makes the link one: `USING (EXISTS (SELECT 1 FROM memberships WHERE … AND status = 'active'))`. It still reads no role.
-- `USING` alone also checks what a statement writes, so a tenant writes only its own rows. A policy that only lets a tenant read is `FOR SELECT`. A table every caller reads and one organization writes carries `everyone_read FOR SELECT USING (true)` beside its tenant policy.
-- Policies combine with `OR`: a role's `USING (true)` widens only that role, and a session acting for an organization reaches the organization's rows through the caller's own use cases too. A caller's own list names the user in its `WHERE` (`LoansByUserIDStatement`), and where the organization's policy lets it write, so does each of the caller's own writes.
-- The use case reads the organization from `subject`, never from its input (the **architecture** skill's authorization).
+- A policy may reach its tenant through the table that links them, with the state that makes the link one, and stays a predicate on the tenant alone: `USING (EXISTS (SELECT 1 FROM memberships WHERE … AND status = 'active'))`.
+- `USING` also checks what a statement writes, so a tenant writes only its own rows; a policy that lets a tenant only read is `FOR SELECT`. A table every caller reads and one organization writes carries `everyone_read FOR SELECT USING (true)` beside its tenant policy.
+- Policies combine with `OR`: a role's `USING (true)` widens only that role, and a session acting for an organization reaches the organization's rows through the caller's own use cases too. So a caller's own list names the user in its `WHERE` (`LoansByUserIDStatement`), and so does each of the caller's own writes where the organization's policy lets it write.
+- The use case reads the organization from `subject` (the **architecture** skill's authorization).
 
 ## Repositories and statements
 
 ```swift
 struct PostgresLoanRepository: LoanRepository {
     let connection: PostgresConnection
-    let logger: Logger
 
     func activeLoans(userID: UUID) async throws -> [Loan] {
         let statement = ActiveLoansByUserIDStatement(userID: userID)
-        let rows = try await connection.execute(statement, logger: logger)
+        let rows = try await connection.execute(statement, logger: Logger.current)
         return try await Array(rows)
     }
 
@@ -168,22 +164,23 @@ struct CreateLoanStatement: PostgresPreparedStatement {
 }
 ```
 
-- Every query is a prepared statement with bindings; SQL is never built by interpolating values.
+- Every query is a prepared statement with bindings.
 - A statement lists its columns, in the order `Model+PostgresRow.swift` decodes them as one tuple (`row.decode((UUID, UUID, …).self)`).
-- An idempotent create is one statement. Its key is unique with its owner, as the constraint `<table>_idempotency_key_key` (`UNIQUE (user_id, idempotency_key)`), and its insert ends `ON CONFLICT ON CONSTRAINT <table>_idempotency_key_key DO UPDATE SET idempotency_key = EXCLUDED.idempotency_key WHERE` the stored values match the request's, then `RETURNING` the row. A retry gets back the row its first request created; a key reused for another request returns no row, which the repository throws as `LoanRepositoryError.idempotencyConflict`. The no-op `SET` is what makes the existing row come back, which `DO NOTHING` doesn't return.
-- A rule over a count no constraint can state, such as the loan limit, takes a transaction-scoped advisory lock on what it counts, and nothing else takes one: `lockLoans(userID:)` runs `SELECT pg_advisory_xact_lock(hashtextextended('loans:' || $1::text, 0))`. The key starts with what it guards, so locks on different things for the same id don't wait on each other.
+- A Core enum or validated value is `RawRepresentable`, and XPostgres conforms it to `PostgresDecodable` in an empty extension, `extension LoanStatus: PostgresDecodable {}` in `Extensions/LoanStatus+PostgresDecodable.swift`. PostgresNIO decodes it by its raw value, so the row's tuple names `LoanStatus` itself, and a stored value the type refuses throws PostgresNIO's decoding error, which propagates like a driver's (the **architecture** skill's errors). A statement binds the raw value, `command.status.rawValue`.
+- An idempotent create is one statement, as `CreateLoanStatement` shows. Its key is unique with its owner, as the constraint `<table>_idempotency_key_key` (`UNIQUE (user_id, idempotency_key)`), and its conflict clause is a no-op `DO UPDATE SET` whose `WHERE` matches the stored values to the request's, so `RETURNING` gives a retry the row its first request created. A key reused for another request returns no row, which the repository throws as `LoanRepositoryError.idempotencyConflict`.
+- Only a rule over a count no constraint can state, such as the loan limit, takes an advisory lock: a transaction-scoped one on what it counts, as `lockLoans(userID:)` runs `SELECT pg_advisory_xact_lock(hashtextextended('loans:' || $1::text, 0))`. The key starts with what it guards, so locks on different things for one id stay apart.
 - Any other unique violation the use case acts on is mapped by constraint name: `catch let error as PSQLError where error.serverInfo?[.sqlState] == "23505"`, then a `switch` on `error.serverInfo?[.constraintName]` that throws the repository's case or rethrows.
-- A value unique only while its row is active, such as a member's one active loan of a book, is a partial unique index over the active states, `loans_active_user_id_book_id_key` in `CreateLoansTable` ([migrations](#migrations)). Its violation is mapped by name like any other, here to `LoanRepositoryError.alreadyBorrowed`; a check, then an insert, never stands in for it.
-- A state transition is one statement whose `WHERE` names the states the row may leave: `UPDATE loans SET status = 'returned' WHERE id = $1 AND status <> 'returned' RETURNING …`. No row back means the row isn't in a state it may leave, such as a loan another transaction returned first, and the repository returns `nil` (`markReturned(id:) -> Loan?`). The method or command names only the destination; a read, a decision in Swift and an unconditional write never stand in for it.
-- The `WHERE` names the source states, never the destination, so a repeat of the same transition finds no row. A transition that a stored value guards names that value too: `markOverdue(id:)` runs `UPDATE loans SET status = 'overdue' WHERE id = $1 AND status = 'active' AND due_date <= now() RETURNING …`, so a loan extended after its run woke stays active.
-- A transition that also writes other columns, or that returns the row to a state it may leave again, keeps each of those writes repeat-safe on its own: it sets a value, never adds to one.
-- A write that returns its row takes the first of `RETURNING`'s rows. A stored value its type refuses to decode throws the decoding error, which propagates like a driver's (the **architecture** skill's errors).
-- A delete is conditional like any transition: its `WHERE` names the row and, on a role that sees every row, its tenant, and it returns the deleted row or `nil`. A read, an ownership check in Swift and a delete by id never stand in for it.
+- A value unique only while its row is active, such as a member's one active loan of a book, is a partial unique index over the active states, `loans_active_user_id_book_id_key` in `CreateLoansTable` ([migrations](#migrations)). Its violation is mapped by name like any other, here to `LoanRepositoryError.alreadyBorrowed`.
+- A state transition is one statement whose `WHERE` names the states the row may leave, so a repeat finds no row: `UPDATE loans SET status = 'returned' WHERE id = $1 AND status <> 'returned' RETURNING …`. With no row back, such as for a loan another transaction returned first, the repository returns `nil` (`markReturned(id:) -> Loan?`). The method or command names only the destination.
+- A transition that a stored value guards names that value too: `markOverdue(id:)` runs `UPDATE loans SET status = 'overdue' WHERE id = $1 AND status = 'active' AND due_date <= now() RETURNING …`, so a loan extended after its run woke stays active.
+- A transition that also writes other columns, or that returns the row to a state it may leave again, keeps each of those writes repeat-safe on its own: it assigns each value outright (`SET due_date = $2`).
+- A write that returns its row takes the first of `RETURNING`'s rows.
+- A delete is conditional like any transition: its `WHERE` names the row and, on a role that sees every row, its tenant, and it returns the deleted row or `nil`.
 - Ids default in the database (`uuidv7()` on Postgres 18 and later), as do creation and update dates; commands carry neither.
 
 ## Paged statements
 
-A page by page number is two statements on the transaction's connection, the page and the count (the **grpc** skill's lists and pages):
+A list pages the way the plan answers: by page number, the default, or by key (the **grpc** skill's lists and pages). A page by page number is two statements on the transaction's connection, the page and the count:
 
 ```swift
 struct LoansByUserIDStatement: PostgresPreparedStatement {
@@ -200,11 +197,11 @@ struct LoansByUserIDStatement: PostgresPreparedStatement {
 ```
 
 - `CountLoansByUserIDStatement` is `SELECT count(*) FROM loans WHERE user_id = $1`, decoding an `Int`. The repository runs both and returns `Page(items:page:pageSize:totalCount:)`.
-- A page by key reads one row more than the page size, so the repository knows whether another page follows: `WHERE id < COALESCE($1, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid) ORDER BY id DESC LIMIT $2 + 1`, the greatest UUID standing for no token, never `$1 IS NULL OR id < $1`. It returns `KeyedPage(items:nextPageToken:)` without the extra row and, when that row came back, the last kept item's id as the token.
-- Both order by `id DESC`, and the statement, not Swift, turns a page number into an offset.
-- Each column a policy or a list's `WHERE` filters on leads an index, with `id` after it when the list orders by it, so a page and its policy read only the rows they need: `loans` has `(user_id, id DESC)` for `tenant_isolation` and `ListLoans`, and `(branch_id, id DESC)` for `organization_isolation`. The table's migration creates it, or `build-indexes` once the table holds rows ([migrations](#migrations)).
-- A list with an order of its own, such as a book's loans by due date, pages by number and orders by its columns, then `id`, so the order is total. An order the client chooses is a Core enum the statement maps to a fixed `ORDER BY` with a `CASE` over the bound raw value; a column name is never interpolated.
-- A read with more than two or three filters takes them as one value, `<Resource>Query` (the **architecture** skill's folders). A search's predicate uses the operator its index serves, and its threshold is the policy's.
+- A page by key reads one row more than the page size, so the repository knows whether another page follows: `WHERE id < COALESCE($1, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid) ORDER BY id DESC LIMIT $2 + 1`, the greatest UUID standing for no token. It returns `KeyedPage(items:nextPageToken:)` without the extra row and, when that row came back, the last kept item's id as the token.
+- Both order by `id DESC`, and the statement turns a page number into an offset.
+- Each column a policy or a list's `WHERE` filters on leads an index, with `id` after it when the list orders by it, so a page and its policy read only the rows they need: `loans` has `(user_id, id DESC)` for `tenant_isolation` and `ListLoans`, and `(branch_id, id DESC)` for `organization_isolation`. Its table's migration or `build-indexes` creates it ([migrations](#migrations)).
+- A list with an order of its own, such as a book's loans by due date, orders by its columns, then `id`, so the order is total. An order the client chooses is a Core enum the statement maps to a fixed `ORDER BY` with a `CASE` over the bound raw value.
+- A read with more than three filters takes them as one value, `<Resource>Query` (the **architecture** skill's folders). A search's predicate uses the operator its index serves, and its threshold is the policy's.
 
 ## Migrations
 
@@ -226,26 +223,26 @@ package struct CreateLoansTable: DatabaseMigration {
                 CONSTRAINT loans_idempotency_key_key UNIQUE (user_id, idempotency_key)
             )
             """,
-            logger: logger
+            logger: Logger.current
         )
         try await connection.query(
             """
             CREATE UNIQUE INDEX loans_active_user_id_book_id_key ON loans (user_id, book_id)
             WHERE status <> 'returned'
             """,
-            logger: logger
+            logger: Logger.current
         )
     }
 
     package func revert(connection: PostgresConnection, logger: Logger) async throws {
-        try await connection.query("DROP TABLE IF EXISTS loans", logger: logger)
+        try await connection.query("DROP TABLE IF EXISTS loans", logger: Logger.current)
     }
 }
 ```
 
 - One migration per change, each its own type named for what it does, since postgres-migrations records a migration by its type's name: `GrantServiceRolePrivileges`, `GrantInternalRolePrivileges`, `GrantWorkerRolePrivileges`, `CreateLoansTable`, `CreateLoansRLSPolicy`, `AddLoansReturnDate`.
 - A migration keeps the schema usable by the image before it, since a rollback runs that image on the current schema (the **delivery** skill's deployment contract): it expands now and contracts in a later deploy, and a change that renames or moves data ships with code that reads both shapes.
-- The deployment creates the roles ([Postgres logins](transport.md#postgres-logins)); migrations grant each what it may do. Role names are cluster-wide, so they carry the service's name (`loans_service`). `GrantServiceRolePrivileges(role:)` grants schema usage, `SELECT, INSERT, UPDATE, DELETE` on tables and `USAGE` on sequences, and the same for future tables through default privileges; never `ALL`, since `TRUNCATE` ignores row-level security. A modular monolith's deployment grants these instead ([a module's data](transport.md#a-modules-data)). Role names come from configuration and are quoted into `PostgresQuery(unsafeSQL:)`, since a statement that names a role takes no bindings.
+- The deployment creates the roles ([Postgres logins](transport.md#postgres-logins)); migrations grant each what it may do. Role names are cluster-wide, so they carry the service's name (`loans_service`). `GrantServiceRolePrivileges(role:)` grants schema usage, `SELECT, INSERT, UPDATE, DELETE` on tables, the four commands row-level security governs, and `USAGE` on sequences, and the same for future tables through default privileges. In a modular monolith the deployment grants them ([a module's data](transport.md#a-modules-data)). Role names come from configuration and are quoted as identifiers into `PostgresQuery(unsafeSQL:)`, since a statement that names a role takes no bindings.
 - XPostgres states the order once, in `Migrations/LoansMigrations.swift`, so the executable and `XPostgresTests` apply the same list:
 
 ```swift
@@ -261,8 +258,8 @@ package enum LoansMigrations {
 }
 ```
 
-- The executable's `Database/Migrations.swift` reads the names from configuration, adds the list with `add(contentsOf:)` and applies it with `options: .ignoreUnknownMigrations`, so a rolled-back image starts on a schema holding migrations its list lacks instead of refusing to start. The list is append-only: postgres-migrations refuses a reordered list, and an applied migration is never edited or renamed.
+- The executable's `Database/Migrations.swift` reads the names from configuration, adds the list with `add(contentsOf:)` and applies it with `options: .ignoreUnknownMigrations`, so a rolled-back image starts on a schema holding migrations its list lacks. The list is append-only, and an applied migration keeps its type's name and its body.
 - `migrate` applies them over a short-lived client, `PostgresClient.withClient(configuration:logger:operation:)` (the **executable** skill's commands).
-- Every pending migration applies in one transaction, which holds each lock it takes until the last migration commits. An index on a table that already holds many rows is built with `CREATE INDEX CONCURRENTLY`, which can't run in a transaction and doesn't block writes: XPostgres lists those in `Migrations/LoansIndexes.swift`, and `loans build-indexes` runs each as `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, first dropping one that an interrupted build left invalid (the **executable** skill's commands).
-- A backfill of existing rows is never a migration: it's a short-lived command on the internal role (the **executable** skill's commands) that updates in batches by id, each batch its own transaction, between the deploy that adds the column and the one that relies on it.
-- One process migrates, before serve and the worker start: postgres-migrations takes no lock, so processes that apply at once race and all but one fail (the **delivery** skill's deployment contract).
+- An index on a table that already holds many rows is built with `CREATE INDEX CONCURRENTLY`, outside the one transaction pending migrations apply in: XPostgres lists those in `Migrations/LoansIndexes.swift`, and `loans build-indexes` runs each as `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, first dropping one that an interrupted build left invalid (the **executable** skill's commands).
+- A backfill of existing rows is a short-lived command on the internal role (the **executable** skill's commands) that updates in batches by id, each batch its own transaction, between the deploy that adds the column and the one that relies on it.
+- One process migrates, before serve and the worker start, since postgres-migrations takes no lock (the **delivery** skill's deployment contract).

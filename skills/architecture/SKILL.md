@@ -7,11 +7,11 @@ description: Architects and checks Swift server backends. Use when planning a Sw
 
 ## Purpose
 
-Decides whether a Swift backend is microservices or a modular monolith, how it splits into services or modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, the folders and names that place every file, and Core's use cases, models and ports. What goes inside the other targets is a sibling's: each adapter its technology's skill, the executable the **executable** skill's. A backend built another way, such as one on another HTTP framework or a monolith without these modules, keeps its framework, transports and module layout: it takes only this skill's [use cases](references/use-cases.md) and [models](references/models.md) and the **code-style** skill's style, and gRPC, the gateway, Temporal or events only when the user asks to adopt this architecture.
+Decides whether a Swift backend is microservices or a modular monolith, how it splits into services or modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, the folders and names that place every file, and Core's use cases, models and ports. What goes inside the other targets is a sibling's: each adapter its technology's skill, the executable the **executable** skill's. A backend built another way keeps its framework, transports and module layout, takes only this skill's [use cases](references/use-cases.md) and [models](references/models.md) and the **code-style** skill's style, and adopts gRPC, the gateway, Temporal or events only when the user asks.
 
 ## Examples
 
-In names, `X` stands for the service in a target (`LoansCore`) and for what a type is named after (`BorrowBookUseCase`, `LoanRepository`); `<Project>` and `<project>` stand for the project's name. Examples are Bookshelf, a lending library, whose names teach the shapes; a user's plan, code and review use the user's own names and state the rule itself, never "as Bookshelf does":
+In names, `X` stands for the service in a target (`LoansCore`) and for what a type is named after (`BorrowBookUseCase`, `LoanRepository`); `<Project>` and `<project>` stand for the project's name. Examples are Bookshelf, a lending library, whose names teach the shapes; a user's plan, code and review use the user's own names and state each rule itself:
 
 | Service | Holds |
 |---|---|
@@ -49,17 +49,17 @@ X             executable: commands, configuration defaults, migrations, composit
 ```
 
 A service has only the targets it needs, each importing only what [its row](references/packages.md#the-targets-of-a-service) lists. XCore is the domain layer, and links an external dependency when the project commits to it as a framework, such as `Logging`, `Events`, or `Temporal` in a service with workflows ([what Core may link](references/packages.md#what-core-may-link)). Hard rules:
-- Adapter targets never import each other or Temporal, so each swaps or tests alone; the executable hands one to another through Core's protocols.
-- Generated contract types never leave XGRPC, `GatewayHTTP`, executables and, for an event's message, XCore's `Events/`, so a contract change touches only conversions.
+- Adapter targets meet only in the executable, which hands one to another through Core's protocols, so each swaps or tests alone; Temporal stays in Core and the executable.
+- Generated contract types stay in XGRPC, `GatewayHTTP`, executables and, for an event's message, XCore's `Events/`, so a contract change touches only conversions.
 - Only an executable reads configuration, builds clients and runs the `ServiceGroup`, so wiring lives in one place and the code below it takes typed values.
-- No service reads another's database; data crosses services only through the owner's `XInternalService` and events, so each owner changes its schema alone.
+- Each service reads only its own database; data crosses services only through the owner's `XInternalService` and events, so each owner changes its schema alone.
 
 ## Who owns what
 
 | Concern | Owner |
 |---|---|
 | Business rules, authorization decisions, what an error means | The use case, in XCore ([use cases](references/use-cases.md)); adapters only convert and delegate |
-| What a service knows about another's data | A model in an XCore folder named for the owning service (`LoansCore/Catalog/`), never in `Ports/` |
+| What a service knows about another's data | A model in an XCore folder named for the owning service (`LoansCore/Catalog/`) |
 | Protobuf ↔ domain, HTTP ↔ protobuf | `Protobuf/` in XGRPC and in XCore's `Events/`; `GatewayHTTP`'s `Schemas/` |
 | Contracts; the public API | Each service's `XProtos`; `GatewayHTTP`'s OpenAPI document |
 | Who the caller is | The token, verified by `GatewayHTTP` and again by each service's gRPC surface (the **authentication** skill) |
@@ -70,11 +70,11 @@ A service has only the targets it needs, each importing only what [its row](refe
 
 ## The established way
 
-No task's solution is invented: the agent finds its standard, then an implementation to adopt, copy or port, and writes one from scratch only when none can be brought into line with the standard ([building the established way](references/system.md#building-the-established-way)).
+Each task follows its standard: the agent finds the standard, then an implementation to adopt, copy or port, and writes one from scratch only when none can be brought into line with it ([building the established way](references/system.md#building-the-established-way)).
 
 ## Code style
 
-Every Swift file in `Sources/` follows the **code-style** skill. Load it before writing or reviewing Swift; this skill doesn't restate it.
+Every Swift file in `Sources/` follows the **code-style** skill; load it before writing or reviewing Swift.
 
 ## Troubleshooting
 
@@ -97,7 +97,7 @@ It's in this skill's `scripts/`, runs from the package's root and exits non-zero
 
 ## Limitations
 
-- Not covered: what [out of scope](references/system.md#out-of-scope) lists; ask the user, never invent it.
+- Not covered: what [out of scope](references/system.md#out-of-scope) lists; ask the user.
 
 ## References
 
@@ -119,7 +119,7 @@ Read a reference only when the task reaches its row or a checklist names it.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load the **code-style** and **delivery** skills, which Verify names with this one; load each other sibling skill a line names, such as **persistence**, as that line starts, since its rules aren't in this skill and a line only names it. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. In Claude Code, each line of Add a service and Add an operation that runs another skill's checklist goes to the `swift-server-skills:builder` subagent, one line at a time, with the plan's path, the package and the line. A `swift-server-skills:reviewer` then checks the builder's files against that checklist, and its blocking and major findings go back to a builder before the next line, or to the user if a second round leaves any; the session keeps the checklist and each report. Review a backend gives each line before Findings to a reviewer, all at once, whatever the backend's size, then ranks their findings and runs the build and tests itself. Without subagents, each line runs here. Add a durable process is the **temporal** skill's checklist, Add an event the **events** skill's, Add the gateway the **hummingbird** skill's, and Prepare for production the **delivery** skill's. A new backend runs Plan a backend, then each Build order line's checklist ([the plan](references/system.md#the-plan)); with no task, propose the next unticked line. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **code-style** and **delivery** skills, which Verify names with this one; load each other sibling skill a line names, such as **persistence**, as that line starts, since its rules aren't in this skill and a line only names it. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. In Claude Code, each line of Add a service and Add an operation that runs another skill's checklist goes to the `swift-server-skills:builder` subagent, one line at a time, with the plan's path, the package and the line. A `swift-server-skills:reviewer` then checks the builder's files against that checklist, and its blocking and major findings go back to a builder before the next line, or to the user if a second round leaves any; the session keeps the checklist and each report. Review a backend gives each line before Findings to a reviewer, all at once, whatever the backend's size, then ranks their findings and runs the build and tests itself. Without subagents, each line runs here. Add a durable process is the **temporal** skill's checklist, Add an event the **events** skill's, Add the gateway the **hummingbird** skill's, and Prepare for production the **delivery** skill's. A new backend runs Plan a backend, then each Build order line's checklist ([the plan](references/system.md#the-plan)); with no task, propose the next unticked line. The `.md` files a checklist names are in `references/`.
 
 | Checklist | When |
 |---|---|

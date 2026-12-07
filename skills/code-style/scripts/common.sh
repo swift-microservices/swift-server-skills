@@ -10,3 +10,12 @@ report() {
         failed=1
     fi
 }
+
+# review <rule> <findings>: prints the rule and its findings to check by hand, if it has any,
+# without failing.
+review() {
+    if [ -n "$2" ]; then
+        echo "REVIEW $1"
+        echo "$2" | sed 's/^/  /'
+    fi
+}

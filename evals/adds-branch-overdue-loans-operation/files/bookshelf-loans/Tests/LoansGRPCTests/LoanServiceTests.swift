@@ -74,8 +74,8 @@ struct LoanServiceTests {
         #expect(error?.code == .unauthenticated)
     }
 
-    @Test("Refuses a page token it didn't issue")
-    func listAllLoansRefusesForeignPageToken() async {
+    @Test("Refuses a page token that isn't a UUID")
+    func listAllLoansRefusesMalformedPageToken() async {
         let service = LoanService(
             listLoansUseCase: MockListLoansUseCase(),
             listAllLoansUseCase: MockListAllLoansUseCase()

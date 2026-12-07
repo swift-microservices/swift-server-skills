@@ -40,10 +40,10 @@ package func borrowBook(
 }
 ```
 
-1. Require a caller for the caller's own and administrators' RPCs (`requireUser()`); anyone's require nothing.
-2. Convert the request before the `do`: a malformed request is refused as `invalidArgument` by the conversion.
-3. One `do` holds the use case call and the response's conversion, which doesn't throw, so the `do` throws the use case's error alone. Its one `catch` switches over that error, a `case` per case in the order the enum declares them (the **code-style** skill's errors).
-4. No `default` (the **code-style** skill's errors), and no logging: the use case logged what happened.
+1. Require a caller for the caller's own and administrators' RPCs (`requireUser()`).
+2. Convert the request before the `do`; the conversion refuses a malformed request as `invalidArgument`.
+3. One `do` holds the use case call and the response's total conversion, so its one `catch` switches over the use case's error alone: a `case` per case, in the order the enum declares them (the **code-style** skill's errors).
+4. Leave logging to the use case, which logged what happened.
 
 ## Conversions
 
@@ -73,6 +73,6 @@ extension Bookshelf_Loans_V1_Loan {
 }
 ```
 
-- Into Core, a conversion refuses what the wire allows and the domain doesn't: an id that isn't a UUID, an `…_UNSPECIFIED` or unrecognized enum value, an unset message field the domain needs, such as a `Timestamp` (`hasDueDate`). An unset `optional` field becomes `nil` in the input, and a `nil` going out leaves its field unset.
+- Into Core, a conversion refuses what the wire allows and the domain doesn't: an id that isn't a UUID, an `…_UNSPECIFIED` or unrecognized enum value. An unset `optional` field becomes `nil` in the input, and a `nil` going out leaves its field unset.
 - Out of Core, a conversion is total: every case of a Core enum maps to a proto value in an exhaustive `switch`, and an open set converts through its `rawValue`.
 - Conversions are the only code that sees both a generated type and a Core type.

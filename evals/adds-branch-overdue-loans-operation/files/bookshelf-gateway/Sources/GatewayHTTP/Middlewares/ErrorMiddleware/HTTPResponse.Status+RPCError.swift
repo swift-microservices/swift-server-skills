@@ -25,8 +25,6 @@ extension HTTPResponse.Status {
             self = .notImplemented
         case .unavailable:
             self = .serviceUnavailable
-        case .deadlineExceeded:
-            self = .gatewayTimeout
         default:
             self = .internalServerError
         }

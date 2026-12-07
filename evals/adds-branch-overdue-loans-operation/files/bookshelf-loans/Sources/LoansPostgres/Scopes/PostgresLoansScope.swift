@@ -8,6 +8,6 @@ package struct PostgresLoansScope: PostgresScope, ListLoansUseCaseScope {
     package let loanRepository: any LoanRepository
 
     package init(connection: PostgresConnection, logger: Logger) {
-        self.loanRepository = PostgresLoanRepository(connection: connection, logger: logger)
+        self.loanRepository = PostgresLoanRepository(connection: connection)
     }
 }

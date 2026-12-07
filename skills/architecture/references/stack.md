@@ -1,6 +1,6 @@
 # Stack
 
-The libraries the architecture is built on, what each provides, which targets link it, and whether it links full Foundation.
+The libraries the architecture is built on, one per concern, what each provides, and whether it links full Foundation.
 
 ## Contents
 - The swift-microservices libraries
@@ -13,50 +13,48 @@ The libraries the architecture is built on, what each provides, which targets li
 
 Small libraries that give every service the same shape for identity, request-scoped context, transactions and events, each over one concern so a target links only what it uses:
 
-| Package | Product | Provides | Linked by |
-|---|---|---|---|
-| [swift-operation-context](https://github.com/swift-microservices/swift-operation-context) | `OperationContext` | `OperationContext`, a task-local container of typed values for one operation (`OperationContext.current`, `withContext(_:operation:)`), keyed by `OperationContextKey` | XGRPC, `<Project>Authentication`, `<Project>Persistence` |
-| [swift-authentication](https://github.com/swift-microservices/swift-authentication) | `Authentication` | `Authenticator<Credential, Identity>`, `CredentialIssuer<Identity, Credential>`, `Principal<Identity, Credential>` (the proved identity and the credential that proved it), `PrincipalKey` | XGRPC, `<Project>Authentication`, the gateway, a Core that issues credentials |
-| [swift-authentication-jwt](https://github.com/swift-microservices/swift-authentication-jwt) | `AuthenticationJWT` | `JWTIssuer<Payload>`, which signs, and `JWTAuthenticator<Payload>`, which verifies, over a `JWTKeyCollection` | `<Project>Authentication`, `<Project>Transport`, executables |
-| [swift-authentication-grpc](https://github.com/swift-microservices/swift-authentication-grpc) | `AuthenticationGRPC` | `BearerAuthenticationInterceptor` (binds the principal a bearer token proves), `BearerPropagationInterceptor` (presents it on outgoing calls), `Metadata.bearer` | Executables |
-| [swift-authentication-hummingbird](https://github.com/swift-microservices/swift-authentication-hummingbird) | `AuthenticationHummingbird` | `BearerAuthenticationMiddleware<Context>`, which sets the context's identity and binds the principal in `OperationContext` | The gateway |
-| [swift-persistence](https://github.com/swift-microservices/swift-persistence) | `Persistence` | `Database<Scope>` and `withTransaction(_:)`: the transaction boundary and the scope of repositories a unit of work may touch | XCore, `<Project>Testing` |
-| [swift-persistence-postgres](https://github.com/swift-microservices/swift-persistence-postgres) | `PersistencePostgres` | `PostgresDatabase<Scope>`, `PostgresScope`, `PostgresSettings` (transaction-local `set_config`, read from `OperationContext`), `PostgresClient.withClient` | XPostgres, `<Project>Persistence`, executables |
-| [swift-events](https://github.com/swift-microservices/swift-events) | `Events` | `Event`, a key and a payload of bytes; `EventPublisher` and `EventHandler`; `InProcessEventPublisher`, which calls its handlers in the same process | XCore in a service with events, executables, the tests of both |
-| [swift-events-kafka](https://github.com/swift-microservices/swift-events-kafka) | `EventsKafka` | `KafkaEventPublisher` over a `KafkaProducer`, `KafkaEventSubscriber` over a `KafkaConsumer` | Executables, on the Kafka driver |
-| [swift-events-valkey](https://github.com/swift-microservices/swift-events-valkey) | `EventsValkey` | `ValkeyEventPublisher` and `ValkeyEventSubscriber`, over a stream and a consumer group | Executables, on the Valkey driver |
+| Package | Product | Provides |
+|---|---|---|
+| [swift-operation-context](https://github.com/swift-microservices/swift-operation-context) | `OperationContext` | `OperationContext`, a task-local container of typed values for one operation (`OperationContext.current`, `withContext(_:operation:)`), keyed by `OperationContextKey` |
+| [swift-authentication](https://github.com/swift-microservices/swift-authentication) | `Authentication` | `Authenticator<Credential, Identity>`, `CredentialIssuer<Identity, Credential>`, `Principal<Identity, Credential>` (the proved identity and the credential that proved it), `PrincipalKey` |
+| [swift-authentication-jwt](https://github.com/swift-microservices/swift-authentication-jwt) | `AuthenticationJWT` | `JWTIssuer<Payload>`, which signs, and `JWTAuthenticator<Payload>`, which verifies, over a `JWTKeyCollection` |
+| [swift-authentication-grpc](https://github.com/swift-microservices/swift-authentication-grpc) | `AuthenticationGRPC` | `BearerAuthenticationInterceptor` (binds the principal a bearer token proves), `BearerPropagationInterceptor` (presents it on outgoing calls), `Metadata.bearer` |
+| [swift-authentication-hummingbird](https://github.com/swift-microservices/swift-authentication-hummingbird) | `AuthenticationHummingbird` | `BearerAuthenticationMiddleware<Context>`, which sets the context's identity and binds the principal in `OperationContext` |
+| [swift-persistence](https://github.com/swift-microservices/swift-persistence) | `Persistence` | `Database<Scope>` and `withTransaction(_:)`: the transaction boundary and the scope of repositories a unit of work may touch |
+| [swift-persistence-postgres](https://github.com/swift-microservices/swift-persistence-postgres) | `PersistencePostgres` | `PostgresDatabase<Scope>`, `PostgresScope`, `PostgresSettings` (transaction-local settings bound from `OperationContext`), `PostgresClient.withClient` |
+| [swift-events](https://github.com/swift-microservices/swift-events) | `Events` | `Event`, a key and a payload of bytes; `EventPublisher` and `EventHandler`; `InProcessEventPublisher`, which calls its handlers in the same process |
+| [swift-events-kafka](https://github.com/swift-microservices/swift-events-kafka) | `EventsKafka` | `KafkaEventPublisher` over a `KafkaProducer`, `KafkaEventSubscriber` over a `KafkaConsumer` |
+| [swift-events-valkey](https://github.com/swift-microservices/swift-events-valkey) | `EventsValkey` | `ValkeyEventPublisher` and `ValkeyEventSubscriber`, over a stream and a consumer group |
 
 ## The server stack
 
-| Package | Products | Used for | Linked by |
-|---|---|---|---|
-| [hummingbird](https://github.com/hummingbird-project/hummingbird) | `Hummingbird` | The HTTP server: router, request contexts, middleware, `Application` | The gateway |
-| [hummingbird-auth](https://github.com/hummingbird-project/hummingbird-auth) | `HummingbirdAuth`, `HummingbirdBcrypt` | `AuthRequestContext`, `IsAuthenticatedMiddleware`; bcrypt | The gateway; a password-hashing adapter |
-| [swift-http-types](https://github.com/apple/swift-http-types) | `HTTPTypes` | `HTTPField.Name` for a header the gateway reads or CORS allows | The gateway |
-| [swift-openapi-generator](https://github.com/apple/swift-openapi-generator), [swift-openapi-runtime](https://github.com/apple/swift-openapi-runtime) | `OpenAPIGenerator` plugin, `OpenAPIRuntime` | The gateway's types from `openapi.yaml` | The gateway |
-| [grpc-swift-2](https://github.com/grpc/grpc-swift-2) | `GRPCCore`, `GRPCInProcessTransport` | Servers, clients, interceptors, `RPCError`, `ServiceConfig`; the in-process transport a client's tests and a modular monolith's contracts run over | XGRPC, executables, `<Project>Persistence`, `<Project>Transport`, the gateway; `GRPCInProcessTransport` in `XGRPCTests` and a monolith's executable |
-| [grpc-swift-nio-transport](https://github.com/grpc/grpc-swift-nio-transport) | `GRPCNIOTransportHTTP2` | HTTP/2 transports with TLS and mTLS | Executables, `<Project>Transport` |
-| [grpc-swift-protobuf](https://github.com/grpc/grpc-swift-protobuf) | `GRPCProtobuf`, `GRPCProtobufGenerator` plugin | Protobuf serialization and code generation; `GoogleRPCStatus`, an error's status details | `<project>-protos`; XGRPC in a service with an idempotent create, the gateway |
-| [grpc-swift-extras](https://github.com/grpc/grpc-swift-extras) | `GRPCServiceLifecycle`, `GRPCHealthService`, `GRPCOTelTracingInterceptors` | `GRPCServer` and `GRPCClient` as lifecycle services; the `grpc.health.v1` service; tracing interceptors | Executables |
-| [swift-otel](https://github.com/swift-otel/swift-otel) | `OTel` | The backend of swift-log, swift-metrics and swift-distributed-tracing, exporting over OTLP | Executables |
-| [swift-protobuf](https://github.com/apple/swift-protobuf) | `SwiftProtobuf` | Messages, well-known types (`Google_Protobuf_Timestamp`, `Google_Protobuf_Empty`) | `<project>-protos`, XGRPC, XCore in a service with events, the gateway |
-| [swift-temporal-sdk](https://github.com/apple/swift-temporal-sdk) | `Temporal`, `TemporalTestKit` | Workflows, activities, `TemporalClient`, `TemporalWorker`; the test servers | XCore in a service with workflows, executables; `Temporal` and `TemporalTestKit` in `XCoreTests` |
-| [valkey-swift](https://github.com/valkey-io/valkey-swift) | `Valkey` | `ValkeyClient`, commands, pipelines, transactions; the client the Valkey driver borrows | XValkey, executables |
-| [swift-kafka-client](https://github.com/swift-server/swift-kafka-client) | `Kafka` | `KafkaProducer`, `KafkaConsumer` and their configurations, over a librdkafka it builds from source | `<Project>Events` and executables, on the Kafka driver |
-| [swift-nio-ssl](https://github.com/apple/swift-nio-ssl) | `NIOSSL` | `TLSConfiguration` for the Postgres and Valkey clients | `<Project>Persistence`, executables with XValkey |
-| postgres-nio | `PostgresNIO` | `PostgresClient` pools, prepared statements, row decoding | XPostgres, executables |
-| [postgres-migrations](https://github.com/hummingbird-project/postgres-migrations) | `PostgresMigrations` | `DatabaseMigration`, `DatabaseMigrations` | XPostgres, executables |
-| [swift-configuration](https://github.com/apple/swift-configuration) | `Configuration` | `ConfigReader`, providers, scoped readers, secrets | Executables, `<Project>Transport`, `<Project>Persistence` |
-| [swift-service-lifecycle](https://github.com/swift-server/swift-service-lifecycle) | `ServiceLifecycle`, `UnixSignals` | `Service`, `ServiceGroup`, graceful shutdown on signals | Executables, `<Project>Transport` |
-| [swift-argument-parser](https://github.com/apple/swift-argument-parser) | `ArgumentParser` | The executable's commands | Executables |
-| [swift-nio-extras](https://github.com/apple/swift-nio-extras) | `NIOCertificateReloading` | `CertificateReloader`, `TimedCertificateReloader` | Executables, `<Project>Transport`, `<Project>Persistence` |
-| [swift-log](https://github.com/apple/swift-log) | `Logging` | `Logger`, `LoggingSystem` | Every target that logs |
-| [swift-async-algorithms](https://github.com/apple/swift-async-algorithms) | `AsyncAlgorithms` | Collecting a row sequence into an array | XPostgres |
-| [swift-crypto](https://github.com/apple/swift-crypto) | `Crypto` | Digests of secrets | A Core that hashes secrets |
-| jwt-kit | `JWTKit` | `JWTPayload`, claims, EdDSA keys, `JWTKeyCollection` | `<Project>Authentication`, `<Project>Transport` |
-| [async-http-client](https://github.com/swift-server/async-http-client) | `AsyncHTTPClient` | `HTTPClient` for an HTTP API that has no SDK | A provider target over such an API, executables |
-
-Hummingbird is the only HTTP framework, and AsyncHTTPClient the only HTTP client when an adapter calls an HTTP API that has no SDK.
+| Package | Products | Used for |
+|---|---|---|
+| [hummingbird](https://github.com/hummingbird-project/hummingbird) | `Hummingbird` | The HTTP server: router, request contexts, middleware, `Application` |
+| [hummingbird-auth](https://github.com/hummingbird-project/hummingbird-auth) | `HummingbirdAuth`, `HummingbirdBcrypt` | `AuthRequestContext`, `IsAuthenticatedMiddleware`; bcrypt |
+| [swift-http-types](https://github.com/apple/swift-http-types) | `HTTPTypes` | `HTTPField.Name` for a header the gateway reads or CORS allows |
+| [swift-openapi-generator](https://github.com/apple/swift-openapi-generator), [swift-openapi-runtime](https://github.com/apple/swift-openapi-runtime) | `OpenAPIGenerator` plugin, `OpenAPIRuntime` | The gateway's types from `openapi.yaml` |
+| [grpc-swift-2](https://github.com/grpc/grpc-swift-2) | `GRPCCore`, `GRPCInProcessTransport` | Servers, clients, interceptors, `RPCError`, `ServiceConfig`; the in-process transport a client's tests and a modular monolith's contracts run over |
+| [grpc-swift-nio-transport](https://github.com/grpc/grpc-swift-nio-transport) | `GRPCNIOTransportHTTP2` | HTTP/2 transports with TLS and mTLS |
+| [grpc-swift-protobuf](https://github.com/grpc/grpc-swift-protobuf) | `GRPCProtobuf`, `GRPCProtobufGenerator` plugin | Protobuf serialization and code generation; `GoogleRPCStatus`, an error's status details |
+| [grpc-swift-extras](https://github.com/grpc/grpc-swift-extras) | `GRPCServiceLifecycle`, `GRPCOTelTracingInterceptors` | `GRPCServer` and `GRPCClient` as lifecycle services; tracing interceptors |
+| [swift-otel](https://github.com/swift-otel/swift-otel) | `OTel` | The backend of swift-log, swift-metrics and swift-distributed-tracing, exporting over OTLP |
+| [swift-protobuf](https://github.com/apple/swift-protobuf) | `SwiftProtobuf` | Messages, well-known types (`Google_Protobuf_Timestamp`, `Google_Protobuf_Empty`) |
+| [swift-temporal-sdk](https://github.com/apple/swift-temporal-sdk) | `Temporal`, `TemporalTestKit` | Workflows, activities, `TemporalClient`, `TemporalWorker`; the test servers |
+| [valkey-swift](https://github.com/valkey-io/valkey-swift) | `Valkey` | `ValkeyClient`, commands, pipelines, transactions; the client the Valkey driver borrows |
+| [swift-kafka-client](https://github.com/swift-server/swift-kafka-client) | `Kafka` | `KafkaProducer`, `KafkaConsumer` and their configurations |
+| [swift-nio-ssl](https://github.com/apple/swift-nio-ssl) | `NIOSSL` | `TLSConfiguration` for the Postgres and Valkey clients |
+| postgres-nio | `PostgresNIO` | `PostgresClient` pools, prepared statements, row decoding |
+| [postgres-migrations](https://github.com/hummingbird-project/postgres-migrations) | `PostgresMigrations` | `DatabaseMigration`, `DatabaseMigrations` |
+| [swift-configuration](https://github.com/apple/swift-configuration) | `Configuration` | `ConfigReader`, providers, scoped readers, secrets |
+| [swift-service-lifecycle](https://github.com/swift-server/swift-service-lifecycle) | `ServiceLifecycle`, `UnixSignals` | `Service`, `ServiceGroup`, graceful shutdown on signals |
+| [swift-argument-parser](https://github.com/apple/swift-argument-parser) | `ArgumentParser` | The executable's commands |
+| [swift-nio-extras](https://github.com/apple/swift-nio-extras) | `NIOCertificateReloading` | `CertificateReloader`, `TimedCertificateReloader` |
+| [swift-log](https://github.com/apple/swift-log) | `Logging` | `Logger`, the task-local `Logger.current` that `withLogger` binds, `LoggingSystem` |
+| [swift-async-algorithms](https://github.com/apple/swift-async-algorithms) | `AsyncAlgorithms` | Collecting a row sequence into an array |
+| [swift-crypto](https://github.com/apple/swift-crypto) | `Crypto` | Digests of secrets |
+| jwt-kit | `JWTKit` | `JWTPayload`, claims, EdDSA keys, `JWTKeyCollection` |
+| [async-http-client](https://github.com/swift-server/async-http-client) | `AsyncHTTPClient` | `HTTPClient` for an HTTP API that has no SDK |
 
 ## Managed services
 
@@ -69,16 +67,16 @@ A managed service that speaks the same protocol keeps the stack: the same client
 | Kafka | Amazon MSK provisioned clusters with SASL/SCRAM, Redpanda |
 | Temporal | Temporal Cloud |
 
-A managed service that can't meet the **security** skill's trust model, such as a Kafka without SCRAM-SHA-512, is a question for the user, never a reason to weaken the model.
+A managed service that can't meet the **security** skill's trust model, such as a Kafka without SCRAM-SHA-512, is a question for the user.
 
 ## Full Foundation
 
-A few packages in the stack link full Foundation on Linux whatever their traits, such as postgres-nio and the gateway's generated OpenAPI code. Each product that depends on one is listed in `foundation_linking_check_excluded_products` (the **delivery** skill's Foundation linking); every other package stays Foundation-free with the traits [traits and Foundation](packages.md#traits-and-foundation) declares, and CI's check finds one that isn't.
+A few packages in the stack link full Foundation on Linux whatever their traits, such as postgres-nio and the gateway's generated OpenAPI code. Each product that depends on one is listed in `foundation_linking_check_excluded_products` (the **delivery** skill's Foundation linking); every other package stays on `FoundationEssentials` with the traits [traits and Foundation](packages.md#traits-and-foundation) declares.
 
 ## Choosing versions
 
-- A new package depends on each library from its latest release, never a version copied from an example.
-- A library from 1.0, such as swift-persistence, is `from:`, a lower bound up to the next major, so resolution picks up fixes and additions; raise it when the code needs a newer API, or to the version from which a package stops linking full Foundation ([full Foundation](#full-foundation)).
+- A new package depends on each library from its latest release.
+- A library from 1.0, such as swift-persistence, is `from:`, raised when the code needs a newer API, or to the release from which the library stops linking full Foundation ([full Foundation](#full-foundation)).
 - A library below 1.0 is `.upToNextMinor(from:)`, since its next minor may change its API. Moving to that minor is a change of its own, made by hand.
 - A service's package commits `Package.resolved`; a library's ignores it.
 - The gateway requires swift-openapi-generator `from: "1.14.3"`, whose generated imports don't warn.

@@ -27,21 +27,18 @@ struct Migrate: AsyncParsableCommand {
         }
         let logger = Logger(label: "bookshelf-loans")
 
-        // MARK: - Infrastructure
-        let postgresConfig = config.scoped(to: "postgres")
-        let ownerPostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "owner")
-        let serviceRole = try postgresConfig.requiredString(forKey: "service.user")
-        let internalRole = try postgresConfig.requiredString(forKey: "internal.user")
+        try await withLogger(logger) { _ in
+            // MARK: - Infrastructure
+            let postgresConfig = config.scoped(to: "postgres")
+            let ownerPostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "owner")
+            let serviceRole = try postgresConfig.requiredString(forKey: "service.user")
+            let internalRole = try postgresConfig.requiredString(forKey: "internal.user")
 
-        // MARK: - Composition
-        try await PostgresClient.withClient(configuration: ownerPostgresConfiguration, logger: logger) { client in
-            let migrations = Migrations(
-                client: client,
-                serviceRole: serviceRole,
-                internalRole: internalRole,
-                logger: logger
-            )
-            try await migrations.apply()
+            // MARK: - Composition
+            try await PostgresClient.withClient(configuration: ownerPostgresConfiguration, logger: logger) { client in
+                let migrations = Migrations(client: client, serviceRole: serviceRole, internalRole: internalRole)
+                try await migrations.apply()
+            }
         }
     }
 }

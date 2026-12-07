@@ -107,10 +107,9 @@ check_targets() {
         grep -rnE '(^|[^A-Za-z])(TemporalClient(\.connect)?|TemporalWorker)\(' $scope 2>/dev/null | grep -v "^${executable}/"
     )"
 
-    report "An activity container stores only use case and port protocols and a Logger" "$(
+    report "An activity container stores only use case and port protocols" "$(
         grep -rnE --include='*Activities.swift' '^    (private |package )?(let|var) [A-Za-z]+:' "$core/Workflows" 2>/dev/null |
-            grep -E ': ([A-Z]|any [A-Za-z]*(Repository|Database|Scope)$)' |
-            grep -v ': Logger$'
+            grep -E ': ([A-Z]|any [A-Za-z]*(Repository|Database|Scope)$)'
     )"
 
     report "Activities call system use cases only, so nothing in Workflows/ names a caller" "$(
@@ -122,13 +121,6 @@ check_targets() {
             grep -vE 'enum +[A-Za-z0-9_]+Error *:'
     )"
 
-    report "Every repository protocol in Core has its XRepositoryError beside it" "$(
-        grep -rlE '^((public|package) +)?protocol +[A-Za-z0-9_]+Repository *:' "$core" 2>/dev/null | while read -r file; do
-            name=$(sed -nE 's/^((public|package) +)?protocol +([A-Za-z0-9_]+Repository) *:.*/\3/p' "$file" | head -n 1)
-            [ -f "$(dirname "$file")/${name}Error.swift" ] || echo "$file: no ${name}Error.swift beside it"
-        done
-    )"
-
     if [ "$monolith" -eq 1 ]; then
         report "A module's targets import no other module's target, but a contract in XCore, XGRPC and GatewayHTTP, and another's Core in XClients and, with direct calls, GatewayHTTP" "$(own_module_imports)"
     else
@@ -136,7 +128,7 @@ check_targets() {
     fi
 
     report "Generated contract types stay in XGRPC, XCore's Events/, the gateway's HTTP target and the executable" "$(
-        grep -rlE "${project}_[A-Za-z]+_V[0-9]+_" $scope 2>/dev/null |
+        grep -rliE "${project}_[A-Za-z]+_V[0-9]+_" $scope 2>/dev/null |
             grep -vE "^(Sources/(${grpc}|${service}Core/Events|${service}HTTP)|${executable})/"
     )"
 
@@ -217,7 +209,7 @@ report "Every Foundation import is the conditional one, in Sources/ and Tests/" 
 )"
 
 report "No unstructured tasks" "$(
-    grep -rnE '(^|[^A-Za-z.])Task(\.detached)? *[({]' Sources 2>/dev/null
+    grep -rnE '(^|[^A-Za-z.])Task(<[^>]*>)?(\.(detached|immediate|immediateDetached))? *[({]' Sources 2>/dev/null
 )"
 
 report "No package defaults to the main actor" "$(grep -n 'defaultIsolation' Package.swift)"

@@ -11,7 +11,7 @@ Decides a service's gRPC surface: its contracts in the protos package, the proto
 
 ## Examples
 
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' `LoanService`, Catalog's `BookInternalService`, the paged lists `ListAllLoans` by key and `ListLoans` by page number, and `GRPCCatalogClient` for Loans' `CatalogClient` port.
+Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' `LoanService`, Catalog's `BookInternalService`, the paged lists `ListLoans` by page number and `ListAllLoans` by key, and `GRPCCatalogClient` for Loans' `CatalogClient` port.
 
 ## Naming
 
@@ -20,7 +20,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 | Proto package and file | `<project>.<x>.v1`; `<project>/<x>/v1/<x>.proto`, in the target `XProtos` | `bookshelf.loans.v1`, `bookshelf/loans/v1/loans.proto` |
 | Proto services | `<Resource>Service` and `<Resource>InternalService`; the service's name when its RPCs aren't about one resource | `LoanService`, `BookInternalService`, `IdentityService` |
 | RPCs | The standard methods' verbs (`Get`, `List`, `Create`, `Update`, `Delete`, `BatchGet` for several by id), or a domain verb and noun; an administrators' list of everyone's is `ListAll…`; an internal read whose key differs from the public RPC of the same name adds its key (`GetMemberByEmail`) | `GetBook`, `ListLoans`, `ListAllLoans`, `BorrowBook` |
-| Paging | Requests carry `page_size` and `page`, or `page_token`; responses `page_info` (`page`, `page_size`, `total_count`, `total_pages`) or `next_page_token`. A client-chosen order is `order_by`, a field and an optional ` desc`. Over HTTP the same names in camelCase | `ListLoansRequest.page_size`, `ListAllLoansResponse.next_page_token` |
+| Paging | By page number, the default, requests carry `page_size` and `page` and responses `page_info` (`page`, `page_size`, `total_count`, `total_pages`); by key, `page_token` and `next_page_token`. A client-chosen order is `order_by`, a field and an optional ` desc`. Over HTTP the same names in camelCase | `ListLoansRequest.page`, `ListAllLoansResponse.next_page_token` |
 | gRPC service types | The proto service's name | `LoanService`, `BookInternalService` |
 
 ## Troubleshooting
@@ -30,7 +30,7 @@ Examples are Bookshelf's, the lending library the **architecture** skill's Examp
 
 ## Prerequisites
 
-- The **architecture** skill, whose targets and stack this skill builds on, whose use cases its handlers hold and whose ports its clients implement; the **executable** skill, whose composition roots build its servers and clients; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
+- The **architecture** skill, whose targets, stack, use cases and ports this skill builds on; the **executable** skill, whose composition roots build its servers and clients; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
 
 ## Available Scripts
 
@@ -38,11 +38,11 @@ None of its own: the **delivery** skill's Verify, with the **architecture** skil
 
 ## Limitations
 
-- The gateway's HTTP routes over these contracts are the **hummingbird** skill's.
+- The gateway's HTTP routes are the **hummingbird** skill's.
 
 ## References
 
-Read a reference only when the task reaches its row.
+Read a reference only when the task reaches its row or a checklist names it.
 
 | Reference | Read when |
 |---|---|
@@ -53,7 +53,7 @@ Read a reference only when the task reaches its row.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its final item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **architecture** skill's Add a service and Add an operation run Change a contract, as does a change to a contract or the gRPC layer alone, with no new use case. The `.md` files a checklist names are in `references/`.
+Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **architecture** skill's Add a service and Add an operation run Change a contract, as does a change to a contract or the gRPC layer alone. The `.md` files a checklist names are in `references/`.
 
 | Checklist | When |
 |---|---|

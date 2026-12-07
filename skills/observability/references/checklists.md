@@ -1,13 +1,14 @@
 # Checklists
 
-One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it. In a modular monolith `serve` answers `GET /health` and registers no `grpc.health.v1` ([Health](../SKILL.md#health)).
+One checklist per task. The skill's [Instructions](../SKILL.md#instructions) say when each runs and how to copy it.
 
 ## Instrument a process
 
 ```
-- [ ] Bootstrap swift-otel once in the Observability section, first after configuration; its service first in the ServiceGroup, the logger created after it (The backend)
+- [ ] Bootstrap swift-otel once in the Observability section, first after configuration, each signal's protocol gRPC; its service first in the ServiceGroup, the logger created after it (The backend)
+- [ ] Build and run everything after the logger inside withLogger(logger), passing it to each library initializer that takes one (Logging)
 - [ ] Put the tracing interceptors and middleware at every hop, with request and response metadata off (Metrics and tracing)
-- [ ] Register grpc.health.v1 in Serve, or GET /health first on the gateway's router (Health)
+- [ ] On the gateway, register GET /health first on the router (Health)
 - [ ] Check each log line holds nothing the never-logged list names (Logging)
 - [ ] The delivery skill's Verify
 ```

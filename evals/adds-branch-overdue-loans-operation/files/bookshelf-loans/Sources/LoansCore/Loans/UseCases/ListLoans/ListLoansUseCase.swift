@@ -1,5 +1,5 @@
 package import BookshelfAuthentication
-package import Logging
+import Logging
 package import Persistence
 
 /// Lists the subject's own loans, a page at a time, newest first.
@@ -9,11 +9,9 @@ package import Persistence
 package struct ListLoansUseCase<DatabaseType>: ListLoansUseCaseProtocol
 where DatabaseType: Database, DatabaseType.Scope: ListLoansUseCaseScope {
     private let database: DatabaseType
-    private let logger: Logger
 
-    package init(database: DatabaseType, logger: Logger) {
+    package init(database: DatabaseType) {
         self.database = database
-        self.logger = logger
     }
 
     package func callAsFunction(
@@ -31,7 +29,7 @@ where DatabaseType: Database, DatabaseType.Scope: ListLoansUseCaseScope {
         } catch is CancellationError {
             throw .unknown
         } catch {
-            logger.error("Member loan list failed: unknown error", metadata: ["error": "\(error)"])
+            Logger.current.error("Member loan list failed: unknown error", metadata: ["error": "\(error)"])
             throw .unknown
         }
     }

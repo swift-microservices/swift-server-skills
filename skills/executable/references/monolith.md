@@ -73,7 +73,7 @@ let loanClient = Bookshelf_Loans_V1_LoanService.Client(wrapping: grpcClient)
 
 - A module's sections read its scope and build what its service's root would, under names that carry the module's (`loansPostgresClient`, `loansTaskQueue`). What the process has once comes before the first module: the authenticator, and the Temporal client (the **temporal** skill's namespaces and task queues).
 - The in-process server comes before its client and the application last, so the application drains first, then the client, then the server.
-- `grpc.server.hostname` names the process for the tracing interceptors, whose network transport is `inproc`; the server has no address.
-- With direct calls there is no In process and no gRPC section: Composition builds each module's use cases, an owner before its callers, then its `XInternalService` from the ones on its internal database, each `XClients` adapter over its owner's `XInternalService`, then the controllers (the **hummingbird** skill's monolith).
+- `grpc.server.hostname` names the process for the tracing interceptors, whose network transport is `inproc`.
+- With direct calls, Router follows Composition, which builds each module's use cases, an owner before its callers, then its `XInternalService` from the ones on its internal database, each `XClients` adapter over its owner's `XInternalService`, then the controllers (the **hummingbird** skill's monolith).
 - `Worker/Run.swift` builds each module's worker database and system use cases, the Events section (the **events** skill's in process), and a `TemporalWorker` per module with workflows, its relays and workers last in the one `ServiceGroup`. It adds an in-process server and client, with the tracing interceptors alone, only for the `XInternalService`s its activities and event handlers call.
 - `Migrate/Migrate.swift` applies each module's migrations on a client of that module's owner, one module after another, and exits non-zero at the first failure.

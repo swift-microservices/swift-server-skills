@@ -8,13 +8,11 @@ struct Migrations {
     private let client: PostgresClient
     private let serviceRole: String
     private let internalRole: String
-    private let logger: Logger
 
-    init(client: PostgresClient, serviceRole: String, internalRole: String, logger: Logger) {
+    init(client: PostgresClient, serviceRole: String, internalRole: String) {
         self.client = client
         self.serviceRole = serviceRole
         self.internalRole = internalRole
-        self.logger = logger
     }
 
     func apply() async throws {
@@ -25,7 +23,7 @@ struct Migrations {
         // A rolled-back image starts on a schema that holds migrations its list lacks.
         try await migrations.apply(
             client: client,
-            logger: logger,
+            logger: Logger.current,
             dryRun: false,
             options: .ignoreUnknownMigrations
         )

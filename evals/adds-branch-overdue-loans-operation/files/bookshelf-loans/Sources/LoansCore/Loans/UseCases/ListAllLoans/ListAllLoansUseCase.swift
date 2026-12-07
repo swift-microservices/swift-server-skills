@@ -1,5 +1,5 @@
 package import BookshelfAuthentication
-package import Logging
+import Logging
 package import Persistence
 
 /// Lists every member's loans for an administrator, a page at a time by key, newest first.
@@ -9,11 +9,9 @@ package import Persistence
 package struct ListAllLoansUseCase<DatabaseType>: ListAllLoansUseCaseProtocol
 where DatabaseType: Database, DatabaseType.Scope: ListAllLoansUseCaseScope {
     private let database: DatabaseType
-    private let logger: Logger
 
-    package init(database: DatabaseType, logger: Logger) {
+    package init(database: DatabaseType) {
         self.database = database
-        self.logger = logger
     }
 
     package func callAsFunction(
@@ -21,7 +19,7 @@ where DatabaseType: Database, DatabaseType.Scope: ListAllLoansUseCaseScope {
         input: ListAllLoansUseCaseInput
     ) async throws(ListAllLoansUseCaseError) -> KeyedPage<Loan> {
         guard subject.role == .admin else {
-            logger.warning("Loan list refused: not an administrator")
+            Logger.current.warning("Loan list refused: not an administrator")
             throw .forbidden
         }
 
@@ -32,7 +30,7 @@ where DatabaseType: Database, DatabaseType.Scope: ListAllLoansUseCaseScope {
         } catch is CancellationError {
             throw .unknown
         } catch {
-            logger.error("Loan list failed: unknown error", metadata: ["error": "\(error)"])
+            Logger.current.error("Loan list failed: unknown error", metadata: ["error": "\(error)"])
             throw .unknown
         }
     }
