@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: deletes-account-across-modules
+expected_outcome: |
+  A workflow above Loans and Users that reaches both through their public use cases.
+context:
+  scaffold_script: place-files.sh

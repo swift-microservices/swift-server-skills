@@ -1,40 +1,48 @@
 # Credentials
 
-What a user proves and how Identity keeps it: passwords and their hashing, the secrets Identity issues, reset codes, the limits on guessing either, and answers that reveal nothing.
+What a person proves and how Identity keeps it. Signing in, refreshing and signing out run on the identity role; what a signed-in user does to their own credentials runs on the app role, as them.
 
 ## Contents
 - Passwords
-- Secrets a service issues
-- Reset codes
+- Sessions
+- Registration
+- Password reset
 - Attempt limits
 - Answers that reveal nothing
 
 ## Passwords
 
-- Passwords are hashed with bcrypt in a provider target (`IdentityBcrypt`'s `BcryptPasswordHasher`, over `HummingbirdBcrypt`), behind Core's `PasswordHasher` port, off the cooperative pool (the **code-style** skill's concurrency).
-- The cost is a policy value, `PasswordPolicy.bcryptCost` (12), raised as hardware gets faster.
-- A password longer than 72 bytes of UTF-8 is refused as `invalidPassword` (`PasswordPolicy.maximumByteCount`).
+- `Password(rawValue:)` checks a new password: a minimum length, and at most 72 bytes.
+- `PasswordHasher` is a port, which `IdentityBcrypt` implements over `HummingbirdBcrypt`, on `NIOThreadPool`, at a cost of 12 from configuration.
+- A hash takes a good part of a second, so it's made before the transaction, and before a workflow starts, whose input carries the hash.
+- A change proves the current password and hashes the new one, then in one transaction sets it and ends every session. A notice to the account's address follows the commit.
 
-## Secrets a service issues
+## Sessions
 
-Secrets a service issues, such as Identity's refresh tokens and reset codes, are random. Postgres and Valkey store their SHA-256 digest (`Crypto`), Valkey with its expiry, so a leaked table or key holds nothing that signs in.
+- Signing in finds the account by its address (`FindUserByEmail`), verifies the password (`VerifyPassword`), then creates the session and its first refresh token in one transaction.
+- Every random token is an `OpaqueToken`: 32 bytes as base64url, with the digest the table stores and finds it by.
+- Refreshing is `SKILL.md`'s example. Signing out deletes the session, and its tokens with it.
 
-## Reset codes
+## Registration
 
-A reset code lives in Valkey from the moment it's sent until it's redeemed or expires, keyed by its user and stored as its digest (the **persistence** skill's Valkey, whose example it is). Its redemption has an [attempt limit](#attempt-limits).
+Registration writes into two modules, so it's `RegistrationWorkflow` in `Workflows`: it emails a link, waits for it, creates the user in `Users`, sets the password in `Identity`, and welcomes them. No account exists until the address is proved. The run's id is the address's SHA-256, and a newer registration replaces the older run.
+
+## Password reset
+
+`PasswordResetWorkflow`, one run per account, emails a short code and waits until it expires:
+
+- The right code sets the password and ends every session. A wrong one spends an attempt, and with none left the run refuses every code until it expires.
+- A request while one is waiting joins it, so asking again buys no more guesses.
+- The **temporal** skill's workflow that waits is this one.
 
 ## Attempt limits
 
-A request that proves a secret someone could guess, signing in with a password or redeeming a reset code, is limited per account: Identity counts the account's failures in Valkey and refuses once the policy's limit is reached, before checking the secret.
-
-- The count is an XValkey repository behind a Core port, keyed by the account's id: `SignInFailureRepository` (`identity:sign-in-failures:<user id>`) and `ResetCodeFailureRepository` (`identity:reset-code-failures:<user id>`), each with `failures(userID:)`, `recordFailure(userID:window:)`, which increments and sets the window's expiry on the first failure, and `clear(userID:)` after a success.
-- So the account is known before the secret is checked: a sign-in names its address, and a reset code's redemption names the address it was sent to. An unknown address counts nothing and answers as a wrong secret does ([answers that reveal nothing](#answers-that-reveal-nothing)).
-- The limit and its window are policy values the use case takes.
-- The use case's case is `tooManyAttempts` (the **grpc** skill's status codes).
-- A failed read of the count fails the request.
-- Limits per client address, against many accounts at once, are the edge's (the **hummingbird** skill's edge).
+- A short code's attempts are counted by the workflow that issued it, up to its policy's limit.
+- Requests per IP address are the edge's to limit.
+- Failed sign-ins per account, where the plan asks for a limit, are counted in Valkey for a window, and refused before the password is checked (the **persistence** skill's Valkey).
 
 ## Answers that reveal nothing
 
-- An anonymous RPC that could confirm whether an account exists answers the same either way: a password reset for an unknown address succeeds and sends nothing.
-- Registration is the one exception: an address already registered answers `duplicateEmail` as `alreadyExists`, so sign-up stays one step, at the cost of revealing which addresses are registered.
+- An unknown address, an account with no password and a wrong password are one answer, `invalidCredentials`.
+- Asking to reset an unknown address's password succeeds and sends nothing.
+- Registering a taken address is the exception: it answers `409`, so a person learns at once that they have an account.

@@ -1,7 +1,0 @@
----
-type: llm
-focus: last_message
-weight: 1
----
-
-Flags logging String(reflecting: error), which can leak row values such as personal data

@@ -5,14 +5,14 @@ Run from anywhere after every change to a skill, and fix until it passes:
 
     python3 .github/scripts/check_skill.py
 
-For each skill in skills/ it checks what a script can: the frontmatter, SKILL.md's size, the
-references and their Contents lists, links and anchors, that its Instructions route to each checklist
-in references/checklists.md, the references and scripts its checklists name, pinned package-runner
-commands, Codex's agents/openai.yaml and the code style of every Swift example. Across the skills it checks that no link reaches into a sibling's folder, that no two
-descriptions claim the same task, that each line running another skill's checklist names one that
-exists, and that the skills each checklist line loads fit together in what compaction keeps. It also
-checks the plugin's subagents in agents/ and the manifests, including that the marketplace
-lists exactly the skills in skills/, runs skill-creator's quick_validate.py on each skill when
+For each skill in skills/ it checks what a script can: the frontmatter, the size of SKILL.md and of
+each reference, the references and their Contents lists, links and anchors, the references and scripts
+its checklists name, pinned package-runner commands, Codex's agents/openai.yaml, the style of every
+Swift example and the terms the skills no longer use. Across the skills it checks that no link reaches
+into a sibling's folder, that no two descriptions claim the same task, that each line running another
+skill's checklist names one that exists, that the skills each checklist line loads fit together in
+what compaction keeps, and that nothing asks for more than four subagents at once. It also checks the
+plugin's subagents and manifests, runs skill-creator's quick_validate.py on each skill when
 QUICK_VALIDATE names it, and runs claude plugin validate --strict. It exits non-zero when any check
 fails. The review that needs judgment is the checklist in CLAUDE.md.
 """
@@ -31,13 +31,18 @@ PLUGIN_NAME = "swift-server-skills"
 
 # Limits from the Agent Skills specification and Claude Code's skill loading.
 MAX_NAME = 64
-MAX_DESCRIPTION = 800  # below the specification's 1,024: the listing is paid on every turn
+MAX_DESCRIPTION = 700  # below the specification's 1,024: the listing is paid on every turn
 TRIGGER_WINDOW = 60  # some harnesses list only a description's first 60 characters
 MAX_SKILL_LINES = 500
 MAX_SKILL_TOKENS = 5000  # recommended for SKILL.md; also what compaction keeps of each skill
+MAX_REFERENCE_TOKENS = 5000  # a reference is read whole, in one call
 MAX_CHECKLIST_TOKENS = 25000  # what compaction keeps across every skill a task invoked
 CHARS_PER_TOKEN = 2.7  # Claude's tokenizer measured 2.71 to 2.99 on these skills; SkillEvaluator's 4 undercounts
 CONTENTS_AFTER_LINES = 100
+MAX_CONCURRENT_AGENTS = 4  # the most subagents a skill may ask for at once
+
+# Shapes the skills replaced; the organization's name, swift-microservices, stays.
+RETIRED_TERMS = re.compile(r"(?<!swift-)\bmicroservices?\b|\bKafka\b|XInternalService|\bXGRPC\b|\bXProtos\b|\bVapor\b", re.I)
 
 failures: list[str] = []
 
@@ -96,6 +101,7 @@ def headings(text: str, level: str = "#") -> list[str]:
 
 
 def section(text: str, heading: str) -> str:
+    """The text under a ## heading, its ### headings included."""
     start = text.find(f"\n## {heading}\n")
     if start == -1:
         return ""
@@ -184,8 +190,11 @@ def check_skill_size(skill: Path, skill_text: str) -> None:
     if tokens > MAX_SKILL_TOKENS:
         fail(f"{where}: about {tokens:.0f} tokens, under {MAX_SKILL_TOKENS}")
 
-    if "\n## References" not in skill_text and (skill / "references").exists():
+    if list((skill / "references").glob("*.md")) and "\n## References" not in skill_text:
         fail(f"{where}: no References section")
+    for heading in ["Instructions", "Examples", "Checklists"]:
+        if f"\n## {heading}\n" not in skill_text:
+            fail(f"{where}: no {heading} section")
     print(f"{where}: {lines} lines, about {tokens:.0f} tokens")
 
 
@@ -202,7 +211,10 @@ def check_references(skill: Path, skill_text: str, readme_text: str) -> None:
             fail(f"{relative(path)}: not named in README.md's layout")
 
         text = read(path)
-        if text.count("\n") <= CONTENTS_AFTER_LINES:
+        tokens = len(text) / CHARS_PER_TOKEN
+        if tokens > MAX_REFERENCE_TOKENS:
+            fail(f"{relative(path)}: about {tokens:.0f} tokens, under {MAX_REFERENCE_TOKENS}; split it by topic")
+        if text.count("\n") <= CONTENTS_AFTER_LINES and "\n## Contents\n" not in text:
             continue
         listed = re.search(r"## Contents\n((?:- .*\n)+)", text)
         sections = [line[3:].strip() for _, line in outside_code(text) if line.startswith("## ") and line != "## Contents"]
@@ -248,29 +260,25 @@ def check_links_stay_inside(skill: Path) -> None:
 
 def check_checklist_references(skill: Path, skill_text: str) -> None:
     """Checks the references and scripts the checklists name, which sit in code fences."""
-    checklists = skill / "references" / "checklists.md"
-    texts = [(relative(skill / "SKILL.md"), skill_text)]
-    if checklists.exists():
-        texts.append((relative(checklists), read(checklists)))
-
-    for where, text in texts:
-        in_fence = False
-        for number, line in enumerate(text.splitlines(), 1):
-            if line.startswith("```"):
-                in_fence = not in_fence
-                continue
-            if not in_fence or not line.startswith("- ["):
-                continue
-
-            for name, anchor in re.findall(r"\b([a-z-]+\.md)(?:#([\w-]+))?", line):
+    where = relative(skill / "SKILL.md")
+    for title, items in checklists(skill_text).items():
+        for item in items:
+            for name, anchor in re.findall(r"\b([a-z-]+\.md)(?:#([\w-]+))?", item):
                 path = skill / "references" / name
                 if not path.exists():
-                    fail(f"{where}:{number}: no reference named {name}")
+                    fail(f"{where}: {title}: no reference named {name}")
                 elif anchor and anchor not in {slug(heading) for heading in headings(read(path))}:
-                    fail(f"{where}:{number}: no heading for {name}#{anchor}")
-            for script in re.findall(r"\bscripts/[\w.-]+", line):
-                if not (skill / script).exists():
-                    fail(f"{where}:{number}: no script at {script}")
+                    fail(f"{where}: {title}: no heading for {name}#{anchor}")
+            for owner, script in re.findall(r"(?:[Tt]he ([a-z-]+) skill's )?(scripts/[\w.-]+)", item):
+                if not (SKILLS / (owner or skill.name) / script).exists():
+                    fail(f"{where}: {title}: no script at {owner or skill.name}/{script}")
+
+
+def check_retired_terms(files: list[Path]) -> None:
+    for path in files:
+        for number, line in enumerate(read(path).splitlines(), 1):
+            if match := RETIRED_TERMS.search(line):
+                fail(f"{relative(path)}:{number}: says {match.group(0)!r}, which the skills no longer teach")
 
 
 def check_pinned_commands(files: list[Path]) -> None:
@@ -308,13 +316,13 @@ def check_descriptions_apart(descriptions: dict[str, str]) -> None:
 # MARK: - Checklists' skills
 
 
-def checklists(checklists_text: str) -> dict[str, list[str]]:
-    """Each checklist in a skill's references/checklists.md: its ## title and its items."""
+def checklists(skill_text: str) -> dict[str, list[str]]:
+    """Each checklist under a SKILL.md's ## Checklists: its ### title and its items."""
     found: dict[str, list[str]] = {}
     title, in_fence = "", False
-    for line in checklists_text.splitlines():
-        if line.startswith("## ") and line != "## Contents":
-            title, in_fence = line[3:].strip(), False
+    for line in section(skill_text, "Checklists").splitlines():
+        if line.startswith("### "):
+            title, in_fence = line[4:].strip(), False
             found[title] = []
         elif line.startswith("```"):
             in_fence = not in_fence
@@ -323,21 +331,10 @@ def checklists(checklists_text: str) -> dict[str, list[str]]:
     return found
 
 
-def check_instructions(skill: Path, skill_text: str) -> str:
-    """Checks that the skill has checklists and that its Instructions route to each; returns the checklists' text."""
-    path = skill / "references" / "checklists.md"
-    if not path.exists():
-        fail(f"{relative(path)}: missing; every skill has a checklist for the task it's invoked for alone")
-        return ""
-    text = read(path)
-    found = checklists(text)
+def check_checklists(skill: Path, skill_text: str) -> None:
+    found = checklists(skill_text)
     if not found or not all(found.values()):
-        fail(f"{relative(path)}: each ## section holds one checklist, in a fence of - [ ] items")
-    instructions = section(skill_text, "Instructions")
-    for title in found:
-        if f"](references/checklists.md#{slug(title)})" not in instructions:
-            fail(f"{relative(skill / 'SKILL.md')}: Instructions has no row for {title}")
-    return text
+        fail(f"{relative(skill / 'SKILL.md')}: each ### under Checklists holds one checklist, in a fence of - [ ] items")
 
 
 def named_skills(items: list[str], names: set[str]) -> set[str]:
@@ -349,7 +346,7 @@ def named_skills(items: list[str], names: set[str]) -> set[str]:
     return named
 
 
-def check_checklist_budgets(skill_texts: dict[str, str], checklists_texts: dict[str, str]) -> None:
+def check_checklist_budgets(skill_texts: dict[str, str]) -> None:
     """Checks that the skills each checklist line loads fit in what compaction keeps across every invoked skill (CLAUDE.md).
 
     A line loads its checklist's skill, the skills Verify names, which load before the first item, and
@@ -358,11 +355,11 @@ def check_checklist_budgets(skill_texts: dict[str, str], checklists_texts: dict[
     """
     names = set(skill_texts)
     tokens = {name: len(text) / CHARS_PER_TOKEN for name, text in skill_texts.items()}
-    verify_items = checklists(checklists_texts.get("delivery", "")).get("Verify", [])
+    verify_items = checklists(skill_texts.get("delivery", "")).get("Verify", [])
     verify = named_skills(verify_items, names) | {"delivery"}
 
     largest = (0.0, "")
-    for name, text in sorted(checklists_texts.items()):
+    for name, text in sorted(skill_texts.items()):
         for title, items in checklists(text).items():
             for item in items:
                 loaded = named_skills([item], names) | {name} | verify
@@ -370,21 +367,21 @@ def check_checklist_budgets(skill_texts: dict[str, str], checklists_texts: dict[
                 largest = max(largest, (total, f"{name}'s {title}: {item[6:60]}…, {len(loaded)} skills"))
                 if total > MAX_CHECKLIST_TOKENS:
                     fail(
-                        f"skills/{name}/references/checklists.md: {title}'s line \"{item[6:60]}…\" loads {len(loaded)} skills, "
+                        f"skills/{name}/SKILL.md: {title}'s line \"{item[6:60]}…\" loads {len(loaded)} skills, "
                         f"about {total:.0f} tokens of SKILL.md, over {MAX_CHECKLIST_TOKENS}: run a sibling's checklist "
                         f"as its own line, or move detail into references ({', '.join(sorted(loaded))})"
                     )
     print(f"checklists: the largest line is {largest[1]}, about {largest[0]:.0f} tokens")
 
 
-def check_chains(checklists_texts: dict[str, str]) -> None:
+def check_chains(skill_texts: dict[str, str]) -> None:
     """Checks that each line running another skill's checklist, "Run the x skill's <Checklist>", names one that exists."""
-    titles = {name: list(checklists(text)) for name, text in checklists_texts.items()}
-    for name, text in sorted(checklists_texts.items()):
+    titles = {name: list(checklists(text)) for name, text in skill_texts.items()}
+    for name, text in sorted(skill_texts.items()):
         for title, items in checklists(text).items():
             for item in items:
                 for sibling, rest in re.findall(r"\b[Rr]un the ([a-z-]+) skill's (.+)", item):
-                    where = f"skills/{name}/references/checklists.md: {title}"
+                    where = f"skills/{name}/SKILL.md: {title}"
                     if sibling == name or sibling not in titles:
                         fail(f"{where}: runs the {sibling} skill's checklist, but {sibling} isn't a sibling skill")
                     elif not any(re.match(rf"{re.escape(target)}(?=$|[:,]| )", rest) for target in titles[sibling]):
@@ -392,6 +389,24 @@ def check_chains(checklists_texts: dict[str, str]) -> None:
 
 
 # MARK: - Subagents
+
+
+def check_concurrency(skill_texts: dict[str, str]) -> None:
+    """Checks that nothing asks for more than MAX_CONCURRENT_AGENTS subagents at once."""
+    for name, text in skill_texts.items():
+        for title, items in checklists(text).items():
+            areas = [item for item in items if item.startswith("- [ ] Area:")]
+            if len(areas) > MAX_CONCURRENT_AGENTS:
+                fail(f"skills/{name}/SKILL.md: {title} has {len(areas)} areas, one reviewer each; at most {MAX_CONCURRENT_AGENTS}")
+
+    limit = re.compile(r"at most four at a time|one builder at a time")
+    texts = {f"skills/{name}/SKILL.md": text for name, text in skill_texts.items() if f"{PLUGIN_NAME}:" in text}
+    texts |= {relative(path): read(path) for path in (ROOT / "agents").glob("*.md")}
+    for where, text in texts.items():
+        if not limit.search(text):
+            fail(f"{where}: runs subagents without saying how many at once: at most four at a time, or one builder at a time")
+        if re.search(r"all at once", text):
+            fail(f"{where}: says all at once; subagents run at most four at a time")
 
 
 def frontmatter(text: str) -> dict[str, object]:
@@ -485,33 +500,6 @@ def check_manifests(skills: list[Path]) -> None:
 # MARK: - Swift examples
 
 
-def balanced_arguments(text: str, start: int) -> str:
-    """Returns the text between the parenthesis at start and its match."""
-    depth = 0
-    for index in range(start, len(text)):
-        depth += {"(": 1, ")": -1}.get(text[index], 0)
-        if depth == 0:
-            return text[start + 1 : index]
-    return text[start + 1 :]
-
-
-def top_level_values(arguments: str) -> list[str]:
-    values, depth, current = [], 0, ""
-    for character in arguments:
-        depth += {"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(character, 0)
-        if character == "," and depth == 0:
-            values.append(current)
-            current = ""
-        else:
-            current += character
-    values.append(current)
-    return [re.sub(r"^\s*\w+:\s*", "", value).strip() for value in values if value.strip()]
-
-
-def is_constant(value: str) -> bool:
-    return bool(re.match(r'(\.|\d|\[|"|true\b|false\b|nil\b|$)', value))
-
-
 def logical_lines(lines: list[tuple[int, str]]):
     """Joins a call's wrapped arguments, so each argument is checked where it sits."""
     joined: list[tuple[int, str]] = []
@@ -530,9 +518,10 @@ def logical_lines(lines: list[tuple[int, str]]):
 
 
 def check_swift_examples(skill: Path) -> None:
-    initializer = re.compile(r"(\(|\w: |, )([A-Z][\w.]*(?:<[^<>()]*>)?)\(")
-    method_result = re.compile(r"(\(|\w: |, )[a-z]\w*(?:\.[a-z]\w*)*\.(\w+)\(")
-    effect = re.compile(r"(\(|\w: |, )(try|await) ")
+    """Checks that each input, command and statement is bound to a let and passed by name, and that no argument awaits."""
+    entity = re.compile(r"(?:\(|, |\b[a-z]\w*: )([A-Z]\w*(?:UseCaseInput|Command|Statement))\(")
+    binding = re.compile(r"^(?:let|var) \w+(?:: \w+)? = |^return ")
+    effect = re.compile(r"(\(|\w: |, )(?:try )?await ")
     declaration = re.compile(r"^\s*(var \w+\b.*|let \w+: [^=]+)$")
 
     for path in sorted(skill.rglob("*.md")):
@@ -540,20 +529,14 @@ def check_swift_examples(skill: Path) -> None:
         for number, code in logical_lines(lines):
             where = f"{relative(path)}:{number}"
             if effect.search(code):
-                fail(f"{where}: a try or await inside an argument; build the value in a let first")
-            for match in initializer.finditer(code):
-                arguments = balanced_arguments(code, match.end() - 1)
-                if not all(is_constant(value) for value in top_level_values(arguments)):
-                    fail(f"{where}: {match.group(2)}(…) takes a variable inside an argument; build it in a let first")
-            for match in method_result.finditer(code):
-                # Hummingbird's route builder stays inline: controller.addRoutes(to: group.group("loans")).
-                if match.group(2) != "group":
-                    fail(f"{where}: a method's result inside an argument; build it in a let first")
+                fail(f"{where}: an await inside an argument; bind the value to a let first")
+            if (match := entity.search(code)) and not binding.match(code):
+                fail(f"{where}: {match.group(1)}(…) inside an argument; bind it to a let first")
 
         for position, (number, line) in enumerate(lines):
             if declaration.match(line):
                 following = [text.strip() for _, text in lines[position + 1 : position + 4]]
-                if any(text.startswith("do {") for text in following):
+                if any(text.startswith("do {") for text in following) and not any("func " in text for text in following):
                     fail(f"{relative(path)}:{number}: declared before a do for its catches to fill; end each path in its own catch")
 
 
@@ -599,7 +582,6 @@ def main() -> int:
 
     descriptions: dict[str, str] = {}
     skill_texts: dict[str, str] = {}
-    checklists_texts: dict[str, str] = {}
     for skill in skills:
         skill_text = read(skill / "SKILL.md")
         skill_texts[skill.name] = skill_text
@@ -607,15 +589,17 @@ def main() -> int:
         check_skill_size(skill, skill_text)
         check_references(skill, skill_text, readme_text)
         check_links_stay_inside(skill)
-        checklists_texts[skill.name] = check_instructions(skill, skill_text)
+        check_checklists(skill, skill_text)
         check_checklist_references(skill, skill_text)
         check_swift_examples(skill)
         documents.extend(sorted(skill.rglob("*.md")))
 
     check_descriptions_apart(descriptions)
-    check_checklist_budgets(skill_texts, checklists_texts)
-    check_chains(checklists_texts)
+    check_checklist_budgets(skill_texts)
+    check_chains(skill_texts)
+    check_concurrency(skill_texts)
     check_agents(skills)
+    check_retired_terms([ROOT / "README.md", *sorted((ROOT / "agents").glob("*.md")), *sorted(SKILLS.rglob("*.md"))])
     check_links(documents)
     check_pinned_commands(documents)
     check_manifests(skills)

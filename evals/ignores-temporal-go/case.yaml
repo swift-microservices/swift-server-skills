@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: ignores-temporal-go
+expected_outcome: |
+  No skill of this plugin loads.

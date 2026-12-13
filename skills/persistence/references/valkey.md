@@ -1,44 +1,23 @@
 # Valkey
 
-Valkey holds short-lived values, each with an expiry, that the service can lose on a restart of the store: one-time codes, challenges, rate counters, caches. Its writes stand apart from the database's transactions. A system's events on the Valkey driver are the **events** skill's.
-
-Identity keeps password reset codes there:
+Valkey holds values a restart may lose, each with an expiry: a cache of what Postgres keeps, and counters. What must survive, such as a session or a token's digest, is a Postgres row. A module with such a value has the target `XValkey`, whose types implement ports of `X`:
 
 ```swift
-package import IdentityCore
-package import Valkey
-
-#if canImport(FoundationEssentials)
-package import FoundationEssentials
-#else
-package import Foundation
-#endif
-
-/// A user's reset code, as its digest, from the moment it's sent until it's redeemed or expires.
-package struct ValkeyResetCodeRepository<Client: ValkeyClientProtocol>: ResetCodeRepository {
+/// Counts an account's failed sign-ins, for as long as its window lasts.
+package struct ValkeySignInFailureCounter<Client: ValkeyClientProtocol>: SignInFailureCounter {
     private let client: Client
 
-    package init(client: Client) {
-        self.client = client
-    }
+    package init(client: Client) { … }
 
-    /// `SET` with an expiry under `identity:reset-code:<user id>`, replacing the user's last code.
-    package func store(_ resetCode: ResetCode, lifetime: Duration) async throws {
-        …
-    }
+    package func failures(userId: UUID) async throws -> Int { … }
 
-    /// `DELIFEQ`, so the code is redeemed once even when two requests race, and a wrong one stays stored.
-    package func redeem(userID: UUID, digest: String) async throws -> Bool {
-        …
-    }
+    /// Counts one more, and starts the window with the first.
+    package func recordFailure(userId: UUID, window: Duration) async throws { … }
 }
 ```
 
-- The repository is generic over `ValkeyClientProtocol`, takes the client in its initializer, and lives in XValkey; the use case holds it as a port.
-- A reset code is keyed by its user, so the user's failures are counted before the code is checked (the **authentication** skill's attempt limits), and stored as its digest (the **authentication** skill's secrets a service issues).
-- Keys follow [naming](../SKILL.md#naming), under the service's prefix, which its ACL user's key pattern matches; the executable builds one `ValkeyClient` over TLS as that user ([transport](transport.md#valkey)).
-- Every write sets its expiry, passed by the use case from its policy.
-- A cache holds only a copy of data the database keeps, and its expiry is the use case's staleness budget.
-- A use case that changes a cached value's source deletes its key after the transaction commits, so the next read refills it from the new row.
-- A cache's read and its delete log a Valkey error as a warning and don't throw: the read answers `nil`, as on a miss, so the use case reads the database, and a failed delete leaves the value stale until its expiry.
-- A value for one user is keyed by that user too, since Valkey has no row-level security.
+- A port like any other: the use case calls it outside its transaction.
+- A key is `<module>:<purpose>:<id>`, such as `identity:sign-in-failures:<user id>`, and every write sets an expiry, which the module's policy gives.
+- A value about one user is keyed by that user, since nothing like row-level security stands behind it.
+- A cache that fails reads as a miss, and logs a warning. A change to what it copies deletes the key after the commit.
+- `serve` builds one `ValkeyClient`, over TLS and as the backend's own Valkey user, and runs it in the `ServiceGroup` (the **executable** skill).

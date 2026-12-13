@@ -3,32 +3,41 @@
 [![Validate](https://github.com/swift-microservices/swift-server-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/swift-microservices/swift-server-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Agent skills](https://agentskills.io) that teach Claude and Codex to design, build, review and ship Swift server backends: gRPC microservices or a modular monolith, behind a Hummingbird gateway, with Postgres row-level security, Valkey and Temporal. They ship as one plugin, `swift-server-skills`, and each skill owns one topic.
+[Agent skills](https://agentskills.io) that teach Claude and Codex to design, build, review and ship Swift server backends as modular monoliths: one package, one executable, and a module per area of the business. They ship as one plugin, `swift-server-skills`, and each skill owns one topic.
+
+## The shape they teach
+
+- **Each module has a public API of use case protocols.** `LoansCore` holds the protocols, their inputs and errors, and the models callers see. `Loans` implements them, and `LoansPostgres` stores the data. The gateway and other modules see only `LoansCore`.
+- **Each module owns its data**, in a Postgres schema of its own, under row-level security.
+- **Processes that write into several modules live in a layer above them.** `Workflows` holds them as Temporal workflows, each step calling one module's use case.
+- **One executable** runs `serve`, `worker run` and `migrate`, and is the only code that reads configuration.
+
+The stack is Hummingbird, Postgres, Temporal and, where a cache is needed, Valkey.
 
 ## Skills
 
-| Skill | In Claude Code | Decides |
-|---|---|---|
-| `architecture` | `/swift-server-skills:architecture` | Microservices or a modular monolith, how a backend splits into services or modules, the plan, each package's targets and what they may import, who owns what, names and folders, and Core: domain models, errors, repositories and commands, ports, use cases, transactions and authorization |
-| `code-style` | `/swift-server-skills:code-style` | How the Swift reads: errors and typed throws, building values before a call, concurrency, access control and imports, Foundation, documentation comments, formatting |
-| `persistence` | `/swift-server-skills:persistence` | Postgres and Valkey: database roles, row-level security and tenants, repositories and statements, pages, pools, migrations and short-lived values |
-| `grpc` | `/swift-server-skills:grpc` | Contracts in the protos package, the services a service implements, handlers and conversions, pages, status codes, interceptors, clients and transports |
-| `events` | `/swift-server-skills:events` | Facts on a topic, through swift-events over Kafka or Valkey: choosing an event over a call or a workflow, its contract, the outbox, consumers, the driver and the worker |
-| `temporal` | `/swift-server-skills:temporal` | Durable work: workflows, activities, starting and reaching runs, changing a workflow, schedules and the worker |
-| `hummingbird` | `/swift-server-skills:hummingbird` | The public HTTP API on Hummingbird: the gateway's OpenAPI document, request contexts and tiers, controllers, errors and versions |
-| `executable` | `/swift-server-skills:executable` | The executable: its commands, each composition root's sections, the `ServiceGroup` and graceful shutdown |
-| `configuration` | `/swift-server-skills:configuration` | swift-configuration: providers, the defaults a deployment overrides, readers and keys |
-| `observability` | `/swift-server-skills:observability` | Logging, metrics and traces across every hop, and health checks |
-| `testing` | `/swift-server-skills:testing` | A test target beside each target, what each proves and over what, and hand-written mocks |
-| `security` | `/swift-server-skills:security` | What each hop between processes proves: the trust model, mutual TLS, certificates and their reloading, secrets as files |
-| `delivery` | `/swift-server-skills:delivery` | Verify, package kinds, the gate, CI workflows, releases, images, the deployment contract, each platform's deploy, and preparing for production |
-| `authentication` | `/swift-server-skills:authentication` | Users: accounts, sessions, tokens and their signing keys, passwords, attempt limits, authorization in layers, the JWK Set |
+| Skill | Decides |
+|---|---|
+| `architecture` | Modules and their targets, how they work together, the plan, `Package.swift`, use cases, models, repositories' protocols and ports |
+| `code-style` | How the Swift reads: naming values before a call, typed errors, concurrency, imports, documentation, formatting |
+| `persistence` | Postgres roles, row-level security, statements, repositories, migrations and indexes; Valkey for caches and counters |
+| `temporal` | Workflows, activities, starting and reaching a run, changing a workflow, the worker and schedules |
+| `hummingbird` | The HTTP API: the OpenAPI document, contexts by audience, controllers, conversions, errors and versions |
+| `executable` | The commands, each composition root's sections, the `ServiceGroup` and shutdown |
+| `configuration` | Settings, defaults, keys and readers |
+| `observability` | Logs, metrics, traces and health |
+| `testing` | What each target's tests prove and over what, stubs and fixtures |
+| `security` | What each connection proves, certificates, and which process holds which secret |
+| `delivery` | Verify, CI, the image, deployments and preparing for production |
+| `authentication` | Sign-in, sessions, tokens, passwords, and authorization in layers |
+
+In Claude Code each is `/swift-server-skills:<skill>`.
 
 ## How they work together
 
-Each skill owns its topic, and each rule has one home in one skill. Where a task reaches a sibling's topic, the skill names that sibling, such as "every Swift file follows the **code-style** skill", and the agent loads it. Every skill also installs and works on its own.
+Each rule has one home. Where a task reaches another skill's topic, the skill names it and the agent loads it then, so a task pays only for what it uses. A big task is a chain of small ones: adding a module runs the **persistence** skill's Change the schema, then the **hummingbird** skill's Add a route.
 
-A big task is a chain of small ones: adding a service runs the **persistence** skill's Change the schema, then the **grpc** skill's Change a contract, and so on, and each step loads only the few skills it needs. In Claude Code, the plugin's `builder` subagent runs each step in a fresh context and a `reviewer` checks it before the next, `reviewer`s review a backend's areas at once, and `researcher`s search for how each open choice is already solved, so a long task keeps its skills whole when the conversation is compacted.
+In Claude Code, three subagents keep a long task's context small, never more than four at once: a `builder` runs one step of a chain, `reviewer`s cover a review's four areas, and `researcher`s look up how open choices are already solved.
 
 ## Installation
 
@@ -53,27 +62,21 @@ Then open `/plugins` in Codex and install `swift-server-skills`.
 .claude-plugin/marketplace.json     the Claude Code marketplace, and the plugin's manifest
 .codex-plugin/plugin.json           the Codex plugin
 .agents/plugins/marketplace.json    the Codex marketplace
-agents/                             Claude Code subagents: builder.md runs a checklist's step, reviewer.md reviews
-                                    a step or one area, researcher.md searches for how an open choice is solved
-skills/
-├── architecture/      SKILL.md, agents/openai.yaml, scripts/ (check_boundaries.sh, common.sh),
-│                      references/ (system.md, microservices.md, monolith.md, packages.md, stack.md, conventions.md,
-│                      use-cases.md, models.md, transactions.md, system-use-cases.md)
-├── code-style/        SKILL.md, agents/openai.yaml, scripts/ (check_style.sh, common.sh), references/ (style.md)
-├── persistence/       SKILL.md, agents/openai.yaml, references/ (postgres.md, valkey.md, transport.md)
-├── grpc/              SKILL.md, agents/openai.yaml, references/ (contracts.md, handlers.md, transport.md)
-├── events/            SKILL.md, agents/openai.yaml, references/ (contract.md, outbox.md, consumers.md, transport.md)
-├── temporal/          SKILL.md, agents/openai.yaml, references/ (workflows.md, activities.md, transport.md)
-├── hummingbird/       SKILL.md, agents/openai.yaml, references/ (gateway.md, transport.md, monolith.md)
-├── executable/        SKILL.md, agents/openai.yaml, references/ (roots.md, monolith.md)
-├── configuration/     SKILL.md, agents/openai.yaml, references/ (readers.md)
-├── observability/     SKILL.md, agents/openai.yaml, references/
-├── testing/           SKILL.md, agents/openai.yaml, references/ (test-targets.md)
-├── security/          SKILL.md, agents/openai.yaml, references/ (mutual-tls.md)
-├── delivery/          SKILL.md, agents/openai.yaml, scripts/ (swift_ci.sh), references/ (dokploy.md)
-└── authentication/    SKILL.md, agents/openai.yaml, references/ (tokens.md, sessions.md, credentials.md)
-                       every skill's references/ also holds checklists.md, its tasks' checklists
-evals/                              end-to-end cases in the layout `claude plugin eval` reads
+agents/                             Claude Code subagents: builder.md, reviewer.md, researcher.md
+skills/                             each with SKILL.md and agents/openai.yaml
+├── architecture/      references/ (modules.md, use-cases.md, models.md, package.md, plan.md), scripts/check_boundaries.sh
+├── authentication/    references/ (tokens.md, credentials.md)
+├── code-style/        references/ (style.md), scripts/check_style.sh
+├── configuration/
+├── delivery/          references/ (dokploy.md), scripts/swift_ci.sh
+├── executable/        references/ (roots.md)
+├── hummingbird/       references/ (api.md)
+├── observability/
+├── persistence/       references/ (postgres.md, valkey.md)
+├── security/
+├── temporal/          references/ (workflows.md, activities.md, worker.md)
+└── testing/
+evals/                              the plugin's behavioural suite, for `claude plugin eval`
 CLAUDE.md                           the rules for changing the skills
 ```
 

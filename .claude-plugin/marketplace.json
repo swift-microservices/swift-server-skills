@@ -11,7 +11,7 @@
       "source": "./",
       "strict": false,
       "version": "0.6.0",
-      "description": "Architecture, use cases, code style, persistence, gRPC, events, Temporal, Hummingbird, executables, configuration, observability, testing, delivery, authentication and security for Swift server backends: gRPC microservices or a modular monolith, behind a Hummingbird gateway, with Postgres row-level security, Valkey and Temporal.",
+      "description": "Skills for Swift server backends built as modular monoliths: architecture, code style, persistence, Temporal, Hummingbird, executables, configuration, observability, testing, security, delivery and authentication, with use case protocols as each module's public API, Postgres row-level security and a workflow layer for processes that span modules.",
       "author": {
         "name": "Zaid Rahhawi"
       },
@@ -20,17 +20,14 @@
       "keywords": [
         "swift",
         "server-side-swift",
-        "microservices",
         "modular-monolith",
         "architecture",
         "spm",
-        "grpc",
         "hummingbird",
         "temporal",
         "postgres",
         "valkey",
         "authentication",
-        "kafka",
         "testing"
       ],
       "category": "development",
@@ -40,9 +37,7 @@
         "./skills/code-style",
         "./skills/configuration",
         "./skills/delivery",
-        "./skills/events",
         "./skills/executable",
-        "./skills/grpc",
         "./skills/hummingbird",
         "./skills/observability",
         "./skills/persistence",

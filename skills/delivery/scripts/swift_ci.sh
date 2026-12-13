@@ -2,12 +2,12 @@
 #
 # Runs swift build or swift test with the flags CI holds every change to. Run it from a
 # package's root, with --library first for a library, whose public types state Sendable and
-# whose dependencies resolve to their newest releases; a service builds at its committed
+# whose dependencies resolve to their newest releases; a backend builds at its committed
 # Package.resolved:
 #
 #     swift_ci.sh [--library] <build|test> [arguments…]
 #     swift_ci.sh test
-#     swift_ci.sh --library test --filter BookshelfAuthenticationTests
+#     swift_ci.sh --library test --filter OperationContextTests
 
 set -eu
 

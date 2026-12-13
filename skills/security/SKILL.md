@@ -1,74 +1,82 @@
 ---
 name: security
-description: Secures connections between Swift services. Use when setting up TLS or mTLS, a certificate authority, certificates and their reloading, secrets mounted as files, or reviewing what each hop proves. Builds on swift-nio-ssl and swift-nio-extras' certificate reloader, with a private authority per environment. Not for users' sign-in or tokens. Applies even when the user only says TLS, certificates or secrets.
+description: Secures a Swift server's connections and secrets. Use when setting up TLS or mutual TLS to Temporal, Postgres or Valkey, certificates and their reloading, signing keys mounted as files, passwords and API keys, which process holds which secret, or reviewing what each connection proves. Builds on swift-nio-ssl and swift-nio-extras' certificate reloader. Not for users' sign-in or tokens. Applies even when the user only says TLS, certificates or secrets.
 ---
 
 # Security
 
-## Purpose
-
-Decides who proves what on each hop between a backend's processes, and how: the trust model, mutual TLS against a private certificate authority per environment, each process's certificate and its reloading, `<Project>Transport`'s mTLS readers, and secrets as mounted files. How each technology's client applies it is that skill's `transport.md`; how users are known and admitted is the **authentication** skill's.
-
-## Examples
-
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: the identities `loans` and `loans-worker` in their certificates, and `BookshelfTransport`'s readers in `bookshelf-core`.
-
-## The trust model
-
-| Hop | Transport | Proves |
-|---|---|---|
-| Client to the edge | TLS | The edge to the client |
-| Edge to the gateway | TLS between proxies, as the deployment chooses; plain HTTP on the gateway's private interface | Nothing more: the gateway trusts its private network for this hop only |
-| A process to another, in microservices | gRPC over mTLS ([between services](references/mutual-tls.md#between-services)) | Both processes by certificate; the user by the caller's token, or as the request names it |
-| A module to another, in a modular monolith | In process (the **architecture** skill's how modules talk) | Nothing: only the process's own code reaches a module; the user by the token `GatewayHTTP` verified, and again by each module over in-process gRPC. `serve` holds every module's logins and the issuer's signing key, so a module's roles confine a mistake, not code running in the process |
-| A process to Temporal | As the plan's answer sets (the **temporal** skill's connecting) | The process, admitted to its namespace only |
-| A process to Postgres | As the plan's answers set (the **persistence** skill's Postgres logins) | The process, as one of its service's roles |
-| A process to Valkey | TLS, required, against the environment's authority, as its service's ACL user (`authentication.*`; the **persistence** skill's transport) | The server by certificate; the process by its password, admitted to its service's keys only |
-| A worker to Kafka, on the Kafka driver | TLS, required, against the environment's authority, as its service's Kafka user, by SCRAM-SHA-512 (`kafka.authentication.*`; the **events** skill's transport) | The server by certificate; the process by its password, admitted to write its service's topics and read the ones the plan lists for it |
-| Inside the database | Row-level security | The tenant, by the setting bound to the transaction |
-
-## Mutual TLS
-
-Each environment has a private certificate authority. Each process has a certificate and key, mounted read-only at configured paths, whose DNS names cover the hosts its clients dial and include its identity: `<x>` for the serve process and `<x>-worker` for the worker (`loans`, `loans-worker`).
-
-- `<Project>Transport`'s readers build every gRPC transport's mTLS, and a `TimedCertificateReloader` per certificate pair reloads it from disk as the deployment renews it ([the readers](references/mutual-tls.md#the-readers)).
-
-## Secrets
-
-- A secret, such as a password, an API key or a private key, reaches the process as a file the deployment mounts.
-- Its configuration key is the file's path, named for the secret with `Path` (`jwt.privateKeyPath`, `resend.apiKeyPath`, `valkey.authentication.passwordPath`), and the reader that needs the secret loads the file (the **configuration** skill).
-- On a platform that delivers secrets only as environment variables, a secret comes as one, recorded under the plan's Decisions with the exposure it accepts, and its key drops `Path` (`jwt.privateKey`), read as a secret.
-
-## Troubleshooting
-
-- A `TimedCertificateReloader` outside the `ServiceGroup` never reloads, so handshakes fail once the pair it loaded at startup expires ([the readers](references/mutual-tls.md#the-readers)).
-
-## Prerequisites
-
-- A private certificate authority per environment, and a certificate and key per process whose DNS names include its identity; a local run uses a development authority ([mutual TLS](#mutual-tls)).
-- The **executable** skill, whose composition roots build what this skill describes; the **configuration** skill, whose readers load its files; and the **code-style** skill, which every file in `Sources/` follows.
-
-## Available Scripts
-
-None of its own: the **delivery** skill's Verify, with the **architecture** skill's `scripts/check_boundaries.sh`, checks what this skill's code must pass.
-
-## Limitations
-
-- Issuing and renewing certificates, and the edge proxy, are the deployment's; this skill fixes what each process presents and checks.
-
-## References
-
-Read a reference only when the task reaches its row or a checklist names it.
-
-| Reference | Read when |
-|---|---|
-| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
-| [mutual-tls.md](references/mutual-tls.md) | `<Project>Transport`'s mTLS readers, the certificate reloader and trust roots; what each hop between microservices' processes proves |
+Every connection that leaves the process is encrypted and proves who is at each end, and each process holds only the secrets it uses.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **executable** skill's Add the executable runs Secure a process, as does a new process or a change to what one presents; the **architecture** skill's Start a project, the **delivery** skill's Prepare for production and each skill's transport lines name this skill. The `.md` files a checklist names are in `references/`.
+- Copy the [checklist](#checklists) into the response, tick each item as it's done, and end with it.
+- Load the **configuration** skill when a setting is new, and the **executable** skill when a root changes.
+- After the conversation is compacted, load this skill again.
 
-| Checklist | When |
-|---|---|
-| [Secure a process](references/checklists.md#secure-a-process) | A new process, its certificate, or a secret it reads |
+## Connections
+
+| Connection | Transport | Proves |
+|---|---|---|
+| A client to the edge | TLS, which ends at the edge | The edge to the client; the user by the token they present |
+| The edge to `serve` | HTTP on a private network | Nothing: `serve` listens nowhere else |
+| `serve` and the worker to Temporal | Mutual TLS, or what the hosted service asks for | Both ends, and the process to its namespace |
+| Each process to Postgres | TLS that verifies the server, unless the network between them is private | The process, as one database role |
+| `serve` to Valkey | TLS, with the backend's own user | The server, and the process by its password |
+| A process to a provider | HTTPS | The process by its API key |
+
+Modules call each other inside the process. What keeps them apart is the package's targets and, in the database, each table's row-level security.
+
+## Secrets
+
+- A password or an API key is a setting, read with `isSecret: true`. A signing key or a certificate is a file the deployment mounts read-only, whose path is the setting.
+- `serve` alone reads the key that signs tokens. `migrate` alone reads the owner's password. The worker reads the providers' keys it sends with.
+- A secret leaves the process only to prove itself: logs, errors and traces carry none, and a workflow payload holds only a short-lived code or link token the run itself emails.
+- What the backend issues, such as a refresh token, is stored as its digest (the **authentication** skill).
+
+## Examples
+
+A certificate pair is read again from disk as the deployment renews it, so a renewal needs no restart. The reader is the executable's, for every pair:
+
+```swift
+extension TimedCertificateReloader.Configuration {
+    /// ## Configuration keys
+    /// - `certificatePath`, `privateKeyPath` (string, required): the PEM pair.
+    /// - `refreshIntervalSeconds` (int, required): how often the files are read.
+    init(config: ConfigReader) throws { … }
+}
+
+extension HTTP2ClientTransport.Posix.TransportSecurity {
+    /// ## Configuration keys
+    /// - `trustRootsPath` (string, required): the PEM bundle of the authority that signs the server.
+    static func mTLS(
+        config: ConfigReader,
+        certificateReloader: any CertificateReloader
+    ) throws -> HTTP2ClientTransport.Posix.TransportSecurity {
+        let trustRootsPath = try config.requiredString(forKey: "trustRootsPath")
+        return try .mTLS(certificateReloader: certificateReloader) { tls in
+            tls.trustRoots = .certificates([.file(path: trustRootsPath, format: .pem)])
+            tls.serverCertificateVerification = .fullVerification
+        }
+    }
+}
+```
+
+- `makeReloaderValidatingSources(configuration:)` fails the start on a missing or mismatched pair. A pair that can't be read later keeps the last good one, and `onCertificateLoadFailed` logs a warning.
+- The reloader starts in the `ServiceGroup` before the client that presents its pair.
+- Postgres's TLS is its reader's: `tls.mode` is `require` by default, and `tls.trustRootsPath` names a private authority.
+
+## Checklists
+
+### Secure a connection
+
+```
+- [ ] What each end proves, from Connections
+- [ ] Its settings: the host, the trust roots, the pair or the secret, for this process alone (Secrets)
+- [ ] A certificate pair: its reloader, in the ServiceGroup before its client (Examples)
+- [ ] The delivery skill's Verify
+```
+
+## Gotchas
+
+- A reloader left out of the `ServiceGroup` never reloads, so connections fail once the pair it read at startup expires.
+- `tls.mode` set to `disable` connects to Postgres in the clear without an error: it's for a database on the same private network.

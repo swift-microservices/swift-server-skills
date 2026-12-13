@@ -1,130 +1,160 @@
 ---
 name: architecture
-description: Architects and checks Swift server backends. Use when planning a Swift backend, choosing between microservices and a modular monolith, splitting it into services or modules, adding a service, a module or an operation across its packages, writing a use case, domain model, error, repository or port, drawing a Swift server's module boundaries, laying out its packages and targets or writing its Package.swift, placing and naming its files, or reviewing a Swift server's architecture. Builds them as gRPC microservices, a Swift package per service, or as a modular monolith in one package, behind a Hummingbird gateway, with Postgres row-level security, Valkey and Temporal. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
+description: Architects modular-monolith Swift backends. Use when planning a Swift backend, splitting it into modules, adding a module or an operation, writing a use case, domain model, error, repository or port, orchestrating a process that writes into several modules, laying out targets or writing its Package.swift, placing and naming files, or reviewing a Swift server's architecture. Builds on Hummingbird, Postgres and Temporal in one Swift package, with use case protocols as each module's public API. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
 ---
 
 # Architecture
 
-## Purpose
+A Swift backend is a modular monolith: one package, one executable and one image, with each area of the business in a module that owns its data. A module's use case protocols are its public API. A process that writes into several modules lives in `Workflows`, the layer above them.
 
-Decides whether a Swift backend is microservices or a modular monolith, how it splits into services or modules, who owns what, and where each piece lives: the plan, the packages and their targets, what each target may import, the folders and names that place every file, and Core's use cases, models and ports. What goes inside the other targets is a sibling's: each adapter its technology's skill, the executable the **executable** skill's. A backend built another way keeps its framework, transports and module layout, takes only this skill's [use cases](references/use-cases.md) and [models](references/models.md) and the **code-style** skill's style, and adopts gRPC, the gateway, Temporal or events only when the user asks.
+## Instructions
 
-## Examples
+- Copy the task's [checklist](#checklists) into the response, tick each item as it's done, and end with it. With no task, propose the plan's next unticked line.
+- Load the **code-style** skill before writing Swift, and each other skill a line names as that line starts.
+- A line that runs another skill's checklist copies it in under itself and leaves its Verify to the last line.
+- After the conversation is compacted, load this skill and the current line's skills again.
+- In Claude Code, subagents keep a long task's context small, at most four at a time: a `swift-server-skills:researcher` per open choice, one `swift-server-skills:builder` at a time for a line that runs another skill's checklist, and a `swift-server-skills:reviewer` per area of a review. Without subagents, the session does the work itself.
+- An existing backend built another way keeps its layout and takes the [use cases](references/use-cases.md) and [models](references/models.md), unless the user asks for the rest.
 
-In names, `X` stands for the service in a target (`LoansCore`) and for what a type is named after (`BorrowBookUseCase`, `LoanRepository`); `<Project>` and `<project>` stand for the project's name. Examples are Bookshelf, a lending library, whose names teach the shapes; a user's plan, code and review use the user's own names and state each rule itself:
+## The targets
 
-| Service | Holds |
-|---|---|
-| Identity | Accounts, sessions, branches and their librarians; issues every access token; reset codes in Valkey; members for other services |
-| Catalog | Books: anyone reads, administrators edit, Loans looks up internally; counts borrows from Loans' events |
-| Loans | A member's loans, a tenant table a branch's librarians read too; a workflow marks a loan overdue and sends a notice |
-| The gateway | The public HTTP API, `GatewayHTTP`, over the services |
-| Shared targets | `BookshelfAuthentication`, `BookshelfPersistence`, `BookshelfTransport`, `BookshelfEvents`, `BookshelfTesting`, and a contract per service, `IdentityProtos`, `CatalogProtos`, `LoansProtos` |
+`X` is a module (`Loans`), `<Project>` the project (`Bookshelf`):
 
-## The shape
-
-```
-Clients ── HTTPS ──► edge (TLS ends) ── HTTP ──► GatewayHTTP (Hummingbird, OpenAPI)
-GatewayHTTP ── the caller's JWT ──► each service's XService
-A service's use cases and workflows ──► another's XInternalService, through a Core port
-A service ──► its own Postgres data, Valkey, Temporal and the events' driver
-```
-
-| | [Microservices](references/microservices.md) | [Modular monolith](references/monolith.md) |
+| Target | Holds | Links |
 |---|---|---|
-| Packages and processes | A package and processes per service, and the gateway's | One package and one executable; each service is a module |
-| A call to another service | gRPC over mutual TLS | In-process gRPC, or direct calls |
+| `XCore` | The module's public API: use case protocols, their inputs and errors, the models callers see | `<Project>Core` |
+| `X` | Use cases, policies, ports, repository protocols, commands, the module's workflows | Any `XCore`, Persistence, Temporal |
+| `XPostgres` | Repositories, statements, migrations, the scope | Its `X`, `<Project>Postgres`, PostgresNIO |
+| `X<Technology>` | One technology behind a port: `LoansResend`, `IdentityBcrypt` | The port's target, its SDK |
+| `Workflows`, `WorkflowsCore` | Processes that write into several modules, and the use cases that start them | Any `XCore`, Temporal |
+| `Gateway` | The HTTP API | Any `XCore`, Hummingbird |
+| `<Project>Core`, `<Project>Postgres`, `<Project>JWT` | Value types and conversions several modules share | Libraries |
+| `<Project>` | The executable: the commands and their configuration | Everything |
 
-Every rule on a service holds for a module. The plan recommends one of the two and asks.
+- A target sees another module only through its `XCore`. The executable alone links implementations and adapters, and hands each where its protocol is asked for.
+- A module declares only the targets it needs. Its targets, folders and names are in [modules.md](references/modules.md).
 
-## A service's targets
+## How modules work together
 
-```
-XCore         models, errors, repository protocols and commands, ports, use cases, workflows, activity containers, event handlers
-XPostgres     a scope per database role, repositories, statements, migrations
-XGRPC         XService and XInternalService, Protobuf conversions, gRPC clients for Core's ports
-XValkey       repositories for short-lived values
-X<Provider>   a third-party API behind a Core port (LoansResend); a broker's client the same way (XKafka)
-X             executable: commands, configuration defaults, migrations, composition roots; a monolith's one, <Project>
-```
+| Need | Mechanism |
+|---|---|
+| An answer from another module | Its reading use case (`FindUserByID`, `GetBook`), called through its `XCore` protocol, outside the caller's transaction |
+| A write in the module's own tables | A use case, in one transaction |
+| Work that waits, retries or must finish, writing one module's data | A workflow in that module |
+| A process that writes into several modules | A workflow in `Workflows`, whose activities call each module's use cases |
 
-A service has only the targets it needs, each importing only what [its row](references/packages.md#the-targets-of-a-service) lists. XCore is the domain layer, and links an external dependency when the project commits to it as a framework, such as `Logging`, `Events`, or `Temporal` in a service with workflows ([what Core may link](references/packages.md#what-core-may-link)). Hard rules:
-- Adapter targets meet only in the executable, which hands one to another through Core's protocols, so each swaps or tests alone; Temporal stays in Core and the executable.
-- Generated contract types stay in XGRPC, `GatewayHTTP`, executables and, for an event's message, XCore's `Events/`, so a contract change touches only conversions.
-- Only an executable reads configuration, builds clients and runs the `ServiceGroup`, so wiring lives in one place and the code below it takes typed values.
-- Each service reads only its own database; data crosses services only through the owner's `XInternalService` and events, so each owner changes its schema alone.
+- A module writes only its own schema, and its foreign keys, joins and views stay inside it. It holds another module's id as a plain column.
+- An `XCore` links no other module's, so two modules may call each other's use cases with no cycle between targets.
+- Rules stay in the module that owns the data; `Workflows` decides only the order of the steps. It holds no tables.
 
 ## Who owns what
 
 | Concern | Owner |
 |---|---|
-| Business rules, authorization decisions, what an error means | The use case, in XCore ([use cases](references/use-cases.md)); adapters only convert and delegate |
-| What a service knows about another's data | A model in an XCore folder named for the owning service (`LoansCore/Catalog/`) |
-| Protobuf ↔ domain, HTTP ↔ protobuf | `Protobuf/` in XGRPC and in XCore's `Events/`; `GatewayHTTP`'s `Schemas/` |
-| Contracts; the public API | Each service's `XProtos`; `GatewayHTTP`'s OpenAPI document |
-| Who the caller is | The token, verified by `GatewayHTTP` and again by each service's gRPC surface (the **authentication** skill) |
-| Tenant isolation | Row-level security; `<Project>Persistence` binds the caller per transaction, and each audience's use cases run as its database role (the **persistence** skill) |
-| Durable, delayed or multi-service work | A Temporal workflow in XCore's `Workflows/` (the **temporal** skill) |
-| Facts other services react to | An event (the **events** skill) |
-| What every service needs identically | The shared targets: identity, tenant binding, transport readers, `<Project>Events` |
+| Business rules, authorization, what an error means | The use case, in `X` |
+| Values that decide behaviour: lifetimes, limits, attempts | An `XPolicy` |
+| Storing and reading rows | The repository, in `XPostgres` (the **persistence** skill) |
+| HTTP to use case and back | `Gateway` (the **hummingbird** skill) |
+| Durable, delayed or multi-module work | A workflow (the **temporal** skill) |
+| Reading configuration, building clients, running the process | The executable (the **executable** skill) |
 
-## The established way
+## Examples
 
-Each task follows its standard: the agent finds the standard, then an implementation to adopt, copy or port, and writes one from scratch only when none can be brought into line with it ([building the established way](references/system.md#building-the-established-way)).
+Examples are Bookshelf's, a lending library:
 
-## Code style
+| Module | Owns |
+|---|---|
+| `Users` | Accounts: a person's name, address and role |
+| `Identity` | How a person proves who they are: passwords, sessions and the tokens a session issues |
+| `Catalog` | Books |
+| `Loans` | Who has borrowed what; `LoanWorkflow` marks a loan overdue and sends a notice |
+| `Workflows` | Processes that span modules: `RegistrationWorkflow`, `AccountDeletionWorkflow` |
 
-Every Swift file in `Sources/` follows the **code-style** skill; load it before writing or reviewing Swift.
+`BorrowBook` is a use case of `Loans`: it asks `Catalog` for the book through `GetBookUseCaseProtocol`, then creates the loan in its own transaction. `AccountDeletionWorkflow` deletes a user's credentials, loans and account, each through its module's use case. A user's plan, code and review use the user's own names.
 
-## Troubleshooting
+## Checklists
 
-- A target that imports a product it reaches only through another dependency, such as `GRPCCore` through `LoansCore`, builds until that dependency drops it, then fails ([Package.swift template](references/packages.md#packageswift-template)).
-- A Foundation trait left on in one package's declaration of a dependency turns it on for the whole graph, since traits unify, and links full Foundation into every binary ([traits and Foundation](references/packages.md#traits-and-foundation)).
-- A remote call inside `withTransaction`, other than the durable effect last in it, holds a pooled connection for as long as the call waits, so a slow upstream drains the pool and every request stalls ([transactions](references/transactions.md)).
-- A rule over a count, such as the loan limit, without the lock lets two concurrent requests both pass: `SELECT … FOR UPDATE` locks only rows that already exist ([transactions](references/transactions.md)).
+### Plan a backend
 
-## Prerequisites
+```
+- [ ] Requirements, and each open choice searched for its established solution (plan.md#building-the-established-way)
+- [ ] The modules, the data each owns, and the processes that span them (modules.md#splitting-into-modules)
+- [ ] Per module: its use cases by actor, its tables, its workflows, its adapters
+- [ ] The routes, and the use case behind each
+- [ ] Write PLAN.md from plan.md#the-plan, and put its questions to the user before any code
+```
 
-- The plugin's other thirteen skills, each loaded at the checklist line that names it ([Instructions](#instructions)).
+### Start a project
+
+```
+- [ ] The package: Package.swift and the shared targets (package.md)
+- [ ] Run the executable skill's Add the executable
+- [ ] Run the delivery skill's Set up CI/CD
+- [ ] The delivery skill's Verify
+```
+
+### Add a module
+
+```
+- [ ] Its targets in Package.swift, each joining with its first file (package.md)
+- [ ] XCore: models, and each use case's protocol, input and error (models.md, use-cases.md)
+- [ ] X: the use cases, policies, ports and repository protocols (use-cases.md, models.md)
+- [ ] Run the persistence skill's Change the schema
+- [ ] Run the temporal skill's Add a workflow for each one the plan names
+- [ ] X<Technology> for each port (models.md#ports)
+- [ ] The executable: the module's part of each root (the executable skill)
+- [ ] Run the hummingbird skill's Add a route for each public operation
+- [ ] Run the testing skill's Add tests
+- [ ] The delivery skill's Verify
+```
+
+### Add an operation
+
+```
+- [ ] Its actor, and so its subject, checks and role (use-cases.md#who-it-acts-for)
+- [ ] XCore: the protocol, input and error; X: the use case and its scope (use-cases.md)
+- [ ] A process that writes into several modules: run the temporal skill's Add a workflow, in Workflows
+- [ ] Run the persistence skill's Change the schema, when it needs a statement, a column or an index
+- [ ] Run the configuration skill's Add a setting for each new setting
+- [ ] The executable: the use case, on its role's database (the executable skill)
+- [ ] Run the hummingbird skill's Add a route, if it's public
+- [ ] Run the testing skill's Add tests
+- [ ] The delivery skill's Verify
+```
+
+### Review a backend
+
+Each area goes to one reviewer, or to the session when there are none. Load the skills an area names before reading its code: their gotchas are what a review finds.
+
+```
+- [ ] Area: modules and use cases: scripts/check_boundaries.sh; targets, ownership, actors, errors, transactions (modules.md, use-cases.md, models.md); the code-style skill's Review code style
+- [ ] Area: data: load the persistence skill; roles, row-level security, statements, migrations, indexes
+- [ ] Area: processes: load the temporal, executable, configuration and observability skills; workflows, activities, the worker, roots, settings, telemetry
+- [ ] Area: the edge: load the hummingbird, authentication, security and testing skills; routes, contexts, errors, sign-in, tokens, secrets, what the tests cover
+- [ ] Findings: rank each blocking (isolation, authorization, credentials, the build), major (shapes) or minor (naming, layout, logging), with its file and line, the rule and the fix; change code only when asked
+- [ ] The delivery skill's scripts/swift_ci.sh build and test, and their results
+```
 
 ## Available Scripts
 
-It's in this skill's `scripts/`, runs from the package's root and exits non-zero on failure; the **delivery** skill's `scripts/swift_ci.sh` builds and tests:
+Run from the package's root; it exits non-zero on failure:
 
 | Script | Purpose | Arguments |
 |---|---|---|
-| `scripts/check_boundaries.sh` | The boundaries SPM can't check | `<X> <Project>` from a service's or the gateway's root, `<Project> <Project>` from a monolith's: `Loans Bookshelf` |
+| `scripts/check_boundaries.sh` | The boundaries `Package.swift` can't state | `<Project>`: `Bookshelf` |
 
-## Limitations
+## Gotchas
 
-- Not covered: what [out of scope](references/system.md#out-of-scope) lists; ask the user.
+- `package` access reaches every target of the package, so a target's `dependencies` are the only wall between modules: adding another module's implementation there compiles and breaks the boundary.
+- A call to another module, a provider's read or a slow hash inside `withTransaction` holds a pooled connection while it waits, and a slow one stalls every request.
+- A rule over a count, such as a loan limit, lets two concurrent requests both pass unless the transaction first locks what it counts ([transactions](references/use-cases.md#transactions)).
 
 ## References
 
-Read a reference only when the task reaches its row or a checklist names it.
-
 | Reference | Read when |
 |---|---|
-| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
-| [system.md](references/system.md) | Planning, adding or splitting a service; how services talk; where data lives |
-| [microservices.md](references/microservices.md) | Microservices: their processes, packages and releases, and each service's Postgres instance |
-| [monolith.md](references/monolith.md) | Choosing microservices or a modular monolith; a module, its package, how modules talk, their data and processes; moving a module into a service |
-| [packages.md](references/packages.md) | A package, a target's dependencies, what Core may link |
-| [stack.md](references/stack.md) | A library or version, or whether one links full Foundation |
-| [conventions.md](references/conventions.md) | Naming a service, a package, a target or a product, or placing a file |
-| [use-cases.md](references/use-cases.md) | A use case: its files, its body, its authorization, its logging |
-| [models.md](references/models.md) | A domain model, an error, a repository or its command, a page type, or a port, and their names |
-| [transactions.md](references/transactions.md) | A transaction: what it holds, locks, conditional writes, versions, idempotent creates |
-| [system-use-cases.md](references/system-use-cases.md) | A step an activity or an event handler runs, or one effect for both a person and the system |
-
-## Instructions
-
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **code-style** and **delivery** skills, which Verify names with this one; load each other sibling skill a line names, such as **persistence**, as that line starts, since its rules aren't in this skill and a line only names it. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. In Claude Code, each line of Add a service and Add an operation that runs another skill's checklist goes to the `swift-server-skills:builder` subagent, one line at a time, with the plan's path, the package and the line. A `swift-server-skills:reviewer` then checks the builder's files against that checklist, and its blocking and major findings go back to a builder before the next line, or to the user if a second round leaves any; the session keeps the checklist and each report. Review a backend gives each line before Findings to a reviewer, all at once, whatever the backend's size, then ranks their findings and runs the build and tests itself. Without subagents, each line runs here. Add a durable process is the **temporal** skill's checklist, Add an event the **events** skill's, Add the gateway the **hummingbird** skill's, and Prepare for production the **delivery** skill's. A new backend runs Plan a backend, then each Build order line's checklist ([the plan](references/system.md#the-plan)); with no task, propose the next unticked line. The `.md` files a checklist names are in `references/`.
-
-| Checklist | When |
-|---|---|
-| [Plan a backend](references/checklists.md#plan-a-backend) | A new backend, or a change that adds or splits a service |
-| [Start a project](references/checklists.md#start-a-project) | The shared packages, before the first service |
-| [Add a service](references/checklists.md#add-a-service) | A new service |
-| [Add an operation](references/checklists.md#add-an-operation) | An RPC, endpoint or use case |
-| [Review a backend](references/checklists.md#review-a-backend) | Reviewing a backend's architecture |
+| [modules.md](references/modules.md) | Splitting into modules; a module's targets, folders and names; a process that spans modules |
+| [use-cases.md](references/use-cases.md) | A use case: its files, body, actor, errors, transaction and logging |
+| [models.md](references/models.md) | A model, a policy, a repository protocol and its commands, or a port |
+| [package.md](references/package.md) | `Package.swift`, a target's dependencies, the stack and its versions |
+| [plan.md](references/plan.md) | Planning a backend, or searching for an established solution |

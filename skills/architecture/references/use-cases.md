@@ -1,22 +1,22 @@
 # Use cases
 
-How a service's Core decides: a use case's files, its body, who may run it, and what it logs. What it works with is in [models.md](models.md), its transactions in [transactions.md](transactions.md), and the steps the system runs in [system-use-cases.md](system-use-cases.md). The stores, transports and workflows behind its protocols are the **persistence**, **grpc**, **events** and **temporal** skills'.
-
-Examples are Loans' `BorrowBookUseCase` for a use case's files and body, the administrators' `ListAllLoans`, the system use case `MarkLoanOverdue`, and the `CatalogClient` port.
+A use case is one actor's goal and owns one transaction: its files, its body, who it acts for, its errors, its transaction and what it logs. What it works with is in [models.md](models.md).
 
 ## Contents
-- A use case
-- The body of a use case
-- Authorization
+- The files
+- The body
+- Who it acts for
+- Errors
+- Transactions
 - Logging
 
-## A use case
+## The files
 
-There is one use case per operation: one per RPC, and one per database step an activity or an event handler runs (`MarkLoanOverdue`, `RecordBookBorrow`). A read that `XService` offers anyone and `XInternalService` offers other processes, with the same input and answer, is one use case both services hold, such as Catalog's `GetBook`. Its five files, four when it takes no input, are these ([files](conventions.md#files)):
+The public half, in `LoansCore/UseCases/BorrowBook/`, is what the gateway and other modules see:
 
 ```swift
 package protocol BorrowBookUseCaseProtocol: Sendable {
-    /// Lends the subject a copy of a book and starts the loan's workflow.
+    /// Lends the signed-in member a copy of the book and answers the new loan.
     func callAsFunction(
         subject: UserIdentity,
         input: BorrowBookUseCaseInput
@@ -24,190 +24,160 @@ package protocol BorrowBookUseCaseProtocol: Sendable {
 }
 
 package struct BorrowBookUseCaseInput: Sendable {
-    package let bookID: UUID
-    package let idempotencyKey: String
+    package let bookId: UUID
 
-    package init(bookID: UUID, idempotencyKey: String) { … }
+    package init(bookId: UUID) { … }
 }
 
+/// Why borrowing a book failed.
+///
+/// `code` is what callers decide on, and `cause` is the error that made it fail, if another one did.
+package struct BorrowBookUseCaseError: Error {
+    package enum Code: Hashable, Sendable {
+        case bookNotFound
+        case loanLimitReached
+        case alreadyBorrowed
+        /// The database or another dependency failed; `cause` says how.
+        case `internal`
+    }
+
+    package let code: Code
+    package let cause: (any Error)?
+
+    package init(code: Code, cause: (any Error)? = nil) { … }
+}
+```
+
+The private half, in `Loans/UseCases/BorrowBook/`, is the use case and its scope, the repositories its transaction may reach:
+
+```swift
+/// What `BorrowBookUseCase` may reach.
 package protocol BorrowBookUseCaseScope: Sendable {
     var loanRepository: any LoanRepository { get }
 }
 ```
 
-with its error ([errors](models.md#errors)) and the implementation below.
+- One actor per use case: what two actors may do is two use cases (`ListLoans`, `ListAllLoans`), and a route calls its caller's.
+- A caller holds it as `any BorrowBookUseCaseProtocol`, in a property named `borrowBookUseCase`, and calls it like a function.
+- One reached over HTTP takes text as it was sent and makes the checked values (`EmailAddress`); one only modules call takes them made.
+- A use case with no transaction, such as one that starts a process, has no scope and no database.
 
-- A use case is `<Operation>UseCase`, its RPC's verb and noun, with `…UseCaseProtocol`, `…UseCaseInput`, `…UseCaseError` and `…UseCaseScope` beside it; a system use case is its step's verb and noun (`MarkLoanOverdueUseCase`), and the same effect for administrators adds `ByAdministrator` (`MarkLoanOverdueByAdministratorUseCase`). Two use cases that share steps each spell them out; what they share in storage is one repository method.
-- `callAsFunction` takes `subject: UserIdentity` first when its RPC requires a caller ([authorization](#authorization)), then `input:` when the request carries values.
-- It returns a domain model, an array of them, a page of them, or nothing. A result that combines values is a domain type named for what it is (`Session`).
-- The input is a plain value of what the request carries, with an optional for a value the request may leave out. Wire validity, such as an id that isn't a UUID, is the conversion's to refuse (the **grpc** skill's conversions); business validity is the use case's, as an error case.
-- The implementation is generic over its database, `XUseCase<DatabaseType>` where `DatabaseType: Database` and `DatabaseType.Scope: XUseCaseScope`. It holds its ports as `any Port` and a policy when its rules are tunable.
-- One that starts a workflow also holds what the **temporal** skill's starting a run names.
-- Its scope protocol lists only what it uses; the **persistence** skill's database roles give the scopes that adopt it.
-- An adapter holds it as `any XUseCaseProtocol` in a property named for the type (`borrowBookUseCase`) and calls it like a function: `try await borrowBookUseCase(subject: subject, input: input)`.
-
-## The body of a use case
+## The body
 
 ```swift
-package import BookshelfAuthentication
+package import BookshelfCore
+package import CatalogCore
+package import LoansCore
 import Logging
 package import Persistence
 package import Temporal
-…  // FoundationEssentials, imported as the code-style skill's Foundation section shows
+…  // Foundation, as the code-style skill gives it
 
-/// Lends the subject a copy of a book and starts the loan's workflow.
+/// The signed-in member borrows a copy of a book, and the loan's workflow starts.
 ///
-/// The member is the token's subject; the request names only the book. Runs on the tenant
-/// database, where the policy confines the transaction to the member's own loans.
+/// Refused when the book isn't in the catalog, the member already has it, or they hold as many loans
+/// as `LoanPolicy` allows. Runs as `bookshelf_app` with the member bound.
 package struct BorrowBookUseCase<DatabaseType>: BorrowBookUseCaseProtocol
 where DatabaseType: Database, DatabaseType.Scope: BorrowBookUseCaseScope {
     private let database: DatabaseType
-    private let catalogClient: any CatalogClient
+    private let getBookUseCase: any GetBookUseCaseProtocol
     private let temporalClient: TemporalClient
     private let taskQueue: String
-    private let policy: LoanPolicy
+    private let loanPolicy: LoanPolicy
 
-    package init(
-        database: DatabaseType,
-        catalogClient: any CatalogClient,
-        temporalClient: TemporalClient,
-        taskQueue: String,
-        policy: LoanPolicy
-    ) {
-        …
-    }
+    package init(…) { … }
 
     package func callAsFunction(
         subject: UserIdentity,
         input: BorrowBookUseCaseInput
     ) async throws(BorrowBookUseCaseError) -> Loan {
-        guard !input.idempotencyKey.isEmpty else {
-            throw .invalidIdempotencyKey
-        }
-
         do {
-            guard let book = try await catalogClient.book(id: input.bookID) else {
-                Logger.current.warning("Borrowing refused: no such book", metadata: ["bookID": "\(input.bookID)"])
-                throw BorrowBookUseCaseError.bookNotFound
-            }
+            let getBookInput = GetBookUseCaseInput(bookId: input.bookId)
+            let book = try await getBookUseCase(input: getBookInput)
 
+            let command = CreateLoanCommand(
+                userId: subject.userId,
+                bookId: book.id,
+                dueDate: loanPolicy.dueDate(from: Date.now)
+            )
             let loan = try await database.withTransaction { scope in
-                // One borrow per member at a time, so concurrent borrows count each other's loans.
-                try await scope.loanRepository.lockLoans(userID: subject.userID)
-
-                let borrowDate = Date.now
-                let dueDate = policy.dueDate(borrowedAt: borrowDate)
-                let command = CreateLoanCommand(
-                    userID: subject.userID,
-                    bookID: book.id,
-                    dueDate: dueDate,
-                    idempotencyKey: input.idempotencyKey
-                )
-                // A retry gets back the loan its first attempt created.
-                let borrowedLoan = try await scope.loanRepository.create(command)
-
-                // The limit counts the loan just made, so a retry's loan, within the limit when made, passes again.
-                let activeLoans = try await scope.loanRepository.activeLoans(userID: subject.userID)
-                guard activeLoans.count <= policy.maximumActiveLoans else {
-                    Logger.current.warning("Borrowing refused: loan limit reached")
-                    throw BorrowBookUseCaseError.loanLimitReached
+                // One borrow per member at a time, so concurrent ones count each other's loans.
+                try await scope.loanRepository.lockLoans(userId: subject.userId)
+                let activeLoans = try await scope.loanRepository.activeLoans(userId: subject.userId)
+                guard activeLoans.count < loanPolicy.maximumActiveLoans else {
+                    throw BorrowBookUseCaseError(code: .loanLimitReached)
                 }
+                let loan = try await scope.loanRepository.create(command)
 
-                // Last in the transaction, so a start that fails rolls the loan back.
-                let workflowID = LoanWorkflow.id(loanID: borrowedLoan.id)
-                let workflowOptions = WorkflowOptions(
-                    id: workflowID,
-                    taskQueue: taskQueue,
-                    idReusePolicy: .allowDuplicateFailedOnly,
-                    idConflictPolicy: .useExisting
-                )
-                let workflowInput = LoanWorkflow.Input(
-                    loanID: borrowedLoan.id,
-                    userID: borrowedLoan.userID,
-                    bookID: borrowedLoan.bookID,
-                    dueDate: borrowedLoan.dueDate
-                )
-                do {
-                    _ = try await temporalClient.startWorkflow(
-                        type: LoanWorkflow.self,
-                        options: workflowOptions,
-                        input: workflowInput
-                    )
-                    return borrowedLoan
-                } catch is WorkflowAlreadyStartedError {
-                    // A retry after the loan's run completed: its work is done.
-                    return borrowedLoan
-                }
+                // Last in the transaction, so a start that fails takes the loan back.
+                let options = WorkflowOptions(id: LoanWorkflow.id(loanId: loan.id), taskQueue: taskQueue)
+                let workflowInput = LoanWorkflow.Input(loanId: loan.id, dueDate: loan.dueDate)
+                _ = try await temporalClient.startWorkflow(type: LoanWorkflow.self, options: options, input: workflowInput)
+                return loan
             }
-
-            Logger.current.info("Book borrowed", metadata: ["loanID": "\(loan.id)"])
+            Logger.current.info("Book borrowed", metadata: ["loanId": "\(loan.id.uuidString.lowercased())"])
             return loan
         } catch let error as BorrowBookUseCaseError {
             throw error
+        } catch let error as GetBookUseCaseError where error.code == .bookNotFound {
+            throw BorrowBookUseCaseError(code: .bookNotFound)
         } catch LoanRepositoryError.alreadyBorrowed {
-            Logger.current.warning("Borrowing refused: the member already has this book")
-            throw .alreadyBorrowed
-        } catch LoanRepositoryError.idempotencyConflict {
-            Logger.current.warning("Borrowing refused: idempotency key reused for another book")
-            throw .idempotencyConflict
-        } catch CatalogClientError.unavailable {
-            Logger.current.warning("Borrowing failed: the catalog is unavailable")
-            throw .catalogUnavailable
-        } catch is CancellationError {
-            throw .unknown
+            throw BorrowBookUseCaseError(code: .alreadyBorrowed)
         } catch {
-            Logger.current.error(
-                "Borrowing failed: unknown error",
-                metadata: [
-                    "bookID": "\(input.bookID)",
-                    "error": "\(error)",
-                ]
-            )
-            throw .unknown
+            throw BorrowBookUseCaseError(code: .internal, cause: error)
         }
     }
 }
 ```
 
-The body reads in the order the requirement states it: refuse what needs no data, look up, then in one transaction write, decide and start what follows, and return. The catches come in this order: `catch let error as XUseCaseError { throw error }` when the `do` throws the use case's own cases; one `catch` per case of a repository's or port's error that the caller acts on (`catch CatalogClientError.unavailable`), logged and mapped to the use case's case; `catch is CancellationError { throw .unknown }`; and a final `catch` that logs an error and throws `.unknown`. They and the rest of the body follow the **code-style** skill's errors and build, then call, and [logging](#logging). The start follows the **temporal** skill's starting a run.
+- The body reads in the order the requirement states it: refuse what needs no data, ask other modules, build the commands, run one transaction, log, return.
+- Its documentation says who does what, what's refused and why, and its database role, or that it acts for the system.
+- Every step is inline. A step that deserves a name is a policy's or a model's method, a port, or another module's use case.
 
-## Authorization
+## Who it acts for
 
-- The caller reaches a use case as `subject: UserIdentity`; a use case reads its user from its parameters alone.
-- **The caller's own.** The use case takes the user it acts for from `subject.userID` and runs on the tenant database, where row-level security confines it as well (the **persistence** skill's row-level security).
-- **Any caller.** A use case any caller with a token may run still takes `subject`, so its signature states the requirement the handler's `requireUser()` enforces.
-- **A role.** Where a role other than administrator may act, such as a librarian, the use case checks `subject.role` before anything else and throws `forbidden`, as an administrators' does. A role held at an organization unwraps it in the same `guard`, as `ListBranchLoans` begins: `guard subject.role == .librarian, let branchID = subject.organizationID else { … }`. It runs on the tenant database when the rows it touches are its tenant's (the **persistence** skill's organization tenants), and on the internal database otherwise.
-- **Administrators.** The use case checks the role before anything else, then runs on the internal database in a service with tenant tables. The gateway's `AdministratorRequestContext` refuses earlier; the use case's check is the rule.
-- **Internal callers.** The use case takes the user it acts for in its input; mutual TLS proved the calling process by its certificate.
-- **The system.** A [system use case](system-use-cases.md) acts for no caller and runs on the worker's database, or on the internal database when a short-lived command runs it (the **executable** skill's commands), whose scope then adopts its scope protocol too.
+| It acts for | `subject` | Checks | Database role |
+|---|---|---|---|
+| Anyone, on what's public (`ListBooks`) | None | None | `<project>_app` |
+| A signed-in user (`ListLoans`) | First parameter | Row-level security narrows to their rows | `<project>_app` |
+| An administrator (`ListAllLoans`) | First parameter | Their role, before anything else | `<project>_app` |
+| Someone signing in (`SignIn`, `RefreshSession`) | None | Their password or token | `<project>_identity` |
+| The system, in a workflow (`DeleteUserLoans`) | None | None | `<project>_service` |
+| The system, for `serve` (`FindUserByID`) | None | None | `<project>_identity` |
+
+- `subject: UserIdentity` is the proved caller, and the only place a use case reads who is asking.
+- An administrator's use case opens with its check:
 
 ```swift
-package func callAsFunction(
-    subject: UserIdentity,
-    input: ListAllLoansUseCaseInput
-) async throws(ListAllLoansUseCaseError) -> KeyedPage<Loan> {
-    guard subject.role == .admin else {
-        Logger.current.warning("Loan list refused: not an administrator")
-        throw .forbidden
-    }
-
-    do {
-        return try await database.withTransaction { scope in
-            try await scope.loanRepository.loans(pageToken: input.pageToken, pageSize: input.pageSize)
-        }
-    } catch is CancellationError {
-        throw .unknown
-    } catch {
-        Logger.current.error("Loan list failed: unknown error", metadata: ["error": "\(error)"])
-        throw .unknown
-    }
+guard subject.role == .admin else {
+    Logger.current.warning("Listing every loan refused: not an administrator")
+    throw ListAllLoansUseCaseError(code: .forbidden)
 }
 ```
+
+- An administrator's version of a system use case checks the role, calls the system one, and logs who did it.
+- For what its user can't read, a use case calls the system use case that answers just that (`FindUserByEmail`).
+- A route calls a person's use case. A system use case is reached from a workflow or from another use case that has checked who asks.
+
+## Errors
+
+- A use case throws its own `XUseCaseError`, with typed throws: a `code` per outcome a caller handles differently, named in the domain's terms, and `.internal` with its `cause` for the rest.
+- Guards that need no data come first, outside the `do`. One `do` then holds the work through its `return`, and its catches rethrow the use case's own error, map the specific ones, and wrap the rest as `.internal`.
+- `.internal` is logged once, where the request or the activity ends, so the use case doesn't log it.
+
+## Transactions
+
+- A transaction holds what must all succeed or all fail: its reads, its decisions, its writes and, last, an effect outside the database that must exist only with them, such as a workflow's start or a provider's write. An effect that fails throws, and every write rolls back, so what a failed commit leaves outside must be harmless.
+- Slow work runs before it: another module's use case, a password's hash, a provider's read.
+- An effect the change can do without, such as a notice, starts after the commit, and a failed start is logged rather than thrown.
+- The transaction outlives nothing: build the commands before it, and return the model from it.
+- A rule over a count locks what it counts first (`lockLoans(userId:)`). A rule a constraint can state, such as one active loan of a book per member, is that constraint, which the repository reports as its error.
+- A change of state is one conditional write that answers the row, or `nil` when the row had already left the state, so a repeat is harmless.
+- To act on a row once, delete it or read it `FOR UPDATE`.
+- A create a client may retry is keyed by something its request already names, such as a checkout's id. Where nothing does, the key is the request's `Idempotency-Key` header, stored unique with its owner.
 
 ## Logging
 
-- What a line may hold is the **observability** skill's logging.
-- Levels: `info` for a completed change, `warning` for a refusal, `error` for `unknown`. Input refused before the `do`, such as an empty idempotency key, and a read, found or not, log nothing.
-- A refusal is logged where it's thrown, inside the transaction's closure included. `info` follows the transaction's return: inside the closure the change can still roll back.
-- Messages are short sentences: `Book borrowed`, `Borrowing refused: no such book`, `Borrowing failed: unknown error`.
-- `error` holds the error's description (the **code-style** skill's errors).
+- `info` says what happened, after the transaction returns. `warning` marks what needs a look, such as someone else on an administrator's use case or a used refresh token presented again.
+- A refusal the caller can see, such as an invalid name, and a read log nothing.
+- What a line may hold is the **observability** skill's.

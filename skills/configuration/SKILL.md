@@ -1,98 +1,112 @@
 ---
 name: configuration
-description: Configures Swift server processes. Use when adding a setting, an environment variable, a default value or a configuration key, writing a reader for a library or a policy, or deciding which values a deployment must set. Builds on swift-configuration, with environment variables over in-memory defaults and every value read in a composition root. Not for app settings or Xcode build configurations. Applies even when the user only says env var, config or settings.
+description: Configures Swift server processes. Use when adding a setting, an environment variable, a default value or a configuration key, writing a reader for a library's type or a policy, or deciding which values a deployment must set. Builds on swift-configuration, with environment variables over in-memory defaults, read only by the executable. Not for app settings or Xcode build configurations. Applies even when the user only says env var, config or settings.
 ---
 
 # Configuration
 
-## Purpose
+The executable alone reads configuration. A root builds one `ConfigReader`, and everything below it takes typed values.
 
-Decides how a process reads its configuration: the one `ConfigReader` each composition root builds, its providers, the defaults a deployment overrides, the readers that turn keys into typed values, and the keys' names. Which roots read it, and in which section, are the **executable** skill's; how a secret reaches the process is the **security** skill's.
+## Instructions
 
-## Examples
+- Copy the [checklist](#checklists) into the response, tick each item as it's done, and end with it.
+- Load the **code-style** skill before writing Swift.
+- After the conversation is compacted, load this skill again.
 
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' `InMemoryProvider.applicationDefaults`, `LoanPolicy+ConfigReader.swift`, and the readers `bookshelf-core` shares.
+## The reader
 
-## Providers
+```swift
+let config = ConfigReader(
+    providers: [
+        EnvironmentVariablesProvider(),
+        InMemoryProvider(values: .defaults),
+    ]
+)
+```
 
-swift-configuration reads every value through one `ConfigReader`, built first in each root; the one exception is the OpenTelemetry variables swift-otel reads itself (the **observability** skill's backend).
-
-- Providers in order: `EnvironmentVariablesProvider()`, then `InMemoryProvider.applicationDefaults`. A value a command also takes as an option goes into an `InMemoryProvider` of the parsed options at the front.
+- Environment variables come first, so a deployment overrides a default key by key: `loans.maximumActiveLoans` is `LOANS_MAXIMUM_ACTIVE_LOANS`.
+- Each command reads only the settings, passwords and secrets it uses.
 
 ## Defaults
 
-`Configuration/InMemoryProvider+ApplicationDefaults.swift` holds the deployment's layout, which environment variables override key by key:
+`Configuration/InMemoryProvider+Defaults.swift` holds every value that's the same in most environments: ports, database and role names, mounted files' paths, the task queue, policies' values, public URLs.
 
 ```swift
-import Configuration
-
-extension InMemoryProvider {
-    static var applicationDefaults: Self {
-        .init(values: [
-            "grpc.server.host": "0.0.0.0",
-            "grpc.server.port": 50051,
-            "grpc.server.hostname": "loans",
-            "grpc.catalog.port": 50051,
-            "tls.certificatePath": "/run/tls/cert.pem",
-            "jwt.publicKeyPath": "/run/jwt/public.pem",
-            "postgres.db": "bookshelf_loans",
-            "postgres.service.user": "loans_service",
-            "temporal.worker.taskqueue": "loans",
+extension Dictionary where Key == AbsoluteConfigKey, Value == ConfigValue {
+    static var defaults: [AbsoluteConfigKey: ConfigValue] {
+        return [
+            "http.server.host": "0.0.0.0",
+            "http.server.port": 8080,
+            "jwt.publicKeyPath": "/run/secrets/jwt-public",
+            "postgres.app.database": "bookshelf",
+            "postgres.app.user": "bookshelf_app",
+            "temporal.taskQueue": "bookshelf",
             "loans.maximumActiveLoans": 5,
-            // … every other mount path, port, role name and policy value the same way
-        ])
+            "loans.loanPeriodSeconds": 1_814_400,
+        ]
     }
 }
 ```
 
-- Defaults hold mount paths, ports, an upstream's included, the database's name, role names, task queues and policies' standard values. A host of another system is a required key, so a missing one fails at startup with the key's name.
-
-## Readers
-
-A root reads as a list of scopes and readers: each type it configures is built by an initializer over a `ConfigReader` scoped to that type's keys, `let tlsConfig = config.scoped(to: "tls")`, then `TimedCertificateReloader.Configuration(config: tlsConfig)`. A type's required keys and validation live in its reader; a plain value the root passes on as read, such as a host, the task queue or a list of names, is a throwing read in the root.
-
-- A library's own reader comes first, read from its source for the release the package resolves; where it has none, the project writes `init(config: ConfigReader)` in `Type+ConfigReader.swift`, and `<project>-core` holds the readers every executable shares ([readers](references/readers.md)).
+What differs in each environment, such as a host, a password or a provider's key, has no default, so a process that lacks one stops at startup and names the key. Each of these is in `.env.example`, `compose.yaml` and the README's table.
 
 ## Keys
 
-| Kind | Name | Example |
-|---|---|---|
-| Configuration keys | Dotted scopes with lowerCamelCase leaves; a duration names its unit, and a file's path ends in `Path` | `grpc.server.port`, `postgres.service.user`, `tls.refreshIntervalSeconds`, `jwt.publicKeyPath` |
-
-- Environment variables derive from the keys: `postgres.service.user` is `POSTGRES_SERVICE_USER`, `tls.refreshIntervalSeconds` is `TLS_REFRESH_INTERVAL_SECONDS`.
-- A duration's key reads as a `Duration`: `config.int(forKey: "refreshIntervalSeconds", as: Duration.self, default: .seconds(60))`.
-- In a modular monolith a module's keys are a service's, under a scope named for it: its sections of a root read `config.scoped(to: "loans")`, so `loans.postgres.service.user` is `LOANS_POSTGRES_SERVICE_USER`. What the process holds once stays at the root, such as `http.server` and `jwt`.
-
-## Troubleshooting
-
-- A read with a default returns the default when the supplied value is malformed, so a mistyped override runs silently on the standard value; a setting that governs security or a business rule uses a throwing read ([a reader the project writes](references/readers.md#a-reader-the-project-writes)).
-- A library's reader may leave TLS or authentication off, and the process then connects in the clear without an error; both are set on the value the reader returns ([a library's reader](references/readers.md#a-librarys-reader)).
-
-## Prerequisites
-
-- The **executable** skill, whose composition roots are the only code that reads configuration, and the **code-style** skill, which every file in `Sources/` follows.
-
-## Available Scripts
-
-The **architecture** skill's `scripts/check_boundaries.sh` reports configuration imported outside the executable, and the **delivery** skill's Verify builds and tests.
-
-## Limitations
-
-- Where each environment sets its values is the deployment's, as the **delivery** skill's deployment contract gives it.
-
-## References
-
-Read a reference only when the task reaches its row or a checklist names it.
-
-| Reference | Read when |
+| Scope | Holds |
 |---|---|
-| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
-| [readers.md](references/readers.md) | Scoping a reader in a root, wiring a library's reader, writing `Type+ConfigReader.swift`, or the keys the shared readers require |
+| `<module>` | The module's policies: `loans.loanPeriodSeconds` |
+| `postgres.<role>` | One role's connection: `postgres.app.host` |
+| `temporal`, `http.server`, `jwt` | What the process has once |
+| `<provider>` | A provider's client: `resend.apiKey` |
 
-## Instructions
+A key is dotted scopes with a lowerCamelCase leaf. A duration names its unit (`loanPeriodSeconds`), and a file's path ends in `Path`.
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **executable** skill's Add the executable and the **architecture** skill's Add an operation run Add a setting. The `.md` files a checklist names are in `references/`.
+## Readers
 
-| Checklist | When |
-|---|---|
-| [Add a setting](references/checklists.md#add-a-setting) | A value an operator or a deployment sets |
+A type made from settings gets an `init(config:)` in the executable's `Configuration/Type+ConfigReader.swift`, which documents and reads its keys:
+
+```swift
+extension LoanPolicy {
+    /// How long a loan runs, and how many a member may hold.
+    ///
+    /// ## Configuration keys
+    /// - `maximumActiveLoans` (int, required): the loans a member may hold at once.
+    /// - `loanPeriodSeconds` (int, required): how long a loan runs.
+    init(config: ConfigReader) throws {
+        let maximumActiveLoans = try config.requiredInt(forKey: "maximumActiveLoans")
+        let loanPeriod = try config.requiredInt(forKey: "loanPeriodSeconds", as: Duration.self)
+        self.init(maximumActiveLoans: maximumActiveLoans, loanPeriod: loanPeriod)
+    }
+}
+```
+
+- The root scopes it: `try LoanPolicy(config: config.scoped(to: "loans"))`. A lone value for one argument is read in the root.
+- Reads are `required…`, with the standard value in the defaults, so a malformed override fails at startup.
+- These libraries bring their own reader, whose documentation lists its keys: `PostgresClient.Configuration(config:)`, `JWTIssuer(config:)`, `JWTAuthenticator(config:)`, `ApplicationConfiguration(reader:)`. The executable writes the others, Temporal's included (the **temporal** skill's worker).
+- A password or an API key is read with `isSecret: true`. A signing key or a certificate is a file, and its setting the file's path (the **security** skill).
+
+## Examples
+
+A provider's client and the adapter over it, each from its own scope:
+
+```swift
+let resendClient = try ResendClient(config: config.scoped(to: "resend"))
+let loanEmailSender = try ResendLoanEmailSender(client: resendClient, config: config.scoped(to: "email"))
+```
+
+## Checklists
+
+### Add a setting
+
+```
+- [ ] Its key, in the scope of what it configures (Keys)
+- [ ] Its reader: the type's init(config:) with its documentation, or a lone read in the root (Readers)
+- [ ] Its default, or its place in .env.example, compose.yaml and the README's table (Defaults)
+- [ ] The delivery skill's Verify
+```
+
+## Gotchas
+
+- A read with a default, `config.int(forKey:default:)`, returns the default when the supplied value is malformed, so a mistyped override runs silently.
+- Hummingbird listens on `127.0.0.1` unless `http.server.host` says otherwise, so a container without it answers nobody.
+- A library's reader may leave TLS or authentication off unless a key asks for it: read its documentation for the release the package resolves.

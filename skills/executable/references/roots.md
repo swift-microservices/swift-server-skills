@@ -1,231 +1,173 @@
 # Roots
 
-The executable's command and the composition roots its subcommands run, section by section. The rules each shows are in `SKILL.md`.
+Bookshelf's command and its three roots, in `Sources/Bookshelf/`.
 
 ## Contents
 - The command
-- A short-lived command
-- Serve's root
-- The worker's root
+- Migrate
+- Serve
+- Worker
 
 ## The command
 
-`Loans.swift`, the `@main` command:
-
 ```swift
-import ArgumentParser
-
 @main
-struct Loans: AsyncParsableCommand {
+struct Bookshelf: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        commandName: "loans",
-        abstract: "The Bookshelf loans service",
+        commandName: "bookshelf",
+        abstract: "Bookshelf's backend",
         subcommands: [
             Serve.self,
             Worker.self,
             Migrate.self,
-            BuildIndexes.self,
         ],
         defaultSubcommand: Serve.self
     )
 }
 ```
 
-## A short-lived command
+`Worker` is a group whose default subcommand is `Run`. Files: `Bookshelf.swift`, `Configuration/`, `Serve/Serve.swift`, `Worker/Worker.swift`, `Worker/Run.swift`, `Migrate/Migrate.swift`.
 
-`Migrate/Migrate.swift`, a short-lived command:
+## Migrate
 
 ```swift
-struct Migrate: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(
-        commandName: "migrate",
-        abstract: "Apply pending database migrations, then exit"
-    )
+func run() async throws {
+    // MARK: - Configuration
+    …
 
-    func run() async throws {
-        // MARK: - Configuration
-        …  // config, as in Serve
+    // MARK: - Logging
+    …  // StreamLogHandler.standardOutput at logLevel, then the logger
 
-        // MARK: - Logging
-        …  // LoggingSystem.bootstrap over StreamLogHandler at logLevel, then the logger
+    try await withLogger(logger) { logger in
+        // MARK: - Infrastructure
+        let postgresConfiguration = try PostgresClient.Configuration(config: config.scoped(to: "postgres.owner"))
 
-        try await withLogger(logger) { _ in
-            // MARK: - Infrastructure
-            let postgresConfig = config.scoped(to: "postgres")
-            let ownerPostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "owner")
+        // MARK: - Composition
+        let migrations = DatabaseMigrations()
+        await migrations.add(contentsOf: UsersMigrations.all())
+        await migrations.add(contentsOf: IdentityMigrations.all())
+        await migrations.add(contentsOf: LoansMigrations.all())
 
-            // MARK: - Composition
-            try await PostgresClient.withClient(configuration: ownerPostgresConfiguration, logger: logger) { client in
-                let migrations = Migrations(client: client, …)
-                try await migrations.apply()
-            }
+        try await PostgresClient.withClient(configuration: postgresConfiguration) { client in
+            try await migrations.apply(client: client, options: .ignoreUnknownMigrations, logger: logger, dryRun: false)
         }
+        logger.info("Migrations applied")
     }
 }
 ```
 
-## Serve's root
+It's the only command that reads the owner's password.
 
-`Serve/Serve.swift`, in sections marked in this order:
+## Serve
 
 ```swift
-struct Serve: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(
-        commandName: "serve",
-        abstract: "Serve the loans gRPC services"
+try await withLogger(logger) { logger in
+    // MARK: - Infrastructure
+    // MARK: Keys
+    let jwtConfig = config.scoped(to: "jwt")
+    let jwtAuthenticator = try await JWTAuthenticator<JWTUserIdentity>(config: jwtConfig)
+    let authenticator = UserIdentityAuthenticator(authenticator: jwtAuthenticator)
+    // The only process that signs tokens, so the only one that reads the private key.
+    let jwtIssuer = try await JWTIssuer<JWTUserIdentity>(config: jwtConfig)
+    let accessTokenIssuer = JWTAccessTokenIssuer(
+        issuer: jwtIssuer,
+        issuerName: try jwtConfig.requiredString(forKey: "issuer")
     )
 
-    func run() async throws {
-        // MARK: - Configuration
-        let config = ConfigReader(providers: [
-            EnvironmentVariablesProvider(),
-            InMemoryProvider.applicationDefaults,
-        ])
+    // MARK: Postgres
+    let appPostgresConfiguration = try PostgresClient.Configuration(config: config.scoped(to: "postgres.app"))
+    let appPostgresClient = PostgresClient(configuration: appPostgresConfiguration, backgroundLogger: logger)
+    …  // identityPostgresClient, the same way
 
-        // MARK: - Observability
-        var otelConfiguration = OTel.Configuration.default
-        otelConfiguration.serviceName = "bookshelf-loans"
-        otelConfiguration.traces.otlpExporter.protocol = .grpc
-        otelConfiguration.metrics.otlpExporter.protocol = .grpc
-        otelConfiguration.logs.otlpExporter.protocol = .grpc
-        let observability = try OTel.bootstrap(configuration: otelConfiguration)
-        let logger = Logger(label: "bookshelf-loans")
+    // MARK: Temporal
+    …  // temporalClient and temporalTaskQueue, as the temporal skill's worker reference builds them
 
-        try await withLogger(logger) { _ in
-            // MARK: - Infrastructure
-            let tlsConfig = config.scoped(to: "tls")
-            var certificateReloaderConfiguration = try TimedCertificateReloader.Configuration(config: tlsConfig)
-            certificateReloaderConfiguration.logger = logger
-            certificateReloaderConfiguration.onCertificateLoadFailed = { … }  // logs a warning
-            let certificateReloader = try TimedCertificateReloader.makeReloaderValidatingSources(
-                configuration: certificateReloaderConfiguration
-            )
-            let clientSecurity: HTTP2ClientTransport.Posix.TransportSecurity = try .mTLS(
-                config: tlsConfig,
-                certificateReloader: certificateReloader
-            )
+    // MARK: - Composition
+    // MARK: Users
+    let usersDatabase = UserIdentityPostgresDatabase<PostgresUsersScope>(client: appPostgresClient)
+    // Finding an account is for signing in, and for other use cases' rules; no route reaches it.
+    let signInUsersDatabase = PostgresDatabase<PostgresUsersScope>(client: identityPostgresClient)
+    let findUserByIDUseCase = FindUserByIDUseCase(database: signInUsersDatabase)
 
-            let postgresConfig = config.scoped(to: "postgres")
-            let servicePostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "service")
-            let postgresClient = PostgresClient(configuration: servicePostgresConfiguration, backgroundLogger: logger)
-            …  // internalPostgresClient the same way, for the role "internal"
+    // MARK: Catalog
+    let catalogDatabase = UserIdentityPostgresDatabase<PostgresCatalogScope>(client: appPostgresClient)
+    let getBookUseCase = GetBookUseCase(database: catalogDatabase)
 
-            let catalogConfig = config.scoped(to: "grpc.catalog")
-            let catalogTransport = …  // HTTP2ClientTransport.Posix at catalogConfig's host and port, over clientSecurity, balancing .roundRobin
-            let catalogGRPCClient = …  // GRPCClient over catalogTransport, ClientOTelTracingInterceptor first
+    // MARK: Loans
+    let loansDatabase = UserIdentityPostgresDatabase<PostgresLoansScope>(client: appPostgresClient)
+    let loanPolicy = try LoanPolicy(config: config.scoped(to: "loans"))
+    let loansController = LoansController(
+        borrowBookUseCase: BorrowBookUseCase(
+            database: loansDatabase,
+            getBookUseCase: getBookUseCase,
+            temporalClient: temporalClient,
+            taskQueue: temporalTaskQueue,
+            loanPolicy: loanPolicy
+        ),
+        listLoansUseCase: ListLoansUseCase(database: loansDatabase),
+        listAllLoansUseCase: ListAllLoansUseCase(database: loansDatabase)
+    )
 
-            let jwtConfig = config.scoped(to: "jwt")
-            let authenticator = try await JWTAuthenticator<UserIdentity>(config: jwtConfig)
-
-            let temporalConfig = config.scoped(to: "temporal")
-            let temporalClientConfiguration = try TemporalClient.Configuration(configReader: temporalConfig)
-            let temporalClient = …  // at temporal.host and temporal.port, secured as the plan's answer sets
-
-            // MARK: - Composition
-            // The caller's own loans run on the tenant database, where the policy confines each
-            // transaction to the caller; administrators' reads, which bind no caller, run on the
-            // internal one.
-            let database = PostgresDatabase<PostgresLoansScope>(client: postgresClient, logger: logger)
-            let internalDatabase = PostgresDatabase<PostgresLoansInternalScope>(
-                client: internalPostgresClient,
-                logger: logger
-            )
-            let catalogClient = GRPCCatalogClient(client: catalogGRPCClient)
-            let taskQueue = try temporalConfig.requiredString(forKey: "worker.taskqueue")
-            let loansConfig = config.scoped(to: "loans")
-            let policy = try LoanPolicy(config: loansConfig)
-
-            let borrowBookUseCase = BorrowBookUseCase(
-                database: database,
-                catalogClient: catalogClient,
-                temporalClient: temporalClient,
-                taskQueue: taskQueue,
-                policy: policy
-            )
-            let listAllLoansUseCase = ListAllLoansUseCase(database: internalDatabase)
-            …  // every other use case the same way, on its audience's database
-            let loanService = …  // LoanService over every use case above, by name
-
-            // MARK: - gRPC
-            let serverConfig = config.scoped(to: "grpc.server")
-            let serverTransport = …  // HTTP2ServerTransport.Posix at serverConfig's host and port, mTLS over certificateReloader
-            let serverHostname = try serverConfig.requiredString(forKey: "hostname")
-            let serverTracing = ServerOTelTracingInterceptor(serverHostname: serverHostname, networkTransportMethod: "tcp")
-            let bearerAuthentication = BearerAuthenticationInterceptor(authenticator: authenticator)
-            let userSettings = UserSettingsInterceptor()
-            let server = GRPCServer(
-                transport: serverTransport,
-                services: [loanService],
-                interceptorPipeline: [
-                    .apply(serverTracing, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
-                    .apply(bearerAuthentication, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
-                    .apply(userSettings, to: .services([Bookshelf_Loans_V1_LoanService.descriptor])),
-                ]
-            )
-
-            // MARK: - Lifecycle
-            let serviceGroup = ServiceGroup(
-                services: [
-                    observability,
-                    certificateReloader,
-                    postgresClient,
-                    internalPostgresClient,
-                    catalogGRPCClient,
-                    temporalClient,
-                    server,
-                ],
-                gracefulShutdownSignals: [.sigterm, .sigint],
-                logger: logger
-            )
-            try await serviceGroup.run()
-        }
+    // MARK: - Router
+    let router = Router(context: BasicRequestContext.self)
+    router.addMiddleware {
+        CORSMiddleware(…)
+        TracingMiddleware()
+        MetricsMiddleware()
+        ErrorMiddleware()
+        LogRequestsMiddleware(.info)
     }
+    let api = API(
+        authenticator: authenticator,
+        healthController: HealthController(),
+        loansController: loansController,
+        …
+    )
+    api.addRoutes(to: router)
+
+    // MARK: - Hummingbird
+    let applicationConfiguration = ApplicationConfiguration(reader: config.scoped(to: "http.server"))
+    let application = Application(router: router, configuration: applicationConfiguration, logger: logger)
+
+    // MARK: - Lifecycle
+    …
 }
 ```
 
-## The worker's root
-
-`Worker/Run.swift` follows the same sections, with the worker's own infrastructure:
+## Worker
 
 ```swift
 // MARK: - Infrastructure
-…  // tls, temporal, and each upstream's transport and traced GRPCClient, built here as in Serve
-let workerPostgresConfiguration = try PostgresClient.Configuration(config: postgresConfig, role: "worker")
-let workerPostgresClient = PostgresClient(configuration: workerPostgresConfiguration, backgroundLogger: logger)
+// MARK: Postgres
+let servicePostgresConfiguration = try PostgresClient.Configuration(config: config.scoped(to: "postgres.service"))
+let servicePostgresClient = PostgresClient(configuration: servicePostgresConfiguration, backgroundLogger: logger)
 
 // MARK: - Composition
-let workerDatabase = PostgresDatabase<PostgresLoansWorkerScope>(client: workerPostgresClient, logger: logger)
-let markLoanOverdueUseCase = MarkLoanOverdueUseCase(database: workerDatabase)
-let identityClient = GRPCIdentityClient(client: identityGRPCClient)
-let catalogClient = GRPCCatalogClient(client: catalogGRPCClient)
-let noticeSender = ResendNoticeSender(…)
+// MARK: Loans
+let usersDatabase = PostgresDatabase<PostgresUsersScope>(client: servicePostgresClient)
+let catalogDatabase = PostgresDatabase<PostgresCatalogScope>(client: servicePostgresClient)
+let loansDatabase = PostgresDatabase<PostgresLoansScope>(client: servicePostgresClient)
 let loanActivities = LoanActivities(
-    markLoanOverdueUseCase: markLoanOverdueUseCase,
-    identityClient: identityClient,
-    catalogClient: catalogClient,
-    noticeSender: noticeSender
+    database: loansDatabase,
+    getBookUseCase: GetBookUseCase(database: catalogDatabase),
+    findUserByIDUseCase: FindUserByIDUseCase(database: usersDatabase),
+    emailSender: try ResendLoanEmailSender(client: resendClient, config: config.scoped(to: "email"))
+)
+
+// MARK: Workflows
+let identityDatabase = PostgresDatabase<PostgresIdentityScope>(client: servicePostgresClient)
+let accountDeletionActivities = AccountDeletionActivities(
+    deleteCredentialsUseCase: DeleteCredentialsUseCase(database: identityDatabase),
+    deleteUserLoansUseCase: DeleteUserLoansUseCase(database: loansDatabase),
+    deleteUserUseCase: DeleteUserUseCase(database: usersDatabase),
+    emailSender: …
 )
 
 // MARK: - Worker
-var workerConfiguration = try TemporalWorker.Configuration(configReader: temporalConfig)
-workerConfiguration.gracefulShutdownPeriod = try temporalConfig.requiredInt(
-    forKey: "worker.gracefulShutdownPeriodSeconds",
-    as: Duration.self
-)
-let worker = try TemporalWorker(
-    configuration: workerConfiguration,
-    target: .dns(host: temporalHost, port: temporalPort),
-    transportSecurity: temporalSecurity,
-    activityContainers: loanActivities,
-    workflows: [LoanWorkflow.self]
-)
+…  // the TemporalWorker over both containers, as the temporal skill's worker reference gives it
 
-// MARK: - Lifecycle
-// observability, certificateReloader, workerPostgresClient, identityGRPCClient, catalogGRPCClient, worker
+// MARK: - Schedules
+…
 ```
 
-- The root builds each activity container from system use cases and port implementations, here XGRPC's and the provider target's, and registers the workflows.
-- It sets `gracefulShutdownPeriod` as the **temporal** skill's worker requires.
-- It applies the service's schedules before running its `ServiceGroup` (the **temporal** skill's recurring work).
-- A service with events adds their section, and builds the Temporal worker when it has workflows (the **events** skill's worker).
-- The worker's Infrastructure builds the certificate reloaders and the clients its worker, relay, consumers and activities use.
+The worker reads no signing key and no HTTP settings.

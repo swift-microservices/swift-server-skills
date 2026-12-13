@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: triggers-security
+expected_outcome: |
+  The security skill loads without being named.
+context:
+  scaffold_script: place-files.sh

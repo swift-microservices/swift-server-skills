@@ -1,56 +1,103 @@
 ---
 name: hummingbird
-description: Builds Hummingbird HTTP APIs for Swift servers. Use when adding or changing a route, an OpenAPI operation, a request context or tier, a controller, problem-details errors or a breaking change to the API. Builds on swift-openapi-generator, as the gateway in front of gRPC services. Not for iOS or macOS app networking. Applies even when the user only says endpoint or REST.
+description: Builds Hummingbird HTTP APIs for Swift servers. Use when adding or changing a route, an OpenAPI operation, a request context, a controller, a middleware, a paged list, problem-details errors or a breaking change to the API. Builds on swift-openapi-generator for the schema types, with controllers over each module's use case protocols. Not for iOS or macOS app networking. Applies even when the user only says endpoint or REST.
 ---
 
 # Hummingbird
 
-## Purpose
-
-Decides the public HTTP API, on Hummingbird: the gateway's package, its OpenAPI document and generated types, request contexts and tiers, the router, controllers, conversions, errors, versions, upstream clients and the edge, and the same API inside a modular monolith. Which services sit behind it and what they own are the **architecture** skill's.
-
-## Examples
-
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: `BookshelfAPI`, `LoanController`, the request contexts and `ErrorMiddleware` in `GatewayHTTP`.
-
-## Naming
-
-| Kind | Name | Example |
-|---|---|---|
-| Gateway | Target `GatewayHTTP`, and in microservices the executable `Gateway`; router builder `<Project>API`; `<Resource>Controller` per resource; `IdentityRequestContext`, `AdministratorRequestContext` | `BookshelfAPI`, `LoanController` |
-
-## Troubleshooting
-
-- A route whose bearer token isn't an access token, such as a refresh token, sits in the no-caller tier, since the bearer middleware refuses a token it can't verify ([request contexts and tiers](references/gateway.md#request-contexts-and-tiers)).
-
-## Prerequisites
-
-- The **architecture** skill, whose packages and stack this skill builds on; the **executable** skill, whose command and root sections the gateway's root follows; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
-
-## Available Scripts
-
-None of its own: the **delivery** skill's Verify, with the **architecture** skill's `scripts/check_boundaries.sh`, checks what this skill's code must pass.
-
-## Limitations
-
-- Client SDKs and frontends are outside this skill, as the **architecture** skill's out of scope lists.
-
-## References
-
-Read a reference only when the task reaches its row or a checklist names it.
-
-| Reference | Read when |
-|---|---|
-| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
-| [gateway.md](references/gateway.md) | A route or its breaking change, a request context, controller or error mapping |
-| [transport.md](references/transport.md) | The gateway's upstream clients, the edge in front of it, CORS |
-| [monolith.md](references/monolith.md) | The HTTP API of a modular monolith, over in-process gRPC or direct calls |
+`Gateway` is the HTTP API: one target, over every module's `XCore`, which the executable serves. It turns a request into a use case's input and the answer into a response, and decides nothing.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **architecture** skill's Add a service and Add an operation run Add a route, as does a route added on its own. The `.md` files a checklist names are in `references/`.
+- Copy the [checklist](#checklists) into the response, tick each item as it's done, and end with it.
+- Load the **code-style** skill before writing Swift, and the **architecture** skill when the use case behind the route is new.
+- After the conversation is compacted, load this skill again.
 
-| Checklist | When |
+## The target
+
+```
+Sources/Gateway/
+├── openapi.yaml, openapi-generator-config.yaml
+├── API.swift                       the routes, by who may reach them
+├── Contexts/                       IdentityRequestContext, UserRequestContext, AdministratorRequestContext
+├── Controllers/                    one per resource: LoansController.swift
+├── Middlewares/                    ErrorMiddleware.swift, UserIdentityMiddleware.swift
+└── Schemas/
+    ├── Requests/                   BorrowBookRequest+Core.swift, Parameters+Paging.swift
+    └── Responses/                  LoanResponse+Core.swift, PaginatedResponse.swift, Problem.swift
+```
+
+## Who may reach a route
+
+Reaching a handler through its context is the proof of who is asking:
+
+| Audience | Context | A request without it |
+|---|---|---|
+| Anyone | `BasicRequestContext` | |
+| A signed-in user | `UserRequestContext`, whose `identity` isn't optional | `401` |
+| An administrator | `AdministratorRequestContext`, its child | `403` |
+
+A controller registers each audience's routes apart: `addPublicRoutes(to:)`, `addUserRoutes(to:)` and `addAdministratorRoutes(to:)`. The use case checks the role again, since it holds the rule.
+
+## Routes
+
+- Paths name resources, and methods do plain reads and writes: `GET /loans`, `PATCH /account`. Any other step is a `POST` to a verb under the resource: `POST /loans/{id}/return`, and `POST /x` then `POST /x/confirm` for an emailed flow.
+- Administrators' routes are `/admin/<resource>`. Filters are query parameters.
+- Everything clients call is under `/v1`. `GET /health` is outside it.
+- A list is paged by number, 50 items by default and 100 at most.
+
+## Examples
+
+A handler decodes, binds `input`, then in one `do` calls the use case and converts. Its `catch` switches over every code:
+
+```swift
+private func borrowBook(
+    request: Request,
+    context: UserRequestContext
+) async throws -> EditedResponse<Components.Schemas.LoanResponse> {
+    let body = try await request.decode(as: Components.Schemas.BorrowBookRequest.self, context: context)
+    let input = try BorrowBookUseCaseInput(body)
+    do {
+        let loan = try await borrowBookUseCase(subject: context.identity, input: input)
+        let response = Components.Schemas.LoanResponse(loan)
+        return EditedResponse(status: .created, response: response)
+    } catch {
+        switch error.code {
+        case .bookNotFound:
+            throw HTTPError(.notFound, message: "No book has this id.")
+        case .loanLimitReached:
+            throw HTTPError(.conflict, message: "You have as many loans as you may hold.")
+        case .alreadyBorrowed:
+            throw HTTPError(.conflict, message: "You already have this book on loan.")
+        case .internal:
+            throw error
+        }
+    }
+}
+```
+
+## Checklists
+
+### Add a route
+
+```
+- [ ] openapi.yaml: the operation, its schemas and its security (api.md#the-openapi-document)
+- [ ] The controller: its route in its audience's method, and the handler (api.md#controllers)
+- [ ] The conversions, in Schemas/ (api.md#conversions)
+- [ ] API.swift, for a new controller, and the executable's root that builds it (api.md#the-routes)
+- [ ] A change to a released route only as api.md#changing-a-released-route allows
+- [ ] Tests: each status, over stubbed use cases (the testing skill)
+- [ ] The delivery skill's Verify
+```
+
+## Gotchas
+
+- A route whose bearer is a refresh token is public: the bearer middleware refuses any token it can't verify.
+- A webhook's signature covers the raw body, so its handler reads the body before anything decodes it.
+- A browser reads `Access-Control-Expose-Headers` from the response itself, so a paged response sets it; `CORSMiddleware` sends it on the preflight alone.
+
+## References
+
+| Reference | Read when |
 |---|---|
-| [Add the gateway](references/checklists.md#add-the-gateway) | The public HTTP API |
-| [Add a route](references/checklists.md#add-a-route) | A route and its OpenAPI operation, or a change to one |
+| [api.md](references/api.md) | The OpenAPI document, contexts, controllers, conversions, errors, middleware, a breaking change |

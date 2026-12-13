@@ -3,12 +3,4 @@
 # waive its findings. Each rule matches one phrase in one file; a new phrase or file is reviewed
 # before a rule joins.
 version: 2
-rules:
-  - id: "PE3"
-    path: "SKILL.md"
-    message: "access token"
-    reason: "Reviewed: names the JWTs Identity issues, not a credential file."
-  - id: "AR2"
-    path: "references/stack.md"
-    message: "don't warn"
-    reason: "Reviewed: generated Swift imports that raise no compiler warnings."
+rules: []
