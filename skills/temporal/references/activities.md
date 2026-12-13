@@ -1,169 +1,108 @@
 # Activities
 
-The steps a workflow runs on the worker: an activity container and what it holds, an activity's inputs and outputs, how it maps errors and which ones Temporal retries, its named options, heartbeats and cancellation, and why each runs safely twice.
+The steps a workflow runs: their container, inputs, errors, retries and idempotency.
 
 ## Contents
-- An activity container
+- The container
+- Reaching data
 - Inputs and outputs
 - Errors and retries
-- Activity options
-- Heartbeats and cancellation
-- Running twice
+- Safe to repeat
+- Long activities
 
-## An activity container
+## The container
 
-An activity container is an inbound adapter in Core, the worker's counterpart to a gRPC service. Each workflow has one, and an activity several workflows share gets a small container of its own in `Workflows/`.
+A workflow has one `@ActivityContainer`, which holds its ports and the use cases it calls:
 
 ```swift
+package import CatalogCore
 package import Temporal
-…  // FoundationEssentials, imported as the code-style skill's Foundation section shows
+package import UsersCore
+…  // Foundation, as the code-style skill gives it
 
-/// The loan workflow's side effects, each over a use case or a port.
+/// The activities `LoanWorkflow` runs.
 @ActivityContainer
 package struct LoanActivities {
-    private let markLoanOverdueUseCase: any MarkLoanOverdueUseCaseProtocol
-    private let identityClient: any IdentityClient
-    private let catalogClient: any CatalogClient
-    private let noticeSender: any NoticeSender
-
-    package init(…) {
-        …
-    }
-
-    // MARK: - Mark the loan overdue
-
     package struct MarkOverdueInput: Codable, Sendable {
-        package let loanID: UUID
+        package let loanId: UUID
 
-        package init(loanID: UUID) { … }
+        package init(loanId: UUID) { … }
     }
 
-    package enum MarkOverdueOutput: Codable, Equatable, Sendable {
-        case notDue(until: Date)
+    /// What became of the loan: still out and now overdue, extended to a later date, or returned.
+    package enum MarkOverdueOutput: Codable, Sendable {
         case overdue
+        case extended(dueDate: Date)
         case returned
     }
 
-    /// Reports the loan as the use case left it: one extended in the meantime isn't due yet,
-    /// and one returned stays returned.
+    private let database: any LoanDatabase
+    private let getBookUseCase: any GetBookUseCaseProtocol
+    private let findUserByIDUseCase: any FindUserByIDUseCaseProtocol
+    private let emailSender: any LoanEmailSender
+
+    package init(…) { … }
+
+    /// Marks the loan overdue, unless it was returned or extended first.
     @Activity
-    package func markOverdue(input: MarkOverdueInput) async throws -> MarkOverdueOutput {
-        do {
-            let markLoanOverdueInput = MarkLoanOverdueUseCaseInput(loanID: input.loanID)
-            let loan = try await markLoanOverdueUseCase(input: markLoanOverdueInput)
-            switch loan.status {
-            case .active:
-                return .notDue(until: loan.dueDate)
-            case .overdue:
-                return .overdue
-            case .returned:
-                return .returned
-            }
-        } catch {
-            switch error {
-            case .loanNotFound:
-                throw ApplicationError(message: "The loan does not exist.", type: "LoanNotFound", isNonRetryable: true)
-            case .unknown:
-                throw error
-            }
-        }
-    }
+    package func markOverdue(input: MarkOverdueInput) async throws -> MarkOverdueOutput { … }
+
+    /// Tells the member, at the address they have now.
+    @Activity
+    package func sendOverdueNotice(input: SendOverdueNoticeInput) async throws { … }
 }
 ```
 
-- A container holds only use case protocols (`any MarkLoanOverdueUseCaseProtocol`) and port protocols (`any CatalogClient`), and maps their errors.
-- An activity runs a system use case (the **architecture** skill's system use cases) when the step reads or writes this service's data, on the worker's database, and calls a port directly when the step is one effect another system owns.
-- The use case decides, and the activity returns what it decided, since the workflow's next step depends on that answer.
-- Activities are registered by name, the method's name capitalized (`MarkOverdue`), and every one is a regular activity, run through the task queue.
+## Reaching data
+
+- A module's own workflow reaches its repositories through a database port in the workflow's `Ports/`, which `XPostgres` adopts for its scope:
+
+  ```swift
+  package protocol LoanDatabase: Database where Scope: LoanActivitiesScope {}
+
+  // LoansPostgres
+  extension PersistencePostgres.PostgresDatabase: LoanDatabase where Scope == PostgresLoansScope {}
+  ```
+
+- Another module, and every module in a workflow of `Workflows`, is reached through its use case protocol.
+- An activity that calls a use case builds its input, calls it and maps the answer; the rule stays in the use case.
 
 ## Inputs and outputs
 
-- An activity's input is a small struct nested in the container (`MarkOverdueInput`), holding ids and values; the activity builds what the use case or port takes.
-- It returns a primitive or a small nested output holding only what the workflow reads (`MarkOverdueOutput`).
-- It reads what a step needs on every attempt, so the workflow's history holds no copy:
-
-```swift
-/// Reads the member and the book on every attempt, so the workflow's history holds neither.
-@Activity
-package func sendOverdueNotice(input: SendOverdueNoticeInput) async throws {
-    let member = …  // from identityClient, on every attempt; a missing member is a non-retryable ApplicationError
-    let book = …  // from catalogClient, the same way
-
-    let idempotencyKey = "loans-overdue-notice-\(input.loanID.uuidString.lowercased())"
-    try await noticeSender.sendOverdueNotice(member: member, book: book, idempotencyKey: idempotencyKey)
-}
-```
+- Each activity declares its own `Codable` input, and an output named for what it is, so a module's models change without changing Temporal's history.
+- An input is ids and small values. What a step needs to know about a person it reads on each attempt, where the row will still exist; a deleted account's address is in the input.
 
 ## Errors and retries
 
-An activity maps its use case's error as a handler does (the **code-style** skill's errors), and a port's in a `catch` that names its type. Whether a retry can change a case decides what it becomes, and so whether Temporal tries again:
-
-| The step failed because | Temporal | The activity throws |
-|---|---|---|
-| A network error, a timeout, a rate limit, or a provider or service briefly unavailable | Retries, with backoff | The error, unchanged |
-| The input is invalid, a rule refuses it, a remote refuses it as a case of the port's error, the resource is missing, or credentials are refused | Stops | `ApplicationError(message:type:isNonRetryable: true)`, its `type` naming the case |
-
-## Activity options
-
-Named once per target, in `ActivityOptions+X.swift` in the folder of the first workflow that needs them, and used by name in every workflow of the target:
+The options are statics in `ActivityOptions+<Module>.swift`:
 
 ```swift
 extension ActivityOptions {
-    /// A write to this service's database: retried with backoff until it lands.
+    /// A step over the module's database: retried with backoff until it lands.
     static let database = ActivityOptions(
         startToCloseTimeout: .seconds(30),
         retryPolicy: RetryPolicy(initialInterval: .seconds(1), backoffCoefficient: 2, maximumInterval: .seconds(60))
     )
 
-    /// A message to a member: a few attempts, then the step fails.
-    static let notification = ActivityOptions(
+    /// An email: retried for a few minutes, then the run fails.
+    static let email = ActivityOptions(
         startToCloseTimeout: .seconds(30),
-        retryPolicy: RetryPolicy(
-            initialInterval: .seconds(1),
-            backoffCoefficient: 2,
-            maximumInterval: .seconds(30),
-            maximumAttempts: 5
-        )
-    )
-
-    /// A pass over many rows: a heartbeat every page, so a stuck or cancelled pass is noticed within a minute.
-    static let batch = ActivityOptions(
-        startToCloseTimeout: .seconds(1_800),
-        heartbeatTimeout: .seconds(60),
-        retryPolicy: RetryPolicy(initialInterval: .seconds(1), backoffCoefficient: 2, maximumInterval: .seconds(60))
+        retryPolicy: RetryPolicy(initialInterval: .seconds(1), backoffCoefficient: 2, maximumInterval: .seconds(60), maximumAttempts: 10)
     )
 }
 ```
 
-- A write to the service's own data retries until it lands. Only an effect that loses its worth when late, such as a notice, and a step a caller waits on inside an update, take `maximumAttempts`.
-- An activity that heartbeats takes a `heartbeatTimeout` ([heartbeats and cancellation](#heartbeats-and-cancellation)).
+- An error the activity doesn't decide on passes through unchanged: Temporal logs it and retries.
+- What can't succeed again, such as an address another account took, the activity catches as the repository's or the use case's error, and throws as `ApplicationError(message:isNonRetryable: true)`.
+- An outcome the process expects, such as a customer who is no user's, is the activity's answer rather than an error.
 
-## Heartbeats and cancellation
+## Safe to repeat
 
-An activity that runs longer than a few seconds heartbeats as it goes, with where it got to as the heartbeat's details, which the next attempt resumes from. `sendDueReminders` reminds members of the loans due tomorrow, a page at a time:
+An activity can run again after a timeout or a deploy:
 
-```swift
-/// Reminds the members of every loan due on the day, a page at a time, resuming after the last
-/// page an earlier attempt finished.
-@Activity
-package func sendDueReminders(input: SendDueRemindersInput) async throws {
-    let activityContext = ActivityExecutionContext.current
-    var lastLoanID = try await activityContext?.info.heartbeatDetails(as: UUID.self)
-    repeat {
-        try Task.checkCancellation()
-        let pageInput = SendDueRemindersUseCaseInput(dueOn: input.dueOn, after: lastLoanID)
-        lastLoanID = try await sendDueRemindersUseCase(input: pageInput)  // its errors mapped as markOverdue's are
-        activityContext?.heartbeat(details: lastLoanID)
-    } while lastLoanID != nil
-}
-```
+- A write is conditional, an upsert, or keyed by its source.
+- An email carries an idempotency key, `<kind>/<id>`, which its port hands to the provider: the run's id, or the id of the one event it reports, such as a checkout. An email a person asks for again within a run has none.
 
-- `Task.checkCancellation()` before each page ends an activity whose heartbeat found it cancelled.
-- The heartbeat's details hold a key, since they're a payload like any other.
+## Long activities
 
-## Running twice
-
-An activity can run more than once, after a timeout or a worker's restart, so each one is safe to run twice:
-
-- Writes are conditional or keyed, so a second run finds the work done and reports it.
-- External effects carry an idempotency key derived from the workflow's subject (`loans-overdue-notice-<loan id>`). When one subject gets the effect more than once, such as a member's successive reset codes, the key adds the effect's own stored id: a value every retry repeats, safe to send and log.
+An activity that runs for more than a few seconds heartbeats after each page of work with where it got to, reads that back with `heartbeatDetails(as:)` on its next attempt, and checks `Task.checkCancellation()` between pages. Its options set a `heartbeatTimeout`.

@@ -1,209 +1,127 @@
 #!/usr/bin/env bash
 #
-# Checks what SPM can't about a package's boundaries. Run it from a service's root, from
-# the gateway's with Gateway as <X>, or from a modular monolith's with the project as <X>,
-# which checks every module:
+# Checks the boundaries between a modular monolith's modules that Package.swift can't state.
+# Run it from the package's root with the project's name, the executable target's:
 #
-#     check_boundaries.sh <X> <Project>
-#     check_boundaries.sh Loans Bookshelf
-#     check_boundaries.sh Gateway Bookshelf
-#     check_boundaries.sh Bookshelf Bookshelf
+#     check_boundaries.sh <Project>
+#     check_boundaries.sh Bookshelf
 #
 # Prints each violation under the rule it breaks, and exits 1 if there is any.
 
 set -u
 
-if [ "$#" -ne 2 ]; then
-    echo "usage: check_boundaries.sh <X> <Project>" >&2
+if [ "$#" -ne 1 ]; then
+    echo "usage: check_boundaries.sh <Project>" >&2
     exit 2
 fi
 
-if [ ! -d Sources ] || [ ! -f Package.swift ]; then
-    echo "check_boundaries.sh runs from a package's root, beside Package.swift and Sources/" >&2
+project=$1
+if [ ! -f Package.swift ] || [ ! -d "Sources/$project" ]; then
+    echo "check_boundaries.sh runs from the package's root, where Sources/$project is the executable" >&2
     exit 2
 fi
 
-project=$2
-# An import in any spelling: indented, attributed, with an access level or a declaration's kind.
-import_prefix='^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))? +)*((public|package|internal|fileprivate|private) +)?import( +(struct|class|enum|protocol|typealias|actor|func|var|let))?'
-# What follows the module's name: a member, a comment or the line's end.
-import_end='([.[:space:]]|$)'
-temporal_import="${import_prefix} +Temporal${import_end}"
 . "$(dirname "$0")/common.sh"
 
-# A modular monolith's modules: each XCore names one, and GatewayHTTP is Gateway's.
-modules() {
-    for directory in Sources/*Core; do
-        [ -d "$directory" ] || continue
-        name=${directory#Sources/}
-        echo "${name%Core}"
+# An import in any spelling: attributed, with an access level or a declaration's kind.
+import_prefix='^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))? +)*((public|package|internal|fileprivate|private) +)?import( +(struct|class|enum|protocol|typealias|actor|func|var|let))?'
+import_end='([.[:space:]]|$)'
+
+# Every target but the project's own, and the modules: each XCore names one.
+targets=$(for directory in Sources/*/; do basename "$directory"; done | grep -v "^${project}")
+modules=$(echo "$targets" | grep 'Core$' | sed 's/Core$//')
+cores=$(echo "$targets" | grep 'Core$' | tr '\n' '|' | sed 's/|$//')
+all_targets=$(echo "$targets" | tr '\n' '|' | sed 's/|$//')
+
+# module_of <target>: the longest module name the target starts with.
+module_of() {
+    owner=""
+    for module in $modules; do
+        case "$1" in
+        "$module"*) [ "${#module}" -gt "${#owner}" ] && owner=$module ;;
+        esac
     done
-    if [ -d Sources/GatewayHTTP ]; then
-        echo Gateway
-    fi
+    echo "$owner"
 }
 
-# targets_of <module>: the module's targets in a monolith, each owned by the longest module
-# name it starts with. The project's shared targets and the contracts belong to no module.
-targets_of() {
-    for directory in Sources/*/; do
-        directory=${directory%/}
-        name=${directory#Sources/}
-        case "$name" in
-        "$project"* | *Protos) continue ;;
-        esac
-        owner=""
-        for module in $all_modules; do
-            case "$name" in
-            "$module"*) [ "${#module}" -gt "${#owner}" ] && owner=$module ;;
-            esac
-        done
-        if [ "$owner" = "$1" ]; then
-            echo "$directory"
-        fi
-    done
+# imports <target> <names> <allowed>: the target's imports of the names that aren't allowed.
+imports() {
+    grep -rnE --include='*.swift' "${import_prefix} +($2)${import_end}" "Sources/$1" 2>/dev/null |
+        grep -vE "import( +[a-z]+)? +($3)${import_end}"
 }
 
 # Lives in a function because macOS's bash 3.2 can't parse a case inside $(…).
-own_module_imports() {
-    for target in $scope; do
-        [ -d "$target" ] || continue
-        target=${target%/}
-        name=${target#Sources/}
-        if [ "$monolith" -eq 1 ]; then
-            case "$name" in
-            "${service}Core") allowed='[A-Za-z0-9]+Protos' ;;
-            "$grpc") allowed="${service}Core|[A-Za-z0-9]+Protos" ;;
-            "${service}Clients") allowed='[A-Za-z0-9]+Core' ;;
-            GatewayHTTP) allowed=$gateway_imports ;;
-            *) allowed="${service}Core" ;;
-            esac
-        else
-            case "$name" in
-            "$service") continue ;;
-            "${service}Core") allowed="${service}Protos" ;;
-            "$grpc") allowed="${service}Core|${service}Protos" ;;
-            *) allowed="${service}Core" ;;
-            esac
-        fi
-        grep -rnE "${import_prefix} +(${own_modules})${import_end}" "$target" 2>/dev/null |
-            grep -vE "import( +[a-z]+)? +(${allowed})${import_end}"
+sibling_imports() {
+    for target in $targets; do
+        module=$(module_of "$target")
+        case "$target" in
+        *Core) allowed="$target" ;;
+        Gateway | "$module") allowed="${cores}|${target}" ;;
+        *) allowed="${cores}|${module:-$target}" ;;
+        esac
+        imports "$target" "$all_targets" "$allowed"
     done
 }
 
-# check_targets <X> <directories>: the rules of one service's or one module's targets.
-check_targets() {
-    service=$1
-    shift
-    scope="$*"
-    core="Sources/${service}Core"
-    grpc="${service}GRPC"
+report "A target reaches another module only through its XCore, and an XCore reaches none" "$(sibling_imports)"
 
-    report "Temporal stays out of the adapter targets" "$(
-        grep -rlE "$temporal_import" $scope 2>/dev/null | grep -vE "^(${core}|${executable})/"
-    )"
-
-    report "Only the executable builds a Temporal client or worker" "$(
-        grep -rnE '(^|[^A-Za-z])(TemporalClient(\.connect)?|TemporalWorker)\(' $scope 2>/dev/null | grep -v "^${executable}/"
-    )"
-
-    report "An activity container stores only use case and port protocols" "$(
-        grep -rnE --include='*Activities.swift' '^    (private |package )?(let|var) [A-Za-z]+:' "$core/Workflows" 2>/dev/null |
-            grep -E ': ([A-Z]|any [A-Za-z]*(Repository|Database|Scope)$)'
-    )"
-
-    report "Activities call system use cases only, so nothing in Workflows/ names a caller" "$(
-        grep -rnE 'subject:|UserIdentity' "$core/Workflows" 2>/dev/null
-    )"
-
-    report "Ports/ declares only protocols and their error enums" "$(
-        grep -rnE '^((public|package|internal|private|fileprivate|final|indirect) +)*(struct|class|actor|enum) +[A-Z]' "$core/Ports" 2>/dev/null |
-            grep -vE 'enum +[A-Za-z0-9_]+Error *:'
-    )"
-
-    if [ "$monolith" -eq 1 ]; then
-        report "A module's targets import no other module's target, but a contract in XCore, XGRPC and GatewayHTTP, and another's Core in XClients and, with direct calls, GatewayHTTP" "$(own_module_imports)"
-    else
-        report "Adapters import no sibling adapter, and only ${service}Core and ${grpc} import the contract" "$(own_module_imports)"
-    fi
-
-    report "Generated contract types stay in XGRPC, XCore's Events/, the gateway's HTTP target and the executable" "$(
-        grep -rliE "${project}_[A-Za-z]+_V[0-9]+_" $scope 2>/dev/null |
-            grep -vE "^(Sources/(${grpc}|${service}Core/Events|${service}HTTP)|${executable})/"
-    )"
-
-    if [ "$service" = Gateway ]; then
-        report "The gateway routes to no XInternalService" "$(
-            grep -rnE '[A-Za-z]InternalService' $scope 2>/dev/null
-        )"
-    fi
-
-    if [ "$monolith" -eq 1 ]; then
-        report "XClients holds another module's XInternalService, never its use case protocols" "$(
-            grep -rnE '[A-Za-z]UseCaseProtocol' "Sources/${service}Clients" 2>/dev/null
-        )"
-    fi
-
-    report "Only the executable reads configuration" "$(
-        grep -rlE "${import_prefix} +Configuration${import_end}" $scope 2>/dev/null | grep -v "^${executable}/"
-    )"
-
-    report "Every use case protocol has typed throws" "$(
-        for file in "$core"/*/UseCases/*/*UseCaseProtocol.swift; do
-            [ -f "$file" ] || continue
-            grep -q 'throws(' "$file" || echo "$file"
-        done
-    )"
-
-    report "Every use case has its protocol in Core" "$(
-        grep -rnoE '^((public|package) +)?struct +[A-Za-z0-9_]+UseCase([^A-Za-z0-9_]|$)' "$core" 2>/dev/null | while IFS= read -r match; do
-            file=${match%%:*}
-            name=$(echo "$match" | sed -nE 's/.*struct +([A-Za-z0-9_]+UseCase).*/\1/p')
-            grep -rqE "protocol +${name}Protocol([^A-Za-z0-9_]|$)" "$core" || echo "$file: no ${name}Protocol"
-        done
-    )"
-
-    report "Every repository Core names is a protocol declared in Core" "$(
-        grep -rhoE 'any +[A-Za-z0-9_]+Repository([^A-Za-z0-9_]|$)' "$core" 2>/dev/null |
-            sed -E 's/any +([A-Za-z0-9_]+Repository).*/\1/' | sort -u | while read -r name; do
-                grep -rqE "protocol +${name}([^A-Za-z0-9_]|$)" "$core" || echo "${name}: named in ${core}, declared nowhere in it"
-            done
-    )"
+# Libraries only some targets may import: <names> <a pattern of the targets that may>.
+library_imports() {
+    for target in $targets; do
+        echo "$target" | grep -qE "$2" || imports "$target" "$1" '-'
+    done
 }
 
-if [ "$1" = "$project" ]; then
-    # A modular monolith: one package, whose executable is named for the project.
-    monolith=1
-    executable="Sources/${project}"
-    if [ ! -d "$executable" ]; then
-        echo "check_boundaries.sh ${project} ${project} runs from a modular monolith's root, where Sources/${project} is the executable" >&2
-        exit 2
-    fi
-    all_modules=$(modules)
-    # Every target but the project's shared ones: what no module may import from another.
-    own_modules=$(ls Sources | grep -v "^${project}" | tr '\n' '|' | sed 's/|$//')
-    # GatewayHTTP names contracts over in-process gRPC, and use cases with direct calls.
-    if ls -d Sources/*GRPC >/dev/null 2>&1; then
-        gateway_imports='[A-Za-z0-9]+Protos'
-    else
-        gateway_imports='[A-Za-z0-9]+Core'
-    fi
-    for module in $all_modules; do
-        # shellcheck disable=SC2046
-        check_targets "$module" $(targets_of "$module")
-    done
-else
-    monolith=0
-    executable="Sources/$1"
-    # What the package owns: its targets and its contract. A project product whose name
-    # starts with the service's, such as BookshelfAuthentication beside a service named Book, is neither.
-    own_modules="$(ls Sources | tr '\n' '|')${1}Protos"
-    # shellcheck disable=SC2046
-    check_targets "$1" $(for directory in Sources/*/; do echo "${directory%/}"; done)
-fi
+report "Only the executable reads configuration" "$(library_imports 'Configuration' '^$')"
+report "Only XPostgres imports Postgres" "$(library_imports 'PostgresNIO|PersistencePostgres|PostgresMigrations' 'Postgres$')"
+report "Only Gateway imports Hummingbird" "$(library_imports 'Hummingbird|HummingbirdAuth' '^Gateway$')"
+report "Only a module's implementation and the executable import Temporal" "$(library_imports 'Temporal' "^($(echo $modules | tr ' ' '|'))\$")"
 
-report "Every Foundation import is the conditional one, in Sources/ and Tests/" "$(
-    grep -rlE '^(@[A-Za-z_]+ )*([a-z]+ )*import( [a-z]+)? Foundation(\.|$)' Sources Tests 2>/dev/null | while read -r file; do
+report "Workflows holds no tables" "$(
+    [ ! -d Sources/WorkflowsPostgres ] || echo "Sources/WorkflowsPostgres"
+    imports Workflows Persistence '-'
+)"
+
+report "Only the executable builds a Temporal client or worker" "$(
+    grep -rnE '(^|[^A-Za-z])(TemporalClient(\.connect)?|TemporalWorker)\(' Sources 2>/dev/null | grep -v "^Sources/${project}/"
+)"
+
+report "Every use case has its protocol, with typed throws, in XCore" "$(
+    for module in $modules; do
+        find "Sources/$module" -name '*UseCase.swift' 2>/dev/null | while read -r file; do
+            name=$(basename "$file" .swift)
+            declaration=$(find "Sources/${module}Core" -name "${name}Protocol.swift")
+            if [ -z "$declaration" ]; then
+                echo "$file: no ${name}Protocol in ${module}Core"
+            elif ! grep -q 'throws(' "$declaration"; then
+                echo "$declaration: throws no typed error"
+            fi
+        done
+    done
+)"
+
+report "Repository protocols stay inside their module" "$(
+    grep -rnE 'protocol +[A-Za-z0-9_]+Repository([^A-Za-z0-9_]|$)' Sources/*Core 2>/dev/null
+)"
+
+report "The gateway names use case protocols only" "$(
+    grep -rnE 'any +[A-Za-z0-9_]+(Repository|Database|UseCase)([^A-Za-z0-9_]|$)' Sources/Gateway 2>/dev/null
+)"
+
+# A schema is named for its module, so a statement naming another's reads its tables.
+report "A module's statements name its own schema" "$(
+    for target in $(echo "$targets" | grep 'Postgres$'); do
+        module=$(module_of "$target")
+        for other in $modules; do
+            [ "$other" = "$module" ] && continue
+            schema=$(echo "$other" | tr '[:upper:]' '[:lower:]')
+            grep -rnE "(FROM|INTO|UPDATE|JOIN|TABLE|REFERENCES) +(IF (NOT )?EXISTS +)?${schema}\." "Sources/$target" 2>/dev/null
+        done
+    done
+)"
+
+report "Every Foundation import is the conditional one" "$(
+    grep -rlE '^(@[A-Za-z_]+ )*([a-z]+ )*import( [a-z]+)? Foundation(\.|$)' Sources 2>/dev/null | while read -r file; do
         grep -q 'canImport(FoundationEssentials)' "$file" || echo "$file"
     done
 )"
@@ -212,13 +130,7 @@ report "No unstructured tasks" "$(
     grep -rnE '(^|[^A-Za-z.])Task(<[^>]*>)?(\.(detached|immediate|immediateDetached))? *[({]' Sources 2>/dev/null
 )"
 
-report "No package defaults to the main actor" "$(grep -n 'defaultIsolation' Package.swift)"
-
-unchecked=$(grep -rnE -B1 '@unchecked Sendable|nonisolated\(unsafe\)|@preconcurrency' Sources 2>/dev/null)
-if [ -n "$unchecked" ]; then
-    echo "REVIEW each is in an adapter target, with its reason on the line above"
-    echo "$unchecked" | sed 's/^/  /'
-fi
+report "No target defaults to the main actor" "$(grep -n 'defaultIsolation' Package.swift)"
 
 if [ "$failed" -eq 0 ]; then
     echo "Boundary checks passed."

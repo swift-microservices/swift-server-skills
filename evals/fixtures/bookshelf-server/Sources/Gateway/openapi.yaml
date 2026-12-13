@@ -1,0 +1,57 @@
+openapi: 3.1.0
+info:
+  title: Bookshelf
+  version: 1.0.0
+servers:
+  - url: https://api.bookshelf.example/v1
+paths:
+  /loans/{id}/return:
+    post:
+      operationId: returnBook
+      summary: Return a book
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The loan, now returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanResponse'
+        default:
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    Problem:
+      description: What went wrong, as RFC 9457 problem details.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+    LoanResponse:
+      type: object
+      required: [id, bookId, status, dueDate]
+      properties:
+        id: { type: string, format: uuid }
+        bookId: { type: string, format: uuid }
+        status: { type: string }
+        dueDate: { type: string, format: date-time }

@@ -1,64 +1,127 @@
 ---
 name: temporal
-description: Runs durable work on Temporal in a Swift server. Use when adding a durable or delayed process, a background job, a Temporal workflow or activity, a schedule, a signal or update to a run, the worker, or changing a workflow that has runs in flight. Builds on swift-temporal-sdk, with workflows in Core's Workflows/ started from use cases inside their transactions. Not for Temporal in other languages. Applies even when the user only says background job, or a retry that must outlive the process, in a Swift server.
+description: Runs durable work on Temporal in a Swift server. Use when adding a Temporal workflow or activity, a process that writes into several modules, a background job, a delayed or scheduled task, a signal or update to a run, the worker, or changing a workflow that has runs in flight. Builds on swift-temporal-sdk, with each module's workflows beside its use cases and the ones that span modules in Workflows. Not for Temporal in other languages. Applies even when the user only says background job, or a retry that must outlive the process, in a Swift server.
 ---
 
 # Temporal
 
-## Purpose
+Work is a workflow when it must finish even if every process restarts: it waits for time or a person, retries a call that can fail for a while, or writes into several modules. `serve` starts runs and sends them updates; `worker run` runs them.
 
-Decides how durable work runs on Temporal: when work is a workflow, how workflows and activities read, how a use case starts and reaches a run, retries and heartbeats, cancellation, long-lived runs, changing a workflow, recurring work, and how the client and worker connect. Where Temporal sits in a service's targets is the **architecture** skill's, and the worker's composition root the **executable** skill's.
+## Instructions
+
+- Copy the [checklist](#checklists) into the response, tick each item as it's done, and end with it.
+- Load the **code-style** skill before writing Swift, and the **architecture** skill when the workflow spans modules or its use cases are new.
+- After the conversation is compacted, load this skill again.
+
+## Where a workflow lives
+
+| It writes | It lives in | Its activities reach |
+|---|---|---|
+| One module's data | That module, `X/Workflows/<Process>/` | The module's repositories, through a database port, and other modules through their use cases |
+| Several modules' data | `Workflows/Workflows/<Process>/` | Each module through its use cases alone |
+
+Rules stay in use cases and policies. A workflow decides what happens next, and an activity does one thing.
 
 ## Examples
 
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' `LoanWorkflow` and `LoanActivities`, `ExtendLoan`, which signals a run, and the `loans-send-due-reminders` schedule's `SendDueRemindersWorkflow`.
+`run` reads top to bottom as the process, one activity per step, each followed by a log:
+
+```swift
+package import BookshelfCore
+import Logging
+package import Temporal
+…  // Foundation, as the code-style skill gives it
+
+/// An account's deletion, across every module that holds the user's data.
+///
+/// Credentials go first, so nobody signs in to the account again, and the user last, so a step that
+/// keeps failing leaves the account findable. One run per account.
+@Workflow
+package struct AccountDeletionWorkflow {
+    package struct Input: Codable, Sendable {
+        package let userId: UUID
+        package let email: EmailAddress
+
+        package init(userId: UUID, email: EmailAddress) { … }
+    }
+
+    package func run(context: WorkflowContext<Self>, input: Input) async throws {
+        try await context.executeActivity(
+            AccountDeletionActivities.Activities.DeleteCredentials.self,
+            options: .database,
+            input: AccountDeletionActivities.DeleteCredentialsInput(userId: input.userId)
+        )
+        Logger.current.info("Credentials deleted")
+
+        …  // DeleteUserLoans, then DeleteUser, the same way
+
+        try await context.executeActivity(
+            AccountDeletionActivities.Activities.SendAccountDeletedNotice.self,
+            options: .email,
+            input: AccountDeletionActivities.SendAccountDeletedNoticeInput(
+                email: input.email,
+                idempotencyKey: "account-deleted/\(context.info.runID)"
+            )
+        )
+        Logger.current.info("Account deleted notice sent")
+    }
+}
+
+extension AccountDeletionWorkflow {
+    /// One run per account.
+    package static func id(userId: UUID) -> String {
+        "account-deletion-\(userId.uuidString.lowercased())"
+    }
+}
+```
 
 ## Naming
 
 | Kind | Name | Example |
 |---|---|---|
-| Workflow, activity container | `<Process>Workflow`, `<Process>Activities`; a container an activity several workflows share is named for its step, `<Step>Activities`; activities are verbs, inputs `<Activity>Input` | `LoanWorkflow`, `LoanActivities.markOverdue(input:)`, `MarkOverdueInput` |
-| A use case's Temporal properties | `temporalClient`, `taskQueue` | `private let temporalClient: TemporalClient` |
-| Signals, queries, updates | Verbs for signals and updates, noun phrases for queries | `currentState(input:)` |
-| Workflow id, task queue, namespace | `<x>-<workflow>-<id>`; `<x>`; `<project>-<environment>` | `loans-loan-0193…`; `loans`; `bookshelf-production` |
-| Schedule id, scheduled workflow | `<x>-<process>`; `<Process>Workflow` | `loans-send-due-reminders`; `SendDueRemindersWorkflow` |
-| Named activity options | The kind of step | `ActivityOptions.database`, `.notification` |
+| Workflow, its container | `<Process>Workflow`, `<Process>Activities` | `LoanWorkflow`, `LoanActivities` |
+| Activity, its input | A verb, unique across containers; `<Activity>Input` | `markOverdue(input:)`, `MarkOverdueInput` |
+| Activity options | The kind of step | `.database`, `.email` |
+| Workflow id | `<module>-<process>-<subject>`; a process of `Workflows` has no module | `loans-loan-<loan id>`, `account-deletion-<user id>` |
+| Schedule id | The process | `identity-cleanup` |
+| Task queue | The project, for every module | `bookshelf` |
 
-## Troubleshooting
+## Checklists
 
-- Temporal checks `Codable` only at run time, so a payload type that lacks it compiles, then fails on every attempt ([workflows](references/workflows.md#a-workflow)).
-- Workflow code is replayed: the clock, `UUID()`, randomness, `Task.sleep(for:)`, any I/O or iterating a `Dictionary` or a `Set` breaks it ([determinism](references/workflows.md#determinism)).
-- An activity that never heartbeats can't learn it was cancelled, and runs to its end ([heartbeats and cancellation](references/activities.md#heartbeats-and-cancellation)).
-- The worker's `gracefulShutdownPeriod` defaults to zero, so every deploy cancels in-flight activities and repeats their effects ([the worker](references/transport.md#the-worker)).
+### Add a workflow
 
-## Prerequisites
+```
+- [ ] Where it lives, its id, and what starts it (Where a workflow lives, Naming)
+- [ ] The workflow: run, and its updates with their validators if it waits for a person (workflows.md)
+- [ ] Its activities: one container over ports and use case protocols, each activity safe to repeat (activities.md)
+- [ ] In Workflows: a system use case in each module it writes (the architecture skill's use cases); in a module: its database port (activities.md#reaching-data)
+- [ ] The use case that starts it, and one per update it takes (workflows.md#starting-a-run, workflows.md#reaching-a-run)
+- [ ] The worker: its container and type registered, and its schedule if it has one (worker.md)
+- [ ] Tests: each path on the test server (the testing skill)
+- [ ] The delivery skill's Verify
+```
 
-- Network access for an XCore with workflows: its build fetches Temporal's sdk-core and its tests the test server.
-- The **architecture** skill, whose targets and stack this skill builds on, whose use cases start and reach runs, and whose system use cases activities run; the **executable** skill, whose composition roots build the client and the worker; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
+### Change a workflow
 
-## Available Scripts
+```
+- [ ] Whether runs in flight replay the change (workflows.md#changing-a-workflow)
+- [ ] A patch around a changed step, or a new workflow type
+- [ ] The recorded histories replay (the testing skill)
+- [ ] The delivery skill's Verify
+```
 
-None of its own: the **delivery** skill's Verify, with the **architecture** skill's `scripts/check_boundaries.sh`, checks what this skill's code must pass.
+## Gotchas
 
-## Limitations
-
-- A start or signal is atomic with its transaction's writes one way only: one that fails rolls them back, while a commit that fails leaves the run or the signal behind ([starting a run](references/workflows.md#starting-a-run-from-a-use-case)).
+- Workflow code is replayed, so the clock, `UUID()`, randomness, I/O, and iterating a `Dictionary` or `Set` break it. Time is `context.now`; anything random or external comes from the input or an activity.
+- Temporal checks `Codable` at run time: a payload holding a type that lacks it compiles, then fails on every attempt.
+- The worker's `gracefulShutdownPeriod` defaults to zero, so each deploy cuts activities off and runs their effects again ([the worker](references/worker.md#the-worker)).
+- Temporal stores every payload and error unencrypted: a password travels as its hash, only a short-lived code or link token the run emails travels plain, and an error carries no one's data.
+- A run that returns while an update is still acting drops it: the run waits for `context.allHandlersFinished` before it acts on the update.
 
 ## References
 
-Read a reference only when the task reaches its row or a checklist names it.
-
 | Reference | Read when |
 |---|---|
-| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
-| [workflows.md](references/workflows.md) | A workflow, its waits and handlers; starting or reaching a run; determinism, cancellation, long-lived runs, changing a workflow, schedules |
-| [activities.md](references/activities.md) | An activity container, an activity's errors and retries, options, heartbeats, running twice |
-| [transport.md](references/transport.md) | The client and the worker: connecting, namespaces, task queues, the readers' keys |
-
-## Instructions
-
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The `.md` files a checklist names are in `references/`.
-
-| Checklist | When |
-|---|---|
-| [Add a durable process](references/checklists.md#add-a-durable-process) | Work that waits, retries or spans services |
+| [workflows.md](references/workflows.md) | A workflow that waits, its updates, starting and reaching a run, changing one |
+| [activities.md](references/activities.md) | An activity container, its inputs, errors, retries and idempotency |
+| [worker.md](references/worker.md) | The worker, the client, their connection, a schedule |

@@ -1,169 +1,105 @@
-# Models
+# Models, repositories and ports
 
-What a use case works with: domain models, errors, repositories and the commands their writes take, page types, and ports. Their folders are in [conventions.md](conventions.md#folders).
+What a use case works with. Folders and names are in [modules.md](modules.md).
 
 ## Contents
-- Domain models
-- Errors
-- Repositories and commands
+- Models
+- Policies
+- Repository protocols and commands
 - Ports
-- Naming
 
-## Domain models
+## Models
 
 ```swift
 package struct Loan: Equatable, Sendable {
     package let id: UUID
-    package let userID: UUID
-    package let bookID: UUID
+    package let userId: UUID
+    package let bookId: UUID
     package let status: LoanStatus
     package let dueDate: Date
     package let creationDate: Date
 
-    package init(id: UUID, userID: UUID, bookID: UUID, status: LoanStatus, dueDate: Date, creationDate: Date) {
-        …
-    }
+    package init(…) { … }
 }
 
-package enum LoanStatus: String, Equatable, Sendable {
+package enum LoanStatus: String, Sendable {
     case active
     case overdue
     case returned
 }
 ```
 
-- A model is `Equatable` and `Sendable`, shaped as the **code-style** skill's types and values give it.
-- It's named for what it is in the service's language ([naming](#naming)).
-- A string holds only the domain's free text. A validated value, such as an `EmailAddress`, travels as itself through models, commands and ports. A field earns such a type once two use cases validate it: the input carries the raw value, and each use case makes the type in a `guard`, throwing its case (`invalidEmail`).
-- A rule more than one use case applies lives on a model or a policy: `LoanPolicy.dueDate(borrowedAt:)`, a failable `EmailAddress(rawValue:)` that normalizes and validates.
-- A value operators change is a policy value (`LoanPolicy`, with `maximumActiveLoans` and `loanPeriod`), passed to the use cases that apply it and read from configuration by the executable (the **configuration** skill's readers). A limit the domain fixes, such as an email address's 254 characters, is a static on its model (`EmailAddress.maximumLength`).
-- What the service knows about another service's data is its own model, holding only what the service uses: Loans' `Catalog/Book.swift` holds an id and a title.
+- A model is a struct of `let`s. It lives in `X/Models` until a caller needs it in `XCore`.
+- A value with a format, rule or validation of its own gets a type with a failable initializer, `EmailAddress(rawValue:)`, which trims, checks and normalizes. Everything else is a well-named `String` or `Int`, and a lone check is a `guard` in the use case.
+- A fixed set is a `String` enum. A set that grows is a `RawRepresentable` struct with static members, such as `UserRole`.
+- A rule over a model's own values is its method: `loan.isPastDue(at:)`.
 
-## Errors
+## Policies
 
-| Error | Thrown by | Cases |
-|---|---|---|
-| `XRepositoryError` | A repository adapter | Reasons the store reports that a use case acts on: `alreadyBorrowed`, `idempotencyConflict` |
-| `<Service>ClientError` and other port errors | A port adapter | Reasons the remote side reports that a use case or an activity acts on: `unavailable` |
-| `XUseCaseError` | The use case | Every outcome its caller handles differently, then `unknown` |
+A policy holds the values that decide behaviour and says why each is set so:
 
 ```swift
-package enum BorrowBookUseCaseError: Error, Equatable {
-    case invalidIdempotencyKey
-    case bookNotFound
-    case loanLimitReached
-    case idempotencyConflict
-    case alreadyBorrowed
-    case catalogUnavailable
-    case unknown
+/// How long a loan runs, and how many a member may hold.
+package struct LoanPolicy: Equatable, Sendable {
+    /// Low enough that popular books stay on the shelf.
+    package let maximumActiveLoans: Int
+    package let loanPeriod: Duration
+
+    package init(maximumActiveLoans: Int, loanPeriod: Duration) { … }
+
+    /// When a loan made at `date` is due.
+    package func dueDate(from date: Date) -> Date {
+        date.addingTimeInterval(loanPeriod / .seconds(1))
+    }
 }
 ```
 
-- Each error is an enum, `Error, Equatable`, with an associated value only where the caller acts on it; a transport writes the message its caller reads (the **grpc** skill's status codes). Its file holds only the enum; what a state means for a caller, such as whether a loan is past its due date, is a method on the model (`loan.isPastDue(at:)`).
-- A case names an outcome in the domain's terms (`bookNotFound`, `loanLimitReached`).
-- `unknown` is the use case's last case: everything it can't name, logged where it's thrown.
-- A repository whose store refuses something a use case acts on has its `XRepositoryError` beside it, in Core; one that refuses nothing declares none. Its adapter throws only those cases: a constraint's violation mapped by the constraint's name, or no row back from a write where that means a conflict (the **persistence** skill's repositories and statements). A driver's error and a decoding error propagate unchanged, to the use case's final `catch`.
-- A port adapter likewise translates the remote's statuses a use case or an activity acts on into its port error's cases, and lets every other error propagate unchanged; a cache's read and its delete are the exceptions (the **persistence** skill's Valkey). A refusal no retry can change is one of those cases, which an activity marks non-retryable (the **temporal** skill's activities).
+- A policy takes the date it counts from, so a test calls it with any instant; the use case hands it `Date.now`.
+- The executable reads it from configuration (the **configuration** skill).
 
-## Repositories and commands
+## Repository protocols and commands
 
 ```swift
 package protocol LoanRepository: Sendable {
-    func lockLoans(userID: UUID) async throws
-    func create(_ command: CreateLoanCommand) async throws -> Loan
+    /// Takes the transaction's lock on the member's loans.
+    func lockLoans(userId: UUID) async throws
+    /// The loan with the id, or `nil` when there is none.
     func loan(id: UUID) async throws -> Loan?
-    func activeLoans(userID: UUID) async throws -> [Loan]
-    func loans(userID: UUID, page: Int, pageSize: Int) async throws -> Page<Loan>
-    func loans(pageToken: UUID?, pageSize: Int) async throws -> KeyedPage<Loan>
-    func markReturned(id: UUID) async throws -> Loan?
-    func markOverdue(id: UUID) async throws -> Loan?
-}
-
-package struct CreateLoanCommand: Sendable {
-    package let userID: UUID
-    package let bookID: UUID
-    package let dueDate: Date
-    package let idempotencyKey: String
-
-    package init(userID: UUID, bookID: UUID, dueDate: Date, idempotencyKey: String) {
-        …
-    }
-}
-
-package enum LoanRepositoryError: Error, Equatable {
-    case alreadyBorrowed
-    case idempotencyConflict
+    func activeLoans(userId: UUID) async throws -> [Loan]
+    /// The page of the member's loans, newest first, and how many there are.
+    func loans(userId: UUID, page: Int, pageSize: Int) async throws -> Page<Loan>
+    /// Creates the command's loan, with the id the database assigns, and returns it.
+    ///
+    /// - Throws: `LoanRepositoryError.alreadyBorrowed` when the member has the book on loan.
+    func create(_ command: CreateLoanCommand) async throws -> Loan
+    /// Moves the loan to the command's due date and returns it, or `nil` when it isn't active.
+    func update(id: UUID, with command: ExtendLoanCommand) async throws -> Loan?
+    /// Deletes the user's loans.
+    func deleteAll(userId: UUID) async throws
 }
 ```
 
-- A repository is the persistence of one area, in Core's terms ([naming](#naming)). A read of one row returns an optional (`loan(id:)`), of several an array (`activeLoans(userID:)`).
-- A write that takes more than an id takes a command, an update of several fields included (`ExtendLoanCommand`). A write that changes several rows returns the rows.
-- A scope builds the repository on its transaction's connection (the **persistence** skill's database roles).
-
-A read of a list that can grow large returns one page, with its metadata, as Core's page type in `Paging/`: `Page<Item>` by page number, the default, or `KeyedPage<Item>` when the plan pages by key (the **grpc** skill's lists and pages):
-
-```swift
-/// One page of a list by page number, and where it sits in the whole list.
-package struct Page<Item: Sendable>: Sendable {
-    package let items: [Item]
-    package let page: Int
-    package let pageSize: Int
-    package let totalCount: Int
-
-    package var totalPages: Int { … }
-
-    …
-}
-
-/// One page of a list read by key, and the token that reads the next page, if another follows.
-package struct KeyedPage<Item: Sendable>: Sendable {
-    package let items: [Item]
-    package let nextPageToken: UUID?
-
-    …
-}
-```
+- Repositories carry data; use cases carry rules.
+- `create(_:)` and `upsert(_:)` return the row. Reads are nouns that answer a row or `nil`, an array, or a `Page`. `update(id:with:)` takes a command of what it sets, `delete(…)` returns the row, and `deleteAll(…)` returns nothing. Any other verb says why in its documentation.
+- A command is a struct of checked values. It carries no id and no creation date, since the database assigns both.
+- A conflict a use case decides on is a case of the repository's `XRepositoryError`, so a database error, whose detail may name a person, stays in the adapter. A repository with no such conflict has no error type.
+- `Page` is `<Project>Core`'s: its items, and the page's number, its size and the total count.
 
 ## Ports
 
-A port is what Core needs from outside the service's database: another service, a provider, or a store outside the transaction. Core uses Temporal and swift-events' `EventPublisher` directly ([what Core may link](packages.md#what-core-may-link)).
+A port is a protocol named for what it does, taking and answering the module's own models:
 
 ```swift
-/// What Loans needs from Catalog: a book by id, in Loans' terms.
-package protocol CatalogClient: Sendable {
-    /// The book, or `nil` when Catalog has none with this id.
-    func book(id: UUID) async throws -> Book?
-}
-
-package enum CatalogClientError: Error, Equatable {
-    case unavailable
+/// The emails a loan sends.
+///
+/// Two sends with the same idempotency key are one email, so a retried send is sent once.
+package protocol LoanEmailSender: Sendable {
+    /// Tells a member their loan is overdue.
+    func sendOverdueNotice(to email: EmailAddress, bookTitle: String, idempotencyKey: String) async throws
 }
 ```
 
-| Port | Example | Implemented in |
-|---|---|---|
-| Another service | `CatalogClient` | XGRPC |
-| A provider | `NoticeSender`, `PasswordHasher` | `X<Provider>` |
-| A store outside the database | `ResetCodeRepository` | XValkey |
-
-Ports and their implementations are named as [naming](#naming) gives them.
-
-- A port takes named parameters or values Core already has: `sendOverdueNotice(member:book:idempotencyKey:)`. It returns Core models in the consumer's words.
-- A use case holds its ports beside its database: they stand outside the transaction.
-
-## Naming
-
-Names follow the [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/), with an initialism in one case (`userID`).
-
-| Kind | Name | Example |
-|---|---|---|
-| Domain model | A plain noun in the service's language, distinct from the types every file sees ([naming a service](system.md#naming-a-service)) | `Loan`, `LoanStatus` |
-| Another service's data, as this service knows it | A noun in this service's words | `Catalog/Book.swift`, `Identity/Member.swift` |
-| Tunable rules | `<Resource>Policy` | `LoanPolicy` |
-| Repository | `<Resource>Repository`; its implementation the store's name + the protocol's | `LoanRepository`, `PostgresLoanRepository`, `ValkeyResetCodeRepository` |
-| Repository reads and writes | Noun phrases for what reads return; verbs for writes | `loan(id:)`, `activeLoans(userID:)`; `create(_:)`, `markReturned(id:)` |
-| Write command | The write's verb and noun + `Command` | `CreateLoanCommand` |
-| Page types and reads | `Page<Item>` and `KeyedPage<Item>` (`nextPageToken`), read by `page:pageSize:` or `pageToken:pageSize:` | `loans(userID:page:pageSize:)`, `loans(pageToken:pageSize:)` |
-| Errors | `<Resource>RepositoryError`, `<Service>ClientError`, `<Operation>UseCaseError`; cases name outcomes | `CatalogClientError.unavailable`, `.bookNotFound` |
-| Port to another service | `<Service>Client`; implementation `GRPC<Service>Client` | `CatalogClient`, `GRPCCatalogClient` |
-| Port to a provider | A role noun; implementation the provider's name + the role | `NoticeSender`, `ResendNoticeSender`; `PasswordHasher`, `BcryptPasswordHasher` |
+- A use case's port is in `X/Ports`, a workflow's in its own `Ports/`, and one several modules call in `XCore`.
+- Its adapter adds the technology to its name, `ResendLoanEmailSender`, in the target `LoansResend`. It takes its client and plain settings in its initializer, and its SDK's types stay inside it.
+- An adapter's errors carry no personal data or secrets, since Temporal stores them: a client error that describes the request is replaced by its cause.
+- Another module is no port: a use case holds its `XCore` protocol directly.

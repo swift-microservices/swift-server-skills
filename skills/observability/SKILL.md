@@ -1,79 +1,89 @@
 ---
 name: observability
-description: Makes Swift server processes observable. Use when setting up logging, a log level or label, what a log line may hold, metrics, distributed tracing across gRPC, HTTP and Temporal, OpenTelemetry export, or a health check for the platform's probes. Builds on swift-otel as the backend of swift-log, swift-metrics and swift-distributed-tracing, exporting over OTLP. Not for app analytics or crash reporting. Applies even when the user only says logs, traces or health check.
+description: Makes Swift server processes observable. Use when setting up logging, a log level or label, deciding what a log line may hold, metrics, distributed tracing across HTTP and Temporal, OpenTelemetry export, or a health check. Builds on swift-otel as the backend of swift-log, swift-metrics and swift-distributed-tracing, exporting over OTLP. Not for app analytics or crash reporting. Applies even when the user only says logs, traces or health check.
 ---
 
 # Observability
 
-## Purpose
-
-Decides what a process reports about itself: the backend its logs, metrics and traces leave through, how code below a root reaches its logger, what a log line may hold, how each hop continues its caller's trace, and the health check the platform probes. How a use case logs its outcomes is the **architecture** skill's; where that section sits in each root is the **executable** skill's.
-
-## Examples
-
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' serve process, logging as `bookshelf-loans`, its worker as `bookshelf-loans-worker`, and the gateway's `GET /health`.
-
-## The backend
-
-swift-otel is the backend of swift-log, swift-metrics and swift-distributed-tracing in every long-running process, so its logs, metrics and traces leave together over OTLP.
-
-- The root's Observability section, first after configuration, starts from `OTel.Configuration.default`, sets `serviceName` to the root's logger label and each signal's `otlpExporter.protocol` to `.grpc`, the one exporter the build links, and calls `OTel.bootstrap(configuration:)` once, whose returned `Service` joins the `ServiceGroup` first. The root creates its `logger` after it.
-- The deployment sets the OpenTelemetry environment variables swift-otel reads: `OTEL_EXPORTER_OTLP_ENDPOINT`, and `OTEL_SWIFT_LOG_LEVEL` where the level isn't `info`.
-- A short-lived command, with no `ServiceGroup` to export from, logs to the process's output: it bootstraps swift-log's `StreamLogHandler` at `logLevel`, which defaults to `info`.
-
-## Logging
-
-- Each record carries its trace and span ids, so a line is found from its request's trace.
-- The label is `<project>-<x>` for a serve process, `<project>-<x>-worker` for its worker and `<project>-gateway` for the gateway (`bookshelf-loans-worker`). A modular monolith's are `<project>` and `<project>-worker`.
-- Each root builds and runs everything after its `logger` inside `withLogger(logger) { _ in … }`, since several libraries read `Logger.current` as they're built, and passes `logger` to each library initializer that takes one. Everything below reads `Logger.current` and declares no `logger:` parameter of its own; a library call that takes a logger gets `Logger.current`.
-- A boundary whose work is about one subject, such as an event handler's loan, adds that id once with `withLogger(mergingMetadata:)` around its use case call (the **events** skill's consumers).
-- Metadata keys are lowerCamelCase: `loanID`, `userID`, `error`.
-- Never logged: tokens, passwords, secrets and their digests, email addresses, names, request bodies.
-
-## Metrics and tracing
-
-- Each hop continues its caller's trace: `ClientOTelTracingInterceptor` first in every `GRPCClient`, `ServerOTelTracingInterceptor` first on every server, Hummingbird's `TracingMiddleware` and `MetricsMiddleware` on the gateway's router, and the tracing interceptors Temporal's configuration readers install, which the root keeps. The relay and each event consumer start traces of their own.
-- A service's request rate, errors and duration come from the spans its tracing interceptors export.
-- The interceptors keep `includeRequestMetadata` and `includeResponseMetadata` off.
-
-## Health
-
-The gateway answers the platform's probes, so the deployment sends traffic only to a process that's up:
-
-- It answers `GET /health` with `200 OK`, outside `/v1` and every tier, on a route registered before the router's middleware (the **hummingbird** skill's gateway's root). A modular monolith's serve answers it the same way.
-- Health reports the process alone, so a failing dependency, such as Postgres or an upstream, leaves every replica running.
-
-## Troubleshooting
-
-- A `LoggingSystem.bootstrap` left in a long-running root beside `OTel.bootstrap(configuration:)` bootstraps logging a second time, which stops the process as it starts ([the backend](#the-backend)).
-- A `Logger` created before `OTel.bootstrap(configuration:)` keeps swift-log's default handler, so its lines stay on the process's output and never reach the collector ([the backend](#the-backend)).
-- A tracing interceptor with `includeRequestMetadata` on records the caller's bearer token in every span it exports ([metrics and tracing](#metrics-and-tracing)).
-- Middleware added to the gateway's router before `/health` traces, measures and logs every probe ([health](#health)).
-
-## Prerequisites
-
-- The **executable** skill, whose composition roots bootstrap the backend, and the **code-style** skill, which every file in `Sources/` follows.
-
-## Available Scripts
-
-None of its own: the **delivery** skill's Verify builds and tests what this skill's code must pass.
-
-## Limitations
-
-- The collector that receives OTLP, what stores and shows its data, dashboards and alerts are outside this skill, as the **architecture** skill's out of scope lists.
-
-## References
-
-Read a reference only when the task reaches its row.
-
-| Reference | Read when |
-|---|---|
-| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
+`serve` and the worker send logs, metrics and traces to an OpenTelemetry collector, and print their logs to standard output too.
 
 ## Instructions
 
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **executable** skill's Add the executable runs Instrument a process, and the **delivery** skill's Prepare for production names this skill.
+- Copy the [checklist](#checklists) into the response, tick each item as it's done, and end with it.
+- Load the **code-style** skill before writing Swift, and the **executable** skill when a root changes.
+- After the conversation is compacted, load this skill again.
 
-| Checklist | When |
+## The backend
+
+Each long-running root's Observability section, right after its configuration:
+
+```swift
+var otelConfiguration = OTel.Configuration.default
+otelConfiguration.serviceName = "bookshelf-server"
+
+// Logs go to standard output too, where they can be read when the collector is down.
+let otelLogging = try OTel.makeLoggingBackend(configuration: otelConfiguration)
+LoggingSystem.bootstrap { label in
+    MultiplexLogHandler([
+        otelLogging.factory(label),
+        StreamLogHandler.standardOutput(label: label),
+    ])
+}
+
+// Logs already have their backend, so `bootstrap` sets up metrics and traces alone.
+otelConfiguration.logs.enabled = false
+let otelMetricsAndTraces = try OTel.bootstrap(configuration: otelConfiguration)
+let logger = Logger(label: "bookshelf-server")
+```
+
+- `otelLogging.service`, `otelMetricsAndTraces` and a `SystemMetricsMonitor` open the `ServiceGroup`.
+- The label and the service name are `<project>-server` and `<project>-worker`.
+- The `OTEL_` variables configure the export: `OTEL_EXPORTER_OTLP_ENDPOINT`, and `OTEL_RESOURCE_ATTRIBUTES` with `deployment.environment.name`.
+- `migrate` and other one-off commands log to standard output alone, at `logLevel`.
+
+## Logging
+
+- The root runs everything inside `withLogger(logger)`, and the code below logs through `Logger.current`. A library call that takes a logger gets `Logger.current`.
+- A boundary adds what its work is about once, with `withLogger(mergingMetadata:)`, as the gateway adds `userId`.
+- A message is a short sentence of what happened: `Book borrowed`. A metadata key is the value's name in code: `loanId`, `workflowId`.
+- People are named by user id. A line holds no address, name, token, password, digest or request body.
+
+| Level | For |
 |---|---|
-| [Instrument a process](references/checklists.md#instrument-a-process) | A long-running root's logs, metrics, traces and health |
+| `info` | What happened: a change that committed, a workflow's step |
+| `warning` | What needs a look: a refresh token used twice, a webhook that doesn't verify, someone else on an administrator's use case |
+| `error` | An unexpected failure, logged once, where the request or the activity ends |
+
+## Metrics and tracing
+
+- Hummingbird's `TracingMiddleware` and `MetricsMiddleware` cover every route.
+- swift-temporal-sdk's client and worker continue the trace, so one trace follows a request into the workflow it starts and every attempt of its activities. Their configurations carry `Instrumentation(serverHostname:)`.
+- A log line carries its trace's id.
+
+## Health
+
+`GET /health`, outside `/v1`, answers `200` while the process is up. It asks nothing of Postgres or Temporal, so their outage leaves a working server running.
+
+## Examples
+
+```swift
+Logger.current.info("Book borrowed", metadata: ["loanId": "\(loan.id.uuidString.lowercased())"])
+```
+
+## Checklists
+
+### Instrument a process
+
+```
+- [ ] The Observability section, first after configuration, and its services first in the ServiceGroup (The backend)
+- [ ] Everything after it inside withLogger(logger) (Logging)
+- [ ] The tracing and metrics middleware, and Temporal's instrumentation (Metrics and tracing)
+- [ ] GET /health in serve (Health)
+- [ ] Each log line names people by id and holds no secret (Logging)
+- [ ] The delivery skill's Verify
+```
+
+## Gotchas
+
+- Bootstrapping logging twice stops the process as it starts: `logs.enabled = false` keeps `OTel.bootstrap` from doing it again.
+- A `Logger` made before `LoggingSystem.bootstrap` keeps the default handler, so its lines never reach the collector.

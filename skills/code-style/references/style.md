@@ -1,10 +1,7 @@
 # Swift style
 
-How the code reads: the bar for readability, error handling, strict concurrency, access control and imports, Foundation, types, documentation, formatting and warnings from dependencies.
-
 ## Contents
 - Reading like the requirement
-- Build, then call
 - Errors
 - Concurrency
 - Access control and imports
@@ -12,63 +9,41 @@ How the code reads: the bar for readability, error handling, strict concurrency,
 - Types and values
 - Documentation comments
 - Formatting
-- Warnings from dependencies
 
 ## Reading like the requirement
 
-The bar is the sample code in Apple's WWDC sessions: small types named for their role, straight-line async code, early exits.
-
-- A use case's `callAsFunction`, a workflow's `run`, an activity and a handler read top to bottom as the requirement they implement: refuse what isn't allowed, do the work, record what happened, return.
-- A use case, workflow or activity writes every step inline in its body. A step that deserves a name is a policy's or model's method (`policy.dueDate(borrowedAt:)`), a port, another activity or a child workflow; a body too long to read at once is two use cases.
-- A failure propagates as a thrown error to the `catch` that maps it, and a decision is acted on where it's made.
-- `guard` for refusals, unwrapping and casts, with the `else` doing one thing. `switch` over every case of an enum outcome; `if case` only when one case matters.
-- Names say what a value is: `activeLoans`, `isMarkedOverdue`, `catalogConfig`.
-- Numbers are named where they belong (the **architecture** skill's domain models): `ActivityOptions.notification`, `LoanPolicy.maximumActiveLoans`, `EmailAddress.maximumLength`.
-- `// MARK: -` names the sections of a composition root and the groups inside a type: a service's RPCs by audience, a router builder's tiers, an activity container's steps.
-- Code a reader would otherwise check twice gets a one-line comment giving the reason: a business rule, an ordering constraint, a safety property.
-
-## Build, then call
-
-A value a call takes is built first, in a `let` named for what it is, and the call takes the name, as `SKILL.md`'s statement shows.
-
-- Arguments are names, literals, properties, closures, static members built from those (`.seconds(30)`, `.dns(host: host, port: port)`) and initializers over constants (`ErrorMiddleware()`, `RetryPolicy(initialInterval: .seconds(1), …)`).
-- Anything else is a `let` first: an initializer that takes a variable, a conversion, a method's result, a `try` or an `await`. That holds for statements, requests, inputs, commands, configurations, transports, clients and use cases alike.
-- Three forms stay inline: interpolation in a log line or in `withLogger(mergingMetadata:)`'s metadata (`"\(error)"`), Hummingbird's route builder (`loanController.addAuthenticatedRoutes(to: authenticated.group("loans"))`), and a root's configuration providers, built in the `ConfigReader`'s list (the **configuration** skill).
+- A use case, a workflow's `run`, an activity and a handler read as: refuse what isn't allowed, do the work, record what happened, return.
+- `guard` for refusals and unwrapping, its `else` doing one thing. `switch` over every case of an outcome; `if case` when one case matters.
+- A step that deserves a name is a policy's or a model's method, a port, an activity or a child workflow.
+- Names say what a value is (`activeLoans`, `identityConfig`). States read as conditions (`expired`, `isOverdue`).
+- A number that decides behaviour is named where it belongs: `LoanPolicy.maximumActiveLoans`, `EmailAddress.maximumLength`, `ActivityOptions.email`.
+- `// MARK:` names the sections of a composition root and the groups of a router.
 
 ## Errors
 
-- A use case declares its error with typed throws: `async throws(BorrowBookUseCaseError) -> Loan`. Repositories, ports, clients and handlers use untyped `throws`: a driver throws errors the domain doesn't name, and an `XRepositoryError` carries the few it does.
-- A use case maps the errors of its repositories and ports with `do` and one `catch` per case: `catch CatalogClientError.unavailable { throw .catalogUnavailable }`. The order and the final `catch` are in the **architecture** skill's body of a use case.
-- An adapter that calls a use case, a handler, an activity or an event handler, maps the use case's typed error with one `do` and one `catch` whose `switch error` names every case, so a case added to the error fails its build (the **grpc** skill's handler). Swift 6.4 infers the `do`'s thrown type from the use case's call. An event handler's `do` also decodes its event, so its `catch` names the error's type (the **events** skill's consumers).
-- In a use case, a handler and an activity, the `do` holds the whole path, from the first step of the work through its `return`. Only refusals come before it: requiring the caller, converting the request, checking input that needs no data.
-- There, each `catch` ends its own path, by throwing or by returning what its case means (`nil` for `notFound`), so the `do` is the function's last statement.
-- A `do` nests in one place: around a workflow's start inside a transaction, where its `catch` returns what the closure built (the **temporal** skill's starting a run).
-- Inside a typed-throws function and outside a `do`, `throw .case` takes its type from the function. Inside a `do`, a `throw` is spelled in full: `throw BorrowBookUseCaseError.bookNotFound`.
-- An unknown error's description, `"\(error)"`, goes only in its log line.
-- A use case maps `CancellationError` to `.unknown` in a `catch` of its own that logs nothing, before the final one: the caller has gone, and a cancelled request is no failure to alert on. Everywhere else it propagates; only a workflow's wait that a signal may end early catches it and carries on (the **temporal** skill's waiting).
+- A use case throws its own error with typed throws, `async throws(BorrowBookUseCaseError)`. Repositories, ports and handlers use untyped `throws`.
+- Guards that need no data come first. Then one `do` holds the work through its `return`, as the function's last statement.
+- Its catches go from specific to general: rethrow the function's own error, map each error the caller acts on, then wrap the rest with its cause.
+- `catch let error as GetBookUseCaseError where error.code == .bookNotFound` picks one case of another use case's error.
+- A caller that handles every outcome, such as a handler, switches over `error.code` with no `default`, so a code added later fails its build.
+- A function with a step it can do without gives that step a second `do`, after the first, whose `catch` logs.
 
 ## Concurrency
 
-Every package builds with the **architecture** skill's Swift settings.
-
-- Everything that crosses a boundary is `Sendable`: models, inputs, commands, errors, protocols. Structs and enums by default; an actor only for mutable state shared across tasks; `Mutex` from `Synchronization` for a small piece of state touched synchronously.
-- `@unchecked Sendable`, `nonisolated(unsafe)` and `@preconcurrency` appear only where a dependency needs one: once, in the adapter that wraps it, with the reason on the line above.
-- Concurrency is structured. Long-running work is a `Service` in the `ServiceGroup`; work that must outlive a request is a workflow (the **temporal** skill); concurrency inside a request is `async let` or a task group, which end with the request.
-- A requirement from a library built without `NonisolatedNonsendingByDefault` is implemented with `@concurrent` on each `async` closure parameter, since the library's plain spelling means `@concurrent` there and the caller's isolation here: Hummingbird middleware's `next` is written `next: @concurrent (Request, Context) async throws -> Response`, a grpc-swift `ServerInterceptor`'s `next: @concurrent @Sendable (…)`, and a `ClientInterceptor`'s `next: @concurrent (…)`.
-- CPU-heavy synchronous work, such as hashing a password, runs on `NIOThreadPool.singleton.runIfActive { … }`, off the cooperative pool.
-- Every server type is nonisolated or an actor of its own.
+- What crosses a boundary is `Sendable`: models, inputs, commands, errors, protocols. Mutable state shared across tasks is an actor, or a `Mutex` when it's small and touched synchronously.
+- Concurrency is structured: `async let` or a task group inside a request, a `Service` for what runs as long as the process, a workflow for what must outlive both.
+- CPU-heavy work, such as hashing a password, runs on `NIOThreadPool.singleton.runIfActive { … }`.
+- A requirement from a library built without `NonisolatedNonsendingByDefault` is implemented with `@concurrent` on each `async` closure parameter: `next: @concurrent (Request, Context) async throws -> Response`.
+- `@unchecked Sendable`, `nonisolated(unsafe)` and `@preconcurrency` sit only in the adapter that wraps the dependency needing one, with the reason on the line above.
 
 ## Access control and imports
 
-- Inside a service's package, what another target uses is `package`, the rest internal or `private`. `public` is for libraries other packages link: `<project>-core`, `<project>-protos`.
-- A `package` struct spells its `package init`.
-- Imports are internal by default. A file imports a target or product `package` when its types appear in its `package` declarations, `public` when in `public` ones, and plainly otherwise.
-- A file imports every target or product whose members it uses (`MemberImportVisibility`): `SwiftProtobuf` for a message's `.with { … }`, `Persistence` or `PersistencePostgres` for `withTransaction`, `<Project>Authentication` for a `UserRole`'s `rawValue`, the Foundation block for `uuidString`.
-- Access levels go on members.
+- `package` is for what another target uses; the rest is internal, and stored dependencies are `private`. `public` is for a library other packages link.
+- A `package` struct spells out its `package init`.
+- A file imports a target or product `package` when its types appear in the file's `package` declarations, an initializer's parameters and a generic constraint included, and plainly otherwise. A workflow, its activities and a use case that holds a client all `package import Temporal`.
+- A file imports every module whose members it uses, which `MemberImportVisibility` checks.
 
 ## Foundation
-
-Owned code imports Foundation's essentials only, with the access level the file needs:
 
 ```swift
 #if canImport(FoundationEssentials)
@@ -78,39 +53,31 @@ package import Foundation
 #endif
 ```
 
-- A file imports it only when it uses a Foundation type, after its other imports.
-- A scoped import takes the same condition: `import struct FoundationEssentials.Data` under `#if canImport(FoundationEssentials)`.
-- A service declares each dependency's traits so it links Foundation's essentials only (the **architecture** skill's traits and Foundation).
+The block follows the other imports, in each file that uses a Foundation type or a member of one, such as `uuidString` in a log line, at the access level the file needs. Test files import `Foundation`.
 
 ## Types and values
 
-- Models, inputs, commands and outputs are structs of `let` properties. Closed sets are enums (`LoanStatus`); a set that grows while processes built before a new value must still decode it is a `RawRepresentable` string struct with static members (`UserRole`), which a contract carries as its raw string (the **grpc** skill's contracts).
-- Instants are `Date` and durations `Duration`. A `TimeInterval` appears only at a `Date`'s arithmetic, converted once in the policy or model method that owns the duration: `let loanSeconds = loanPeriod / .seconds(1)`, then `borrowedAt.addingTimeInterval(loanSeconds)`.
-- A calendar date, such as a book's publication date, is a Core value of year, month and day, a `DATE` column and an RFC 3339 full-date `string` (`1997-06-26`) in a contract, `format: date` over HTTP.
-- Ids are `UUID` in owned Swift and lowercase strings on the wire, over gRPC and HTTP alike; the gateway's generated types hold them as `String`s (the **hummingbird** skill's OpenAPI types).
-- Absence is an optional, and a nullable column in Postgres.
-- A value that can be invalid is validated where it's made, by a failable initializer, so a model holds only valid ones.
-- Protocols exist only where substitution is real: use cases, repositories, scopes, the database and ports. Models, commands, policies and configuration are concrete. Ids and stored dates come from the database, and a use case that decides on time reads `Date.now` once and passes it to the policy's or model's method that holds the rule (`policy.dueDate(borrowedAt:)`, `loan.isPastDue(at:)`), which a test calls with any instant.
-- Stored dependencies are existentials (`any CatalogClient`), except `TemporalClient`, which Core holds as the concrete type; parameters are opaque where they can be (`some JWTAlgorithm`), and a type is generic where the compiler must check a constraint on it or it wraps a library's generic client: a use case over its database, `GRPCCatalogClient<Transport>`.
+- A dependency is held as `any Protocol`; a use case is generic over its database, so the compiler checks its scope. `TemporalClient` is held as the concrete type.
+- Protocols exist where substitution is real: use cases, repositories, scopes, databases and ports. Models, commands and policies are concrete.
+- Instants are `Date`, durations `Duration`, ids `UUID`, written lowercase in JSON, logs and workflow ids.
+- Absence is an optional, and a nullable column.
+- A value that can be invalid is checked where it's made, by a failable initializer.
+- A call constructs with the type's name (`PaginationMetadata(page: page, …)`); static members stay short (`.seconds(30)`, `.email`).
 
 ## Documentation comments
 
-- `///`, starting with a one-line summary; a following paragraph says why, or what a caller must know.
-- Every use case says the requirement it implements and the database role it runs on; every port, what the service needs from it.
-- A comment adds what the name doesn't say.
+- `///`, opening with one line; what follows says why, or what a caller must know.
+- A comment says what the name doesn't, as the code is now, wrapped at 100 columns.
+- A file opens with the license header of the repository's `.license_header_template`, where it has one.
 
 ## Formatting
 
-- swift-format with the repository's `.swift-format`, over every Swift file in the repository, `Tests/` and `Package.swift` included, as CI's Soundness runs it: formatting them in place leaves no diff, and the same files pass the strict lint.
+- swift-format, with the repository's `.swift-format`, over `Sources`, `Tests` and `Package.swift`:
 
   ```
-  git ls-files -z --cached --others --exclude-standard '*.swift' | xargs -0 swift-format format --parallel --in-place
-  git ls-files -z --cached --others --exclude-standard '*.swift' | xargs -0 swift-format lint --strict --parallel
+  swift format format --in-place --recursive Sources Tests Package.swift
+  swift format lint --strict --recursive Sources Tests Package.swift
   ```
-- `.swift-format` sets four-space indentation and 120-column lines; a line break before each argument of a call or declaration that wraps, respecting existing line breaks; trailing commas in multi-element collections; and `indentConditionalCompilationBlocks: false`, so the `FoundationEssentials` block stays flush left.
-- It keeps swift-format's default rules, ordered imports among them, with no `rules` map, since one turns off every rule it doesn't name.
 
-## Warnings from dependencies
-
-- A warning in code the project can't change, such as one inside a third-party macro's expansion, is a departure in the plan's Decisions (the **architecture** skill's plan) naming the dependency, its version and the warning, and it leaves in the change that raises the dependency to a release without it.
-- Every target keeps its warnings on in `Package.swift` and its flags, and CI's test builds keep warnings-as-errors (the **delivery** skill's gate).
+- `.swift-format` sets four-space indentation, a line break before each argument of a call that wraps, existing line breaks respected, trailing commas in multi-line collections, and `indentConditionalCompilationBlocks: false`.
+- A line past about 130 columns breaks, an argument per line.

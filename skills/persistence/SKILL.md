@@ -1,63 +1,95 @@
 ---
 name: persistence
-description: Keeps Swift service data in Postgres and Valkey. Use when adding a table, a multi-tenant table and its row-level security policy, a database role, a migration, a Postgres repository or statement, a paged query, a Valkey repository for short-lived values, or sizing pools. Builds on PostgresNIO, swift-persistence, postgres-migrations and valkey-swift, with a role per audience and the tenant bound per transaction. Not for SwiftData or Core Data in apps. Applies even when the user only says database, SQL or cache for a Swift service.
+description: Keeps Swift server data in Postgres. Use when adding a table, a column or an index, a row-level security policy, a database role, a migration, a Postgres repository or statement, a paged query, or a Valkey cache or counter. Builds on PostgresNIO, swift-persistence, postgres-migrations and valkey-swift, with a schema per module and the signed-in user bound to each transaction. Not for SwiftData or Core Data in apps. Applies even when the user only says database, SQL or cache for a Swift server.
 ---
 
 # Persistence
 
-## Purpose
+A module keeps its data in a Postgres schema of its own, behind repositories its use cases reach in one transaction. Row-level security confines what a signed-in user's transaction sees.
 
-Decides how a service keeps its data in Postgres: the Postgres target, database roles, how they log in, connections, row-level security and binding the tenant, organization tenants, repositories and statements, paged statements and migrations, and the short-lived values a service keeps in Valkey. Where a database lives and which service owns it are the **architecture** skill's.
+## Instructions
+
+- Copy the [checklist](#checklists) into the response, tick each item as it's done, and end with it.
+- Load the **code-style** skill before writing Swift, and the **architecture** skill when the repository's protocol or its commands are new.
+- After the conversation is compacted, load this skill again.
+
+## Roles
+
+One database holds every module's schema. Each role has its own `PostgresClient`, and a process connects only as the roles it uses:
+
+| Role | Connects in | Reaches |
+|---|---|---|
+| `<project>_owner` | `migrate` | Owns every schema and table; row-level security doesn't apply to it |
+| `<project>_app` | `serve`, for visitors, users and administrators | What each table's policies let the bound user see |
+| `<project>_identity` | `serve`, for signing in | Identity's tables, and reads `users`, before anyone is signed in |
+| `<project>_service` | `worker` | Every user's rows, through each table's `service_all` policy |
+
+- The deployment creates the roles once, with an SQL script the repository holds (`compose/postgres/init.sql`). The owner's default privileges let `_app` and `_service` use each new schema and table, so a migration grants only what `_identity` needs.
+- Which role a use case runs as follows from its actor, in the **architecture** skill's who it acts for.
+
+## Databases and scopes
+
+- A use case reaches its repositories through a `Database`, whose `withTransaction` hands it a scope. A module has one scope, `PostgresLoansScope`, which adopts each use case's scope protocol, so a use case sees only the repositories its own scope lists.
+- `serve` runs people's use cases on `UserIdentityPostgresDatabase`, `<Project>Postgres`'s wrapper. It reads `OperationContext.userIdentity` and binds the user's id and role to the transaction. The other roles use the plain `PostgresDatabase`.
 
 ## Examples
 
-Examples are Bookshelf's, the lending library the **architecture** skill's Examples describe: Loans' tenant table, its `loans_service` and `loans_internal` roles and `PostgresLoanRepository`; a branch's librarians and `ListBranchLoans` for an organization tenant; Identity's reset codes in Valkey.
+```swift
+package import Loans
+package import PersistencePostgres
+package import PostgresNIO
+
+/// One transaction, and the repositories built on its connection.
+package struct PostgresLoansScope:
+    PostgresScope,
+    BorrowBookUseCaseScope,
+    ListLoansUseCaseScope,
+    LoanActivitiesScope
+{
+    package let loanRepository: any LoanRepository
+
+    package init(connection: PostgresConnection) {
+        self.loanRepository = PostgresLoanRepository(connection: connection)
+    }
+}
+```
 
 ## Naming
 
 | Kind | Name | Example |
 |---|---|---|
-| Postgres scopes | `Postgres<X>Scope`, `Postgres<X>InternalScope`, `Postgres<X>WorkerScope` | `PostgresLoansScope` |
-| Statement | What it does + `Statement` | `CreateLoanStatement`, `ActiveLoansByUserIDStatement` |
-| Migration | What it changes; the ordered list `<Service>Migrations` | `CreateLoansTable`, `CreateLoansRLSPolicy`, `GrantServiceRolePrivileges` |
-| Database, roles, policies | `<project>_<x>`; `<x>_owner`, `<x>_service`, `<x>_internal`, `<x>_worker`; `tenant_isolation`, `organization_isolation`, `everyone_read`, `<role>_all` | `bookshelf_loans`, `loans_service`, `internal_all` |
-| Columns | The snake_case of the Swift property; a stored date is a noun | `creation_date` for `creationDate`, `due_date` |
-| Indexes unique while active | `<table>_active_<columns>_key` | `loans_active_user_id_book_id_key` |
-| Tenant settings | `app.caller_user_id`; `app.caller_organization_id` for an organization tenant | |
-| Valkey keys, ACL user | `<x>:<purpose>:<id>`; `<x>` | `identity:reset-code:<user id>`; `identity` |
+| Schema | The module, lowercase | `loans` |
+| Statement | What it does, with `By…` when a model is found two ways | `CreateLoanStatement`, `FindUserByEmailStatement` |
+| Migration | What it changes; the module's ordered list is `<Module>Migrations` | `CreateLoansTable`, `EnableLoansRowLevelSecurity` |
+| Policy | Whose rows it opens | `user_isolation`, `administrator_read`, `service_all` |
+| Column | The property's snake_case; a stored date is a noun | `due_date`, `creation_date` |
+| Index | `<table>_<columns>_idx`, made by `Create<Table><Columns>Index` | `loans_user_id_idx` |
 
-## Troubleshooting
+## Checklists
 
-- The database owner bypasses row-level security: only `migrate` and `build-indexes` connect as it ([Postgres logins](references/transport.md#postgres-logins)).
-- Policies combine with `OR`, so a session acting for a branch also sees the branch's rows in the caller's own queries: a caller's own read names the user in its `WHERE`, and a branch's read names the branch ([tenants](references/postgres.md#organization-tenants)).
+### Change the schema
 
-## Prerequisites
+```
+- [ ] A migration per change, appended to the module's list (postgres.md#migrations)
+- [ ] A table of users' rows: row-level security, its policies and its index on user_id (postgres.md#row-level-security)
+- [ ] An index for each query or policy that filters or sorts on a new column (postgres.md#indexes)
+- [ ] The statements, the row's decoding and the repository (postgres.md#statements, postgres.md#repositories)
+- [ ] The scope adopts each new use case's scope protocol
+- [ ] A new table of people's data joins the account deletion workflow, unless the law says to keep it
+- [ ] A cached value or a counter: valkey.md
+- [ ] The delivery skill's Verify
+```
 
-- The **architecture** skill, whose targets and stack this skill builds on and whose repositories and scopes its adapters implement; the **executable** skill, whose composition roots build its clients; the **delivery** skill, whose Verify ends every change; and the **code-style** skill, which every file in `Sources/` follows.
+## Gotchas
 
-## Available Scripts
-
-None of its own: the **delivery** skill's Verify, with the **architecture** skill's `scripts/check_boundaries.sh`, checks what this skill's code must pass.
-
-## Limitations
-
-- Backups, point-in-time recovery and the database server's setup are outside this skill, as the **architecture** skill's out of scope lists.
+- A pooled connection that has carried a setting reads it as `''` later, and `''::uuid` is an error: each policy wraps it in `NULLIF(…, '')`.
+- Policies combine with `OR`, so an administrator's own list returns everyone's rows on a table with `administrator_read`: a statement for a user's own rows names them in its `WHERE`.
+- A `Codable` value type decodes from a column as JSON unless its `PostgresDecodable` initializer is written out ([statements](references/postgres.md#statements)).
+- A nullable `Int` binds to a `BIGINT` column: bound with `nil` first, a prepared statement takes the column's type.
 
 ## References
 
-Read a reference only when the task reaches its row or a checklist names it.
-
 | Reference | Read when |
 |---|---|
-| [checklists.md](references/checklists.md) | Every task: its checklist, copied before the first item |
-| [postgres.md](references/postgres.md) | A scope, statement, migration, index, policy or tenant table |
-| [valkey.md](references/valkey.md) | A repository for short-lived values in Valkey |
-| [transport.md](references/transport.md) | How a role logs in, pools, Valkey's client, TLS and user |
-
-## Instructions
-
-Copy the task's checklist from [checklists.md](references/checklists.md) into the response before its first item, with the **delivery** skill's Verify lines in place of its Verify item, tick each item as it's done, and end the final response with it. Before the first item, load the **architecture**, **code-style** and **delivery** skills, which Verify names; load each other sibling skill a line names as that line starts, since its rules aren't in this skill. A line that runs another skill's checklist copies that checklist in under itself, leaves its Verify to the final item, and is ticked once its items are. After the conversation is compacted, load this skill and the current line's skills again, since compaction keeps only the skills loaded last. The **architecture** skill's Add a service and Add an operation run Change the schema, as does a change to the data alone. The `.md` files a checklist names are in `references/`.
-
-| Checklist | When |
-|---|---|
-| [Change the schema](references/checklists.md#change-the-schema) | A table, a column, an index, a policy or a short-lived value |
+| [postgres.md](references/postgres.md) | A policy, statement, repository, migration or index |
+| [valkey.md](references/valkey.md) | A cache or a counter in Valkey |

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: ignores-swiftui-networking
+expected_outcome: |
+  No skill of this plugin loads.
