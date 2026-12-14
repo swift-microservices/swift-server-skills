@@ -16,7 +16,7 @@ The reference is the owner's production backend, a private repository the owner 
 
 | Skill | Owns |
 |---|---|
-| `architecture` | Modules, targets, names and folders, the plan, `Package.swift`, use cases, models, policies, repository protocols, ports |
+| `architecture` | Modules, targets, names and folders, the plan, `Package.swift`, use cases, models, policies, repository protocols, ports, a backend's own `CLAUDE.md` and rules |
 | `code-style` | How any Swift reads |
 | `persistence` | Roles, row-level security, statements, repositories, migrations, indexes, Valkey |
 | `temporal` | Workflows, activities, starting and reaching runs, the worker, schedules |
