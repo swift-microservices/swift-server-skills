@@ -10,7 +10,7 @@
       "name": "swift-server-skills",
       "source": "./",
       "strict": false,
-      "version": "0.7.0",
+      "version": "0.8.0",
       "description": "Skills for Swift server backends built as modular monoliths: architecture, code style, persistence, Temporal, Hummingbird, executables, configuration, observability, testing, security, delivery and authentication, with use case protocols as each module's public API, Postgres row-level security and a workflow layer for processes that span modules.",
       "author": {
         "name": "Zaid Rahhawi"
