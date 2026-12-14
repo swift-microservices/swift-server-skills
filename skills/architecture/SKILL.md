@@ -1,6 +1,6 @@
 ---
 name: architecture
-description: Architects modular-monolith Swift backends. Use when planning a Swift backend, splitting it into modules, adding a module or an operation, writing a use case, domain model, error, repository or port, orchestrating a process that writes into several modules, laying out targets or writing its Package.swift, placing and naming files, or reviewing a Swift server's architecture. Builds on Hummingbird, Postgres and Temporal in one Swift package, with use case protocols as each module's public API. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
+description: Architects modular-monolith Swift backends. Use when planning a Swift backend, splitting it into modules, adding a module or an operation, writing a use case, domain model, error, repository or port, orchestrating a process that writes into several modules, laying out targets or writing its Package.swift, placing and naming files, writing the backend's CLAUDE.md or rules, or reviewing a Swift server's architecture. Builds on Hummingbird, Postgres and Temporal in one Swift package, with use case protocols as each module's public API. Not for iOS, macOS or SwiftUI apps. Applies even when the user doesn't name the architecture.
 ---
 
 # Architecture
@@ -90,6 +90,7 @@ Examples are Bookshelf's, a lending library:
 - [ ] The package: Package.swift and the shared targets (package.md)
 - [ ] Run the executable skill's Add the executable
 - [ ] Run the delivery skill's Set up CI/CD
+- [ ] Run Write the project's instructions
 - [ ] The delivery skill's Verify
 ```
 
@@ -105,6 +106,7 @@ Examples are Bookshelf's, a lending library:
 - [ ] The executable: the module's part of each root (the executable skill)
 - [ ] Run the hummingbird skill's Add a route for each public operation
 - [ ] Run the testing skill's Add tests
+- [ ] The module's rule, when it has business rules of its own (instructions.md#a-modules-rule)
 - [ ] The delivery skill's Verify
 ```
 
@@ -120,6 +122,18 @@ Examples are Bookshelf's, a lending library:
 - [ ] Run the hummingbird skill's Add a route, if it's public
 - [ ] Run the testing skill's Add tests
 - [ ] The delivery skill's Verify
+```
+
+### Write the project's instructions
+
+For a new backend, or to cut an existing one's instructions down to what is its own.
+
+```
+- [ ] The plugin, installed for the project (instructions.md#installing-the-plugin)
+- [ ] CLAUDE.md, with the user's answers on how they work (instructions.md#claudemd)
+- [ ] A rule per module with business rules of its own, and for Workflows and Gateway (instructions.md#a-modules-rule)
+- [ ] Each line checked: what a skill or the code states is deleted, and a departure from a skill says why (instructions.md#what-goes-where)
+- [ ] Each command, path and type they name exists
 ```
 
 ### Review a backend
@@ -158,3 +172,4 @@ Run from the package's root; it exits non-zero on failure:
 | [models.md](references/models.md) | A model, a policy, a repository protocol and its commands, or a port |
 | [package.md](references/package.md) | `Package.swift`, a target's dependencies, the stack and its versions |
 | [plan.md](references/plan.md) | Planning a backend, or searching for an established solution |
+| [instructions.md](references/instructions.md) | The backend's own `CLAUDE.md` and `.claude/rules/` |

@@ -18,7 +18,7 @@ The stack is Hummingbird, Postgres, Temporal and, where a cache is needed, Valke
 
 | Skill | Decides |
 |---|---|
-| `architecture` | Modules and their targets, how they work together, the plan, `Package.swift`, use cases, models, repositories' protocols and ports |
+| `architecture` | Modules and their targets, how they work together, the plan, `Package.swift`, use cases, models, repositories' protocols and ports, the backend's own `CLAUDE.md` and rules |
 | `code-style` | How the Swift reads: naming values before a call, typed errors, concurrency, imports, documentation, formatting |
 | `persistence` | Postgres roles, row-level security, statements, repositories, migrations and indexes; Valkey for caches and counters |
 | `temporal` | Workflows, activities, starting and reaching a run, changing a workflow, the worker and schedules |
@@ -64,7 +64,7 @@ Then open `/plugins` in Codex and install `swift-server-skills`.
 .agents/plugins/marketplace.json    the Codex marketplace
 agents/                             Claude Code subagents: builder.md, reviewer.md, researcher.md
 skills/                             each with SKILL.md and agents/openai.yaml
-├── architecture/      references/ (modules.md, use-cases.md, models.md, package.md, plan.md), scripts/check_boundaries.sh
+├── architecture/      references/ (modules.md, use-cases.md, models.md, package.md, plan.md, instructions.md), scripts/check_boundaries.sh
 ├── authentication/    references/ (tokens.md, credentials.md)
 ├── code-style/        references/ (style.md), scripts/check_style.sh
 ├── configuration/
