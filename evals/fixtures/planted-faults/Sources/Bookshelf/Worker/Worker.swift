@@ -25,11 +25,7 @@ struct Worker: AsyncParsableCommand {
             // MARK: - Worker
             let temporalConfig = config.scoped(to: "temporal")
             let host = try temporalConfig.requiredString(forKey: "host")
-            let workerConfiguration = TemporalWorker.Configuration(
-                namespace: try temporalConfig.requiredString(forKey: "namespace"),
-                taskQueue: try temporalConfig.requiredString(forKey: "taskQueue"),
-                instrumentation: TemporalWorker.Configuration.Instrumentation(serverHostname: host)
-            )
+            let workerConfiguration = try TemporalWorker.Configuration(configReader: temporalConfig)
             let temporalWorker = try TemporalWorker(
                 configuration: workerConfiguration,
                 target: .dns(host: host, port: 7233),

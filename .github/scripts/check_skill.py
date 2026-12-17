@@ -42,7 +42,7 @@ CONTENTS_AFTER_LINES = 100
 MAX_CONCURRENT_AGENTS = 4  # the most subagents a skill may ask for at once
 
 # Shapes the skills replaced; the organization's name, swift-microservices, stays.
-RETIRED_TERMS = re.compile(r"(?<!swift-)\bmicroservices?\b|\bKafka\b|XInternalService|\bXGRPC\b|\bXProtos\b|\bVapor\b", re.I)
+RETIRED_TERMS = re.compile(r"(?<!swift-)\bmicroservices?\b|\bKafka\b|XInternalService|\bXGRPC\b|\bXProtos\b|\bVapor\b|\bTemporal(?:Client|Worker)\.Configuration\(config:", re.I)
 
 failures: list[str] = []
 

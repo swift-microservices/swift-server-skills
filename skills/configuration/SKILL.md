@@ -40,7 +40,7 @@ extension Dictionary where Key == AbsoluteConfigKey, Value == ConfigValue {
             "jwt.publicKeyPath": "/run/secrets/jwt-public",
             "postgres.app.database": "bookshelf",
             "postgres.app.user": "bookshelf_app",
-            "temporal.taskQueue": "bookshelf",
+            "temporal.worker.taskqueue": "bookshelf",
             "loans.maximumActiveLoans": 5,
             "loans.loanPeriodSeconds": 1_814_400,
         ]
@@ -59,11 +59,24 @@ What differs in each environment, such as a host, a password or a provider's key
 | `temporal`, `http.server`, `jwt` | What the process has once |
 | `<provider>` | A provider's client: `resend.apiKey` |
 
-A key is dotted scopes with a lowerCamelCase leaf. A duration names its unit (`loanPeriodSeconds`), and a file's path ends in `Path`.
+A key is dotted scopes with a lowerCamelCase leaf. A duration names its unit (`loanPeriodSeconds`), and a file's path ends in `Path`. A key that a library's reader reads keeps the library's spelling, such as `temporal.worker.taskqueue`.
 
 ## Readers
 
-A type made from settings gets an `init(config:)` in the executable's `Configuration/Type+ConfigReader.swift`, which documents and reads its keys:
+A library's own reader comes first. Once the package is resolved, look for one before writing any:
+
+```
+grep -rn "ConfigReader" .build/checkouts/<library>/Sources
+```
+
+- The root calls it on the scoped config: `try TemporalWorker.Configuration(configReader: config.scoped(to: "temporal"))`. One inside an `#if` needs that trait in `Package.swift`.
+- Its keys are read from the initializer's body and the readers it calls, since the documentation can miss one: how each is spelled, which are required, and what the optional ones fall back to.
+- Each required key has a default or a place in the deployment's settings. So does an optional key whose fallback is wrong for the backend.
+- A property it doesn't read is a lone read in the root, set on the value it returns.
+
+`PostgresClient.Configuration(config:)`, `JWTIssuer(config:)`, `JWTAuthenticator(config:)`, `ApplicationConfiguration(reader:)`, `TemporalClient.Configuration(configReader:)` and `TemporalWorker.Configuration(configReader:)` are such readers.
+
+A policy, or a library's type that has none, gets an `init(config:)` in the executable's `Configuration/Type+ConfigReader.swift`, which documents and reads its keys:
 
 ```swift
 extension LoanPolicy {
@@ -82,7 +95,6 @@ extension LoanPolicy {
 
 - The root scopes it: `try LoanPolicy(config: config.scoped(to: "loans"))`. A lone value for one argument is read in the root.
 - Reads are `required…`, with the standard value in the defaults, so a malformed override fails at startup.
-- These libraries bring their own reader, whose documentation lists its keys: `PostgresClient.Configuration(config:)`, `JWTIssuer(config:)`, `JWTAuthenticator(config:)`, `ApplicationConfiguration(reader:)`. The executable writes the others, Temporal's included (the **temporal** skill's worker).
 - A password or an API key is read with `isSecret: true`. A signing key or a certificate is a file, and its setting the file's path (the **security** skill).
 
 ## Examples
@@ -100,7 +112,7 @@ let loanEmailSender = try ResendLoanEmailSender(client: resendClient, config: co
 
 ```
 - [ ] Its key, in the scope of what it configures (Keys)
-- [ ] Its reader: the type's init(config:) with its documentation, or a lone read in the root (Readers)
+- [ ] Its reader: the library's own, with every key it reads accounted for; else the type's init(config:) with its documentation, or a lone read in the root (Readers)
 - [ ] Its default, or its place in .env.example, compose.yaml and the README's table (Defaults)
 - [ ] The delivery skill's Verify
 ```

@@ -115,6 +115,7 @@ extension AccountDeletionWorkflow {
 - Workflow code is replayed, so the clock, `UUID()`, randomness, I/O, and iterating a `Dictionary` or `Set` break it. Time is `context.now`; anything random or external comes from the input or an activity.
 - Temporal checks `Codable` at run time: a payload holding a type that lacks it compiles, then fails on every attempt.
 - The worker's `gracefulShutdownPeriod` defaults to zero, so each deploy cuts activities off and runs their effects again ([the worker](references/worker.md#the-worker)).
+- A client without `temporal.client.namespace` starts its runs in the namespace named `default`, with no error, and no worker takes them ([the connection](references/worker.md#the-connection)).
 - Temporal stores every payload and error unencrypted: a password travels as its hash, only a short-lived code or link token the run emails travels plain, and an error carries no one's data.
 - A run that returns while an update is still acting drops it: the run waits for `context.allHandlersFinished` before it acts on the update.
 
