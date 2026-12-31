@@ -38,8 +38,10 @@ extension Dictionary where Key == AbsoluteConfigKey, Value == ConfigValue {
             "http.server.host": "0.0.0.0",
             "http.server.port": 8080,
             "jwt.publicKeyPath": "/run/secrets/jwt-public",
+            "postgres.app.port": 5432,
             "postgres.app.database": "bookshelf",
             "postgres.app.user": "bookshelf_app",
+            "postgres.app.tls.mode": "require",
             "temporal.worker.taskqueue": "bookshelf",
             "loans.maximumActiveLoans": 5,
             "loans.loanPeriodSeconds": 1_814_400,
@@ -74,7 +76,7 @@ grep -rn "ConfigReader" .build/checkouts/<library>/Sources
 - Each required key has a default or a place in the deployment's settings. So does an optional key whose fallback is wrong for the backend.
 - A property it doesn't read is a lone read in the root, set on the value it returns.
 
-`PostgresClient.Configuration(config:)`, `JWTIssuer(config:)`, `JWTAuthenticator(config:)`, `ApplicationConfiguration(reader:)`, `TemporalClient.Configuration(configReader:)` and `TemporalWorker.Configuration(configReader:)` are such readers.
+`ApplicationConfiguration(reader:)`, `TemporalClient.Configuration(configReader:)` and `TemporalWorker.Configuration(configReader:)` are such readers.
 
 A policy, or a library's type that has none, gets an `init(config:)` in the executable's `Configuration/Type+ConfigReader.swift`, which documents and reads its keys:
 
@@ -93,8 +95,53 @@ extension LoanPolicy {
 }
 ```
 
-- The root scopes it: `try LoanPolicy(config: config.scoped(to: "loans"))`. A lone value for one argument is read in the root.
-- Reads are `required…`, with the standard value in the defaults, so a malformed override fails at startup.
+`PostgresClient.Configuration` is such a type. Each role's client reads these keys under its own scope, such as `postgres.app`:
+
+```swift
+extension PostgresClient.Configuration {
+    /// How one database role connects.
+    ///
+    /// ## Configuration keys
+    /// - `host`, `database`, `user` (string, required): the server and the role.
+    /// - `port` (int, required): the server's port.
+    /// - `password` (string, required, secret): the role's password.
+    /// - `tls.mode` (string, required): `require` connects only over TLS, verifying the server's
+    ///   certificate chain and that it names `host`; `disable` connects without TLS.
+    /// - `tls.trustRootsPath` (string, optional, default: the system's trust roots): a PEM file of
+    ///   the authorities that sign the server's certificate.
+    init(config: ConfigReader) throws {
+        let host = try config.requiredString(forKey: "host")
+        let port = try config.requiredInt(forKey: "port")
+        let database = try config.requiredString(forKey: "database")
+        let user = try config.requiredString(forKey: "user")
+        let password = try config.requiredString(forKey: "password", isSecret: true)
+        let tlsMode = try config.requiredString(forKey: "tls.mode", as: TLSMode.self)
+
+        var tlsConfiguration = TLSConfiguration.makeClientConfiguration()
+        if let trustRootsPath = config.string(forKey: "tls.trustRootsPath") {
+            tlsConfiguration.trustRoots = .file(trustRootsPath)
+        }
+
+        self.init(
+            host: host,
+            port: port,
+            username: user,
+            password: password,
+            database: database,
+            tls: tlsMode == .require ? .require(tlsConfiguration) : .disable
+        )
+    }
+
+    /// What `tls.mode` may say.
+    private enum TLSMode: String {
+        case require
+        case disable
+    }
+}
+```
+
+- The root scopes each: `try LoanPolicy(config: config.scoped(to: "loans"))`. A lone value for one argument is read in the root.
+- Reads are `required…`, with the standard value in the defaults, so a malformed override fails at startup. A key with no standard value, such as `tls.trustRootsPath`, is an optional read, and its documentation says what leaving it out means.
 - A password or an API key is read with `isSecret: true`. A signing key or a certificate is a file, and its setting the file's path (the **security** skill).
 
 ## Examples

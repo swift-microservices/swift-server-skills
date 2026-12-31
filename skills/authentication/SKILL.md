@@ -1,6 +1,6 @@
 ---
 name: authentication
-description: Authenticates users of Swift server backends. Use when adding sign-up, sign-in, sessions, refresh tokens, password reset or password hashing, attempt limits, JWT access tokens and their signing key, a signed-in or administrators' route, roles or organizations in a token, or reviewing a Swift server's authentication. Builds on swift-authentication and its JWT and Hummingbird packages. Not for an app's sign-in screens. Applies even when the user only says login or auth.
+description: Authenticates users of Swift server backends. Use when adding sign-up, sign-in, sessions, refresh tokens, password reset or password hashing, attempt limits, JWT access tokens and their signing key, a signed-in or administrators' route, roles or organizations in a token, or reviewing a Swift server's authentication. Builds on jwt-kit and hummingbird-auth. Not for an app's sign-in screens. Applies even when the user only says login or auth.
 ---
 
 # Authentication
@@ -28,9 +28,29 @@ description: Authenticates users of Swift server backends. Use when adding sign-
 
 1. `BearerAuthenticationMiddleware` verifies the access token and gives the request its `UserIdentity`: a user id and a role.
 2. The handler passes it to the use case as `subject`.
-3. `UserIdentityMiddleware` binds it in `OperationContext`, where the database reads it and binds the id and role to each transaction.
+3. `UserIdentityMiddleware` binds it to the request's task, where the database reads it and binds the id and role to each transaction.
 
 Nothing below the middleware sees that a token is a JWT.
+
+`<Project>Core` holds the binding: `withUserIdentity` binds the user for an operation, and `UserIdentity.current` reads it anywhere below:
+
+```swift
+extension UserIdentity {
+    /// The signed-in user the current task acts for, or `nil` when it acts for none.
+    package static var current: UserIdentity? { bound }
+
+    @TaskLocal static var bound: UserIdentity? = nil
+}
+
+package func withUserIdentity<Result>(
+    _ identity: UserIdentity,
+    _ operation: () async throws -> Result
+) async throws -> Result {
+    try await UserIdentity.$bound.withValue(identity) {
+        try await operation()
+    }
+}
+```
 
 ## Sessions
 

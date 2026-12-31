@@ -58,6 +58,29 @@ func run() async throws {
 
 It's the only command that reads the owner's password.
 
+`PostgresClient.withClient` is `<Project>Postgres`'s, for a command that runs once and for tests. Its client lives as long as the operation; `serve` and the worker run theirs in the `ServiceGroup`:
+
+```swift
+extension PostgresClient {
+    package static func withClient<T: Sendable>(
+        configuration: PostgresClient.Configuration,
+        isolation: isolated (any Actor)? = #isolation,
+        operation: (PostgresClient) async throws -> T
+    ) async throws -> T {
+        let client = PostgresClient(configuration: configuration, backgroundLogger: Logger.current)
+
+        return try await withThrowingTaskGroup { group in
+            group.addTask {
+                await client.run()
+            }
+            defer { group.cancelAll() }
+
+            return try await operation(client)
+        }
+    }
+}
+```
+
 ## Serve
 
 ```swift
@@ -65,14 +88,9 @@ try await withLogger(logger) { logger in
     // MARK: - Infrastructure
     // MARK: Keys
     let jwtConfig = config.scoped(to: "jwt")
-    let jwtAuthenticator = try await JWTAuthenticator<JWTUserIdentity>(config: jwtConfig)
-    let authenticator = UserIdentityAuthenticator(authenticator: jwtAuthenticator)
+    let authenticator = try await UserIdentityAuthenticator(config: jwtConfig)
     // The only process that signs tokens, so the only one that reads the private key.
-    let jwtIssuer = try await JWTIssuer<JWTUserIdentity>(config: jwtConfig)
-    let accessTokenIssuer = JWTAccessTokenIssuer(
-        issuer: jwtIssuer,
-        issuerName: try jwtConfig.requiredString(forKey: "issuer")
-    )
+    let accessTokenIssuer = try await JWTAccessTokenIssuer(config: jwtConfig)
 
     // MARK: Postgres
     let appPostgresConfiguration = try PostgresClient.Configuration(config: config.scoped(to: "postgres.app"))

@@ -80,8 +80,8 @@ let package = Package(
 | `X` | `Logging`, `Persistence`; with workflows `Temporal`, and `GRPCCore` for the `RPCError` a Temporal call throws |
 | `XPostgres` | `PersistencePostgres`, `PostgresNIO`, `PostgresMigrations`, `AsyncAlgorithms`, `Logging` |
 | `X<Technology>` | Its SDK, and `NIOPosix` for work on `NIOThreadPool` |
-| `Gateway` | `Hummingbird`, `HummingbirdAuth`, `AuthenticationHummingbird`, `Authentication`, `OperationContext`, `OpenAPIRuntime` with the `OpenAPIGenerator` plugin, `HTTPTypes`, `Logging` |
-| `<Project>` | The clients it builds, `Configuration`, `ArgumentParser`, `ServiceLifecycle`, `UnixSignals`, `OTel`, `SystemMetrics` |
+| `Gateway` | `Hummingbird`, `HummingbirdAuth`, `OpenAPIRuntime` with the `OpenAPIGenerator` plugin, `HTTPTypes`, `Logging` |
+| `<Project>` | The clients it builds, what its readers build them from, such as `JWTKit` and `NIOSSL`, `Configuration`, `ArgumentParser`, `ServiceLifecycle`, `UnixSignals`, `OTel`, `SystemMetrics` |
 
 `X` links a library when the module commits to it as a framework, as it does to `Temporal`, `Persistence` and `Logging`. A database, a provider or a hashing library sits behind a protocol an adapter implements.
 
@@ -94,11 +94,11 @@ let package = Package(
 | Postgres | PostgresNIO, [postgres-migrations](https://github.com/hummingbird-project/postgres-migrations) |
 | Cache and counters | [valkey-swift](https://github.com/valkey-io/valkey-swift) |
 | Durable work | [swift-temporal-sdk](https://github.com/apple/swift-temporal-sdk), with [grpc-swift-nio-transport](https://github.com/grpc/grpc-swift-nio-transport) for its connection |
-| Who is asking | [swift-authentication](https://github.com/swift-microservices/swift-authentication), its [JWT](https://github.com/swift-microservices/swift-authentication-jwt) and [Hummingbird](https://github.com/swift-microservices/swift-authentication-hummingbird) packages, [swift-operation-context](https://github.com/swift-microservices/swift-operation-context) |
+| JWT | jwt-kit |
 | Settings | [swift-configuration](https://github.com/apple/swift-configuration) |
 | Running | [swift-argument-parser](https://github.com/apple/swift-argument-parser), [swift-service-lifecycle](https://github.com/swift-server/swift-service-lifecycle) |
 | Telemetry | [swift-log](https://github.com/apple/swift-log), [swift-otel](https://github.com/swift-otel/swift-otel), [swift-system-metrics](https://github.com/apple/swift-system-metrics) |
-| TLS | [swift-nio-extras](https://github.com/apple/swift-nio-extras), for `TimedCertificateReloader` |
+| TLS | [swift-nio-ssl](https://github.com/apple/swift-nio-ssl), and [swift-nio-extras](https://github.com/apple/swift-nio-extras) for `TimedCertificateReloader` |
 | Digests and randomness | [swift-crypto](https://github.com/apple/swift-crypto) |
 | A provider with no SDK | [async-http-client](https://github.com/swift-server/async-http-client) |
 

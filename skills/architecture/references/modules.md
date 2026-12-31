@@ -86,8 +86,8 @@ A type moves here once a second module needs it:
 
 | Target | Holds |
 |---|---|
-| `<Project>Core` | `UserIdentity`, `UserRole`, `OperationContext.userIdentity`, `EmailAddress`, `OpaqueToken`, `Page` |
-| `<Project>Postgres` | Those types' Postgres conversions, the database that binds the signed-in user, the error every repository shares |
+| `<Project>Core` | `UserIdentity`, `UserRole`, `UserIdentity.current`, `Authenticator`, `EmailAddress`, `OpaqueToken`, `Page` |
+| `<Project>Postgres` | Those types' Postgres conversions, the database that binds the signed-in user, the error every repository shares, `PostgresClient.withClient` |
 | `<Project>JWT` | The payload of the token a request carries, and the authenticator that reads one back |
 
 ## Naming

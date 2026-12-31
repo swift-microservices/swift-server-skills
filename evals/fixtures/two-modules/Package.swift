@@ -20,17 +20,14 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/apple/swift-log.git", from: "1.15.0"),
         .package(url: "https://github.com/swift-microservices/swift-persistence.git", from: "1.0.0"),
-        .package(url: "https://github.com/swift-microservices/swift-persistence-postgres.git", from: "1.2.0"),
+        .package(url: "https://github.com/swift-microservices/swift-persistence-postgres.git", from: "2.0.0"),
         .package(url: "https://github.com/apple/swift-temporal-sdk.git", from: "1.5.0"),
-        .package(url: "https://github.com/swift-microservices/swift-operation-context.git", from: "1.0.0"),
         .package(url: "https://github.com/vapor/postgres-nio.git", from: "1.33.2"),
         .package(url: "https://github.com/hummingbird-project/postgres-migrations.git", from: "1.2.0"),
         .package(url: "https://github.com/hummingbird-project/hummingbird.git", from: "2.29.0", traits: ["ConfigurationSupport"]),
         .package(url: "https://github.com/hummingbird-project/hummingbird-auth.git", from: "2.5.0"),
-        .package(url: "https://github.com/swift-microservices/swift-authentication.git", from: "1.0.0"),
-        .package(url: "https://github.com/swift-microservices/swift-authentication-hummingbird.git", from: "1.0.0"),
-        .package(url: "https://github.com/swift-microservices/swift-authentication-jwt.git", from: "1.3.0"),
         .package(url: "https://github.com/vapor/jwt-kit.git", from: "5.7.1"),
+        .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.37.8"),
         .package(url: "https://github.com/apple/swift-openapi-generator.git", from: "1.14.4"),
         .package(url: "https://github.com/apple/swift-openapi-runtime.git", from: "1.13.4", traits: []),
         .package(url: "https://github.com/apple/swift-async-algorithms.git", from: "1.1.7"),
@@ -42,17 +39,12 @@ let package = Package(
         // MARK: - Shared
         .target(
             name: "BookshelfCore",
-            dependencies: [
-                .product(name: "OperationContext", package: "swift-operation-context")
-            ],
             swiftSettings: swiftSettings
         ),
         .target(
             name: "BookshelfJWT",
             dependencies: [
                 "BookshelfCore",
-                .product(name: "Authentication", package: "swift-authentication"),
-                .product(name: "AuthenticationJWT", package: "swift-authentication-jwt"),
                 .product(name: "JWTKit", package: "jwt-kit"),
             ],
             swiftSettings: swiftSettings
@@ -61,7 +53,6 @@ let package = Package(
             name: "BookshelfPostgres",
             dependencies: [
                 "BookshelfCore",
-                .product(name: "OperationContext", package: "swift-operation-context"),
                 .product(name: "Persistence", package: "swift-persistence"),
                 .product(name: "PersistencePostgres", package: "swift-persistence-postgres"),
                 .product(name: "PostgresNIO", package: "postgres-nio"),
@@ -128,12 +119,9 @@ let package = Package(
             dependencies: [
                 "BookshelfCore",
                 "LoansCore",
-                .product(name: "Authentication", package: "swift-authentication"),
-                .product(name: "AuthenticationHummingbird", package: "swift-authentication-hummingbird"),
                 .product(name: "Hummingbird", package: "hummingbird"),
                 .product(name: "HummingbirdAuth", package: "hummingbird-auth"),
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
-                .product(name: "OperationContext", package: "swift-operation-context"),
             ],
             swiftSettings: swiftSettings,
             plugins: [
@@ -152,10 +140,11 @@ let package = Package(
                 "Loans",
                 "LoansPostgres",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
-                .product(name: "AuthenticationJWT", package: "swift-authentication-jwt"),
                 .product(name: "Configuration", package: "swift-configuration"),
                 .product(name: "Hummingbird", package: "hummingbird"),
+                .product(name: "JWTKit", package: "jwt-kit"),
                 .product(name: "Logging", package: "swift-log"),
+                .product(name: "NIOSSL", package: "swift-nio-ssl"),
                 .product(name: "PersistencePostgres", package: "swift-persistence-postgres"),
                 .product(name: "PostgresNIO", package: "postgres-nio"),
                 .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),

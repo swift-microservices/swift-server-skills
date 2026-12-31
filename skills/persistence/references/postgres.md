@@ -26,7 +26,21 @@ CREATE POLICY administrator_read ON loans.loans FOR SELECT TO bookshelf_app
 CREATE POLICY service_all ON loans.loans TO bookshelf_service USING (true) WITH CHECK (true);
 ```
 
-- `<Project>Postgres`'s `PostgresSettings.userIdentity(_:)` gives the two settings, the id written lowercase, and `UserIdentityPostgresDatabase` applies them for one transaction. With no user bound, `user_isolation` matches no row.
+- `<Project>Postgres`'s `PostgresSettings.userIdentity(_:)` gives the two settings, the id written lowercase, and `UserIdentityPostgresDatabase` binds them around each transaction:
+
+  ```swift
+  package func withTransaction<T: Sendable>(_ operation: (Scope) async throws -> T) async throws -> T {
+      guard let identity = UserIdentity.current else {
+          return try await database.withTransaction(operation)
+      }
+
+      return try await withPostgresSettings(merging: .userIdentity(identity)) {
+          try await database.withTransaction(operation)
+      }
+  }
+  ```
+
+  The `PostgresDatabase` it wraps applies the bound settings with `set_config(…, true)`, so they end with the transaction. With no user bound, `user_isolation` matches no row.
 - A table users only read gets `user_isolation` as `FOR SELECT`. One administrators read adds `administrator_read`, and one they write, `administrator_all`.
 - A row that belongs to a user through another table uses that table: `EXISTS (SELECT 1 FROM … WHERE …)`.
 - Identity's own tables add `identity_all`, and `users` adds `identity_read`, `FOR SELECT`; their migrations grant the role the same. A table only signing in touches, such as `refresh_tokens`, has no policy for the app role.

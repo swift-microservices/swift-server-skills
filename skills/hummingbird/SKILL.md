@@ -21,7 +21,7 @@ Sources/Gateway/
 ├── API.swift                       the routes, by who may reach them
 ├── Contexts/                       IdentityRequestContext, UserRequestContext, AdministratorRequestContext
 ├── Controllers/                    one per resource: LoansController.swift
-├── Middlewares/                    ErrorMiddleware.swift, UserIdentityMiddleware.swift
+├── Middlewares/                    BearerAuthenticationMiddleware.swift, ErrorMiddleware.swift, UserIdentityMiddleware.swift
 └── Schemas/
     ├── Requests/                   BorrowBookRequest+Core.swift, Parameters+Paging.swift
     └── Responses/                  LoanResponse+Core.swift, PaginatedResponse.swift, Problem.swift

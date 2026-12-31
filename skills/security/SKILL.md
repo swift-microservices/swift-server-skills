@@ -63,7 +63,7 @@ extension HTTP2ClientTransport.Posix.TransportSecurity {
 
 - `makeReloaderValidatingSources(configuration:)` fails the start on a missing or mismatched pair. A pair that can't be read later keeps the last good one, and `onCertificateLoadFailed` logs a warning.
 - The reloader starts in the `ServiceGroup` before the client that presents its pair.
-- Postgres's TLS is its reader's: `tls.mode` is `require` by default, and `tls.trustRootsPath` names a private authority.
+- Postgres's TLS is set by `PostgresClient.Configuration`'s reader (the **configuration** skill): `tls.mode` is `require` in the defaults, and `tls.trustRootsPath` names a private authority's roots.
 
 ## Checklists
 

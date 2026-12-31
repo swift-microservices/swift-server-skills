@@ -70,7 +70,7 @@ The reference is the owner's production backend, a private repository the owner 
 2. **SkillEvaluator's Tier 1**, for each skill, on a copy without `.DS_Store` files. A security finding is reworded away, or reviewed into that skill's baseline.
 
    ```
-   uv tool install 'skillevaluator[tier2]'
+   uv tool install 'skillevaluator[tier2]==1.5.0'
    skillevaluator tier1 skills/<skill> --no-llm --skillspector-baseline .github/skillspector/<skill>.yaml -o /tmp/skillevaluator
    ```
 
