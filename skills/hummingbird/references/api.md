@@ -75,7 +75,7 @@ package struct UserRequestContext: ChildRequestContext {
 }
 ```
 
-`IdentityRequestContext` is where the bearer middleware puts the user it verified, and no handler runs in it. `AdministratorRequestContext` is made from `UserRequestContext` the same way, and throws `.forbidden` unless the role is `.admin`.
+`IdentityRequestContext` is an `AuthRequestContext` whose `identity` is a `UserIdentity?`: where the bearer middleware puts the user it verified. No handler runs in it. `AdministratorRequestContext` is made from `UserRequestContext` the same way, and throws `.forbidden` unless the role is `.admin`.
 
 ## Controllers
 
@@ -129,13 +129,34 @@ Every failure is RFC 9457 problem details, `application/problem+json`, which `Er
 
 The router's, in order: `CORSMiddleware`, `TracingMiddleware`, `MetricsMiddleware`, `ErrorMiddleware`, `LogRequestsMiddleware`. A middleware does only what every request needs.
 
-`UserIdentityMiddleware` binds the signed-in user to the request's task: into `OperationContext.userIdentity`, which the database reads for row-level security, and into the logger's metadata as `userId`.
+`BearerAuthenticationMiddleware` is hummingbird-auth's `AuthenticatorMiddleware` over `<Project>Core`'s `Authenticator`. A token the authenticator trusts puts its user in the context's `identity`, one it refuses is answered `401`, and a request with no bearer token passes through for `UserRequestContext` to refuse:
 
 ```swift
-var operationContext = OperationContext.current
-operationContext.userIdentity = context.identity
+package struct BearerAuthenticationMiddleware: AuthenticatorMiddleware {
+    package typealias Context = IdentityRequestContext
 
-return try await OperationContext.withContext(operationContext) {
+    private let authenticator: any Authenticator
+
+    …
+
+    package func authenticate(request: Request, context: IdentityRequestContext) async throws -> UserIdentity? {
+        guard let token = request.headers.bearer?.token else {
+            return nil
+        }
+
+        do {
+            return try await authenticator.authenticate(token)
+        } catch {
+            throw HTTPError(.unauthorized, message: "Invalid or expired token.")
+        }
+    }
+}
+```
+
+`UserIdentityMiddleware` binds the signed-in user to the request's task: as `UserIdentity.current`, which the database reads for row-level security, and into the logger's metadata as `userId`.
+
+```swift
+try await withUserIdentity(context.identity) {
     try await withLogger(mergingMetadata: ["userId": "\(context.identity.userId.uuidString.lowercased())"]) { _ in
         try await next(request, context)
     }

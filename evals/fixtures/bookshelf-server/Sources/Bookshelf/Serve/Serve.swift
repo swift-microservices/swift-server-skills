@@ -1,5 +1,4 @@
 import ArgumentParser
-import AuthenticationJWT
 import BookshelfJWT
 import BookshelfPostgres
 import Configuration
@@ -29,8 +28,7 @@ struct Serve: AsyncParsableCommand {
 
         try await withLogger(logger) { logger in
             // MARK: - Infrastructure
-            let jwtAuthenticator = try await JWTAuthenticator<JWTUserIdentity>(config: config.scoped(to: "jwt"))
-            let authenticator = UserIdentityAuthenticator(authenticator: jwtAuthenticator)
+            let authenticator = try await UserIdentityAuthenticator(config: config.scoped(to: "jwt"))
             let appPostgresConfiguration = try PostgresClient.Configuration(config: config.scoped(to: "postgres.app"))
             let appPostgresClient = PostgresClient(configuration: appPostgresConfiguration, backgroundLogger: logger)
 

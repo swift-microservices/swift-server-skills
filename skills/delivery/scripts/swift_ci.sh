@@ -7,7 +7,7 @@
 #
 #     swift_ci.sh [--library] <build|test> [arguments…]
 #     swift_ci.sh test
-#     swift_ci.sh --library test --filter OperationContextTests
+#     swift_ci.sh --library test --filter PostgresDatabaseTests
 
 set -eu
 

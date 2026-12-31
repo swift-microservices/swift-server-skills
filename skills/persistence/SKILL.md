@@ -30,7 +30,7 @@ One database holds every module's schema. Each role has its own `PostgresClient`
 ## Databases and scopes
 
 - A use case reaches its repositories through a `Database`, whose `withTransaction` hands it a scope. A module has one scope, `PostgresLoansScope`, which adopts each use case's scope protocol, so a use case sees only the repositories its own scope lists.
-- `serve` runs people's use cases on `UserIdentityPostgresDatabase`, `<Project>Postgres`'s wrapper. It reads `OperationContext.userIdentity` and binds the user's id and role to the transaction. The other roles use the plain `PostgresDatabase`.
+- `serve` runs people's use cases on `UserIdentityPostgresDatabase`, `<Project>Postgres`'s wrapper. It reads `UserIdentity.current` and binds the user's id and role as the transaction's settings. The other roles use the plain `PostgresDatabase`.
 
 ## Examples
 

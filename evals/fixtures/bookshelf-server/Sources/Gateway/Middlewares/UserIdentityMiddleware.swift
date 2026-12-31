@@ -1,6 +1,5 @@
 import BookshelfCore
 package import Hummingbird
-import OperationContext
 
 /// Binds the signed-in user to the request's task, where the database reads them.
 package struct UserIdentityMiddleware: RouterMiddleware {
@@ -11,9 +10,7 @@ package struct UserIdentityMiddleware: RouterMiddleware {
         context: UserRequestContext,
         next: @concurrent (Request, UserRequestContext) async throws -> Response
     ) async throws -> Response {
-        var operationContext = OperationContext.current
-        operationContext.userIdentity = context.identity
-        return try await OperationContext.withContext(operationContext) {
+        try await withUserIdentity(context.identity) {
             try await next(request, context)
         }
     }

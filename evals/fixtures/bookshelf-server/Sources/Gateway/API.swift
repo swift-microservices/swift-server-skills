@@ -1,14 +1,12 @@
-package import Authentication
-import AuthenticationHummingbird
 package import BookshelfCore
 package import Hummingbird
 
 /// The whole HTTP surface, built from each module's controller and the authenticator.
 package struct API: Sendable {
-    private let authenticator: any Authenticator<String, UserIdentity>
+    private let authenticator: any Authenticator
     private let loansController: LoansController
 
-    package init(authenticator: any Authenticator<String, UserIdentity>, loansController: LoansController) {
+    package init(authenticator: any Authenticator, loansController: LoansController) {
         self.authenticator = authenticator
         self.loansController = loansController
     }

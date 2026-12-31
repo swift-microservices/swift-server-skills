@@ -1,5 +1,4 @@
 import BookshelfCore
-import OperationContext
 package import Persistence
 package import PersistencePostgres
 package import PostgresNIO
@@ -13,11 +12,11 @@ package struct UserIdentityPostgresDatabase<Scope: PostgresScope>: Database {
     }
 
     package func withTransaction<T: Sendable>(_ operation: (Scope) async throws -> T) async throws -> T {
-        var operationContext = OperationContext.current
-        if let identity = operationContext.userIdentity {
-            operationContext.postgresSettings = .userIdentity(identity)
+        guard let identity = UserIdentity.current else {
+            return try await database.withTransaction(operation)
         }
-        return try await OperationContext.withContext(operationContext) {
+
+        return try await withPostgresSettings(merging: .userIdentity(identity)) {
             try await database.withTransaction(operation)
         }
     }
